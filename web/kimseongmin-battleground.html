@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>배틀그라운드 2D - Battle Royale</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Teko:wght@500;700&family=Noto+Sans+KR:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        .teko-font {
+            font-family: 'Teko', sans-serif;
+        }
+
+        canvas {
+            display: block;
+            background: #1e293b;
+            cursor: crosshair;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col overflow-hidden">
+
+    <!-- 상단 HUD 바 -->
+    <header class="bg-slate-900/90 border-b border-slate-700 p-3 flex justify-between items-center z-10 shadow-lg">
+        <div class="flex items-center space-x-4">
+            <h1 class="teko-font text-3xl tracking-wider text-amber-400 font-bold uppercase flex items-center gap-2">
+                <i class="fa-solid fa-crosshairs"></i> BATTLEGROUNDS 2D
+            </h1>
+            <div class="hidden md:flex items-center space-x-3 text-sm text-slate-300 bg-slate-800 px-3 py-1 rounded-full border border-slate-700">
+                <span><i class="fa-solid fa-arrow-pointer text-amber-400"></i> 이동: WASD</span>
+                <span><i class="fa-solid fa-bullseye text-amber-400"></i> 조준: 마우스</span>
+                <span><i class="fa-solid fa-hand-pointer text-amber-400"></i> 발사: 좌클릭</span>
+                <span><i class="fa-solid fa-box text-amber-400"></i> 파밍: F</span>
+                <span><i class="fa-solid fa-rotate text-amber-400"></i> 재장전: R</span>
+            </div>
+        </div>
+
+        // 실시간 상태 표시
+        <div class="flex items-center space-x-6">
+            <div class="flex items-center space-x-2 bg-slate-800 px-4 py-1.5 rounded-lg border border-slate-700">
+                <i class="fa-solid fa-users text-blue-400"></i>
+                <span class="text-xs text-slate-400">생존자:</span>
+                <span id="alive-count" class="font-bold text-lg text-blue-400">20</span>
+            </div>
+            <div class="flex items-center space-x-2 bg-slate-800 px-4 py-1.5 rounded-lg border border-slate-700">
+                <i class="fa-solid fa-skull text-rose-500"></i>
+                <span class="text-xs text-slate-400">킬:</span>
+                <span id="kill-count" class="font-bold text-lg text-rose-500">0</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 게임 영역 -->
+    <main class="flex-1 relative flex justify-center items-center overflow-hidden bg-slate-950">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- 모바일 가상 조이스틱 영역 (필요시 터치 지원) -->
+        <div id="mobile-controls" class="absolute bottom-4 left-4 md:hidden flex flex-col space-y-2 z-20">
+            <div class="flex justify-center"><button id="btn-w" class="w-12 h-12 bg-slate-800/80 rounded-full text-white font-bold border border-slate-600 active:bg-amber-500">W</button></div>
+            <div class="flex space-x-4">
+                <button id="btn-a" class="w-12 h-12 bg-slate-800/80 rounded-full text-white font-bold border border-slate-600 active:bg-amber-500">A</button>
+                <button id="btn-s" class="w-12 h-12 bg-slate-800/80 rounded-full text-white font-bold border border-slate-600 active:bg-amber-500">S</button>
+                <button id="btn-d" class="w-12 h-12 bg-slate-800/80 rounded-full text-white font-bold border border-slate-600 active:bg-amber-500">D</button>
+            </div>
+        </div>
+
+        <div id="mobile-action-controls" class="absolute bottom-4 right-4 md:hidden flex space-x-3 z-20">
+            <button id="btn-reload" class="w-14 h-14 bg-blue-600/80 rounded-full text-white flex items-center justify-center font-bold border border-blue-400 active:bg-blue-500"><i class="fa-solid fa-rotate"></i></button>
+            <button id="btn-interact" class="w-14 h-14 bg-amber-600/80 rounded-full text-white flex items-center justify-center font-bold border border-amber-400 active:bg-amber-500"><i class="fa-solid fa-hand"></i></button>
+        </div>
+
+        <!-- 하단 무기 및 인벤토리 HUD -->
+        <div class="absolute bottom-6 left-1/2 transform -translate-x-1/2 bg-slate-900/90 border border-slate-700 px-6 py-3 rounded-2xl flex items-center space-x-8 shadow-2xl z-10 backdrop-blur-md">
+            <!-- 체력 바 -->
+            <div class="flex flex-col space-y-1 w-36">
+                <div class="flex justify-between text-xs font-bold text-slate-300">
+                    <span>HP</span>
+                    <span id="hp-text">100 / 100</span>
+                </div>
+                <div class="w-full bg-slate-700 h-3 rounded-full overflow-hidden border border-slate-600">
+                    <div id="hp-bar" class="bg-emerald-500 h-full transition-all duration-200" style="width: 100%;"></div>
+                </div>
+            </div>
+
+            <!-- 무기 정보 -->
+            <div class="flex items-center space-x-3 border-x border-slate-700 px-6">
+                <div class="text-3xl text-amber-400"><i id="weapon-icon" class="fa-solid fa-gun"></i></div>
+                <div>
+                    <div id="weapon-name" class="text-sm font-bold text-white">권총 (P1911)</div>
+                    <div class="text-xs text-slate-400 flex items-center space-x-2">
+                        <span>탄약: <strong id="ammo-text" class="text-amber-400">15 / 15</strong></span>
+                        <span id="reload-status" class="text-rose-400 hidden font-bold animate-pulse">재장전 중...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 회복 아이템 -->
+            <div class="flex items-center space-x-3">
+                <button onclick="useMedkit()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded-xl flex items-center space-x-2 text-xs transition active:scale-95">
+                    <i class="fa-solid fa-kit-medical text-rose-500 text-base"></i>
+                    <div class="text-left">
+                        <div class="font-bold text-slate-200">구급상자</div>
+                        <div class="text-slate-400"><span id="medkit-count">1</span>개 (H키)</div>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- 인터랙션 프롬프트 (파밍 안내) -->
+        <div id="interaction-prompt" class="absolute bottom-24 left-1/2 transform -translate-x-1/2 bg-amber-500/90 text-slate-950 font-bold px-4 py-2 rounded-xl shadow-lg hidden transition-all z-20 flex items-center space-x-2 text-sm animate-bounce">
+            <i class="fa-solid fa-circle-exclamation"></i>
+            <span id="prompt-text">[F] 키를 눌러 아이템 줍기</span>
+        </div>
+
+        <!-- 게임 시작 / 오버레이 화면 -->
+        <div id="overlay-screen" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center z-30 transition-opacity">
+            <div class="text-center max-w-lg p-8 bg-slate-900 border border-slate-700 rounded-3xl shadow-2xl">
+                <h2 class="teko-font text-6xl text-amber-400 font-bold mb-2 tracking-wider">BATTLEGROUNDS 2D</h2>
+                <p class="text-slate-400 text-sm mb-6">자기장을 피해 살아남고, 무기를 파밍하여 최후의 승자가 되세요!</p>
+                
+                <div class="bg-slate-800/60 p-4 rounded-xl border border-slate-700 text-left text-xs text-slate-300 space-y-2 mb-6">
+                    <div class="font-bold text-amber-400 mb-1"><i class="fa-solid fa-circle-info"></i> 게임 규칙 및 팁</div>
+                    <div>• <strong>이동:</strong> W, A, S, D / <strong>조준:</strong> 마우스 / <strong>사격:</strong> 좌클릭</div>
+                    <div>• <strong>파밍:</strong> 바닥의 아이템 근처에서 <strong class="text-amber-400">F</strong> 키</div>
+                    <div>• <strong>회복:</strong> <strong class="text-rose-400">H</strong> 키 또는 구급상자 클릭</div>
+                    <div>• <strong>자기장:</strong> 시간이 지날수록 안전구역이 줄어듭니다. 푸른색 영역 밖은 지속 데미지!</div>
+                </div>
+
+                <button onclick="startGame()" class="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-bold py-4 rounded-2xl text-lg shadow-lg tracking-wider transition transform active:scale-95 flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-play"></i>
+                    <span>게임 시작</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 전체 화면 설정
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight - 60; // 헤더 제외
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // 게임 상태 관리
+        let gameState = 'IDLE'; // IDLE, PLAYING, GAMEOVER, VICTORY
+        let score = { kills: 0, alive: 20 };
+
+        // 월드 크기 (화면보다 훨씬 큰 오픈월드 맵)
+        const WORLD_WIDTH = 3000;
+        const WORLD_HEIGHT = 3000;
+
+        // 플레이어 객체
+        let player = {
+            x: WORLD_WIDTH / 2,
+            y: WORLD_HEIGHT / 2,
+            radius: 18,
+            speed: 3.5,
+            angle: 0,
+            hp: 100,
+            maxHp: 100,
+            medkits: 1,
+            weapon: {
+                name: '권총 (P1911)',
+                type: 'pistol',
+                damage: 20,
+                fireRate: 300, // ms
+                ammo: 15,
+                maxAmmo: 15,
+                reloadTime: 1200,
+                range: 400
+            },
+            isReloading: false
+        };
+
+        let bullets = [];
+        let enemies = [];
+        let buildings = [];
+        let items = [];
+
+        // 자기장 (Blue Zone) 설정
+        let zone = {
+            x: WORLD_WIDTH / 2,
+            y: WORLD_HEIGHT / 2,
+            radius: 1600,
+            targetRadius: 400,
+            shrinkSpeed: 0.15,
+            damageTimer: 0
+        };
+
+        // 키 입력 상태
+        let keys = { w: false, a: false, s: false, d: false, f: false };
+        let mouse = { x: 0, y: 0, worldX: 0, worldY: 0, down: false };
+
+        // 이벤트 리스너 설정
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'w' || e.key === 'W' || e.key === 'ㅈ') keys.w = true;
+            if (e.key === 'a' || e.key === 'A' || e.key === 'ㅁ') keys.a = true;
+            if (e.key === 's' || e.key === 'S' || e.key === 'ㄴ') keys.s = true;
+            if (e.key === 'd' || e.key === 'D' || e.key === 'ㅇ') keys.d = true;
+            if (e.key === 'f' || e.key === 'F' || e.key === 'ㄹ') keys.f = true;
+            if (e.key === 'r' || e.key === 'R' || e.key === 'ㄱ') reloadWeapon();
+            if (e.key === 'h' || e.key === 'H' || e.key === 'ㅗ') useMedkit();
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'w' || e.key === 'W' || e.key === 'ㅈ') keys.w = false;
+            if (e.key === 'a' || e.key === 'A' || e.key === 'ㅁ') keys.a = false;
+            if (e.key === 's' || e.key === 'S' || e.key === 'ㄴ') keys.s = false;
+            if (e.key === 'd' || e.key === 'D' || e.key === 'ㅇ') keys.d = false;
+            if (e.key === 'f' || e.key === 'F' || e.key === 'ㄹ') keys.f = false;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            let rect = canvas.getBoundingClientRect();
+            mouse.x = e.clientX - rect.left;
+            mouse.y = e.clientY - rect.top;
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button === 0 && gameState === 'PLAYING') {
+                mouse.down = true;
+                shoot();
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            mouse.down = false;
+        });
+
+        // 맵 구조물(건물, 엄폐물) 생성
+        function generateMap() {
+            buildings = [];
+            // 아이템 스폰 (AMR, Vector, MP9, MP5K, UMP45, MP5, Micro UZI, Skorpion, Desert Eagle, 권총, M416, ACE32, AUG, SCAR-L, FAMAS, M249, RPD, S686 산탄총, S1897 산탄총, S12K 산탄총, O12 산탄총, 구급상자 등)
+            for (let i = 0; i < 75; i++) {
+                let ix = Math.random() * (WORLD_WIDTH - 200) + 100;
+                let iy = Math.random() * (WORLD_HEIGHT - 200) + 100;
+                let rand = Math.random();
+                let itemType, itemName, itemData;
+
+                if (rand < 0.01) {
+                    itemType = 'weapon';
+                    itemName = 'AMR 저격소총 (.50 BMG)';
+                    itemData = { name: 'AMR 저격소총 (.50 BMG)', type: 'sniper', damage: 118, fireRate: Math.round(60000 / 86), ammo: 5, maxAmmo: 5, reloadTime: 2800, range: 900 };
+                } else if (rand < 0.03) {
+                    itemType = 'weapon';
+                    itemName = 'Vector 기관단총 (.45 ACP)';
+                    itemData = { name: 'Vector 기관단총 (.45 ACP)', type: 'smg', damage: 31, fireRate: Math.round(60000 / 1200), ammo: 25, maxAmmo: 25, reloadTime: 1500, range: 450 };
+                } else if (rand < 0.05) {
+                    itemType = 'weapon';
+                    itemName = 'MP9 기관단총 (9mm)';
+                    itemData = { name: 'MP9 기관단총 (9mm)', type: 'smg', damage: 31, fireRate: Math.round(60000 / 1100), ammo: 30, maxAmmo: 30, reloadTime: 1400, range: 460 };
+                } else if (rand < 0.07) {
+                    itemType = 'weapon';
+                    itemName = 'MP5K 단축형 기관단총 (9mm)';
+                    itemData = { name: 'MP5K 단축형 기관단총 (9mm)', type: 'smg', damage: 33, fireRate: Math.round(60000 / 900), ammo: 30, maxAmmo: 30, reloadTime: 1500, range: 440 };
+                } else if (rand < 0.09) {
+                    itemType = 'weapon';
+                    itemName = 'UMP45 기관단총 (.45 ACP)';
+                    itemData = { name: 'UMP45 기관단총 (.45 ACP)', type: 'smg', damage: 41, fireRate: Math.round(60000 / 670), ammo: 25, maxAmmo: 25, reloadTime: 1700, range: 500 };
+                } else if (rand < 0.11) {
+                    itemType = 'weapon';
+                    itemName = 'MP5 기관단총 (9mm)';
+                    itemData = { name: 'MP5 기관단총 (9mm)', type: 'smg', damage: 33, fireRate: Math.round(60000 / 900), ammo: 30, maxAmmo: 30, reloadTime: 1600, range: 480 };
+                } else if (rand < 0.12) {
+                    itemType = 'weapon';
+                    itemName = 'Skorpion 기관권총 (9mm)';
+                    itemData = { name: 'Skorpion 기관권총 (9mm)', type: 'pistol', damage: 22, fireRate: Math.round(60000 / 600), ammo: 20, maxAmmo: 20, reloadTime: 1600, range: 400 };
+                } else if (rand < 0.14) {
+                    itemType = 'weapon';
+                    itemName = 'Desert Eagle (.45 ACP)';
+                    itemData = { name: 'Desert Eagle (.45 ACP)', type: 'pistol', damage: 62, fireRate: Math.round(60000 / 240), ammo: 7, maxAmmo: 7, reloadTime: 1800, range: 450 };
+                } else if (rand < 0.17) {
+                    itemType = 'weapon';
+                    itemName = 'RPD 경기관총 (7.62mm)';
+                    itemData = { name: 'RPD 경기관총 (7.62mm)', type: 'rpd', damage: 43, fireRate: Math.round(60000 / 750), ammo: 75, maxAmmo: 75, reloadTime: 2400, range: 680 };
+                } else if (rand < 0.20) {
+                    itemType = 'weapon';
+                    itemName = 'M249 경기관총 (5.56mm)';
+                    itemData = { name: 'M249 경기관총 (5.56mm)', type: 'm249', damage: 41, fireRate: Math.round(60000 / 800), ammo: 100, maxAmmo: 100, reloadTime: 2500, range: 650 };
+                } else if (rand < 0.23) {
+                    itemType = 'weapon';
+                    itemName = 'FAMAS (5.56mm)';
+                    itemData = { name: 'FAMAS (5.56mm)', type: 'famas', damage: 39, fireRate: Math.round(60000 / 900), ammo: 25, maxAmmo: 25, reloadTime: 1500, range: 580 };
+                } else if (rand < 0.26) {
+                    itemType = 'weapon';
+                    itemName = 'ACE32 (7.62mm)';
+                    itemData = { name: 'ACE32 (7.62mm)', type: 'ace32', damage: 43, fireRate: Math.round(60000 / 680), ammo: 30, maxAmmo: 30, reloadTime: 1800, range: 650 };
+                } else if (rand < 0.29) {
+                    itemType = 'weapon';
+                    itemName = 'AUG (5.56mm)';
+                    itemData = { name: 'AUG (5.56mm)', type: 'aug', damage: 41, fireRate: Math.round(60000 / 720), ammo: 30, maxAmmo: 30, reloadTime: 1600, range: 620 };
+                } else if (rand < 0.32) {
+                    itemType = 'weapon';
+                    itemName = 'SCAR-L (5.56mm)';
+                    itemData = { name: 'SCAR-L (5.56mm)', type: 'scarl', damage: 41, fireRate: Math.round(60000 / 650), ammo: 30, maxAmmo: 30, reloadTime: 1700, range: 620 };
+                } else if (rand < 0.35) {
+                    itemType = 'weapon';
+                    itemName = 'PP-19 Bizon (9mm)';
+                    itemData = { name: 'PP-19 Bizon (9mm)', type: 'smg', damage: 36, fireRate: Math.round(60000 / 697), ammo: 53, maxAmmo: 53, reloadTime: 2100, range: 500 };
+                } else if (rand < 0.38) {
+                    itemType = 'weapon';
+                    itemName = 'Tommy Gun (.45 ACP)';
+                    itemData = { name: 'Tommy Gun (.45 ACP)', type: 'smg', damage: 40, fireRate: Math.round(60000 / 660), ammo: 50, maxAmmo: 50, reloadTime: 2300, range: 530 };
+                } else if (rand < 0.41) {
+                    itemType = 'weapon';
+                    itemName = 'P90 기관단총 (5.7mm)';
+                    itemData = { name: 'P90 기관단총 (5.7mm)', type: 'smg', damage: 35, fireRate: Math.round(60000 / 1000), ammo: 50, maxAmmo: 50, reloadTime: 2000, range: 520 };
+                } else if (rand < 0.43) {
+                    itemType = 'weapon';
+                    itemName = 'M416 돌격소총';
+                    itemData = { name: 'M416 돌격소총', type: 'rifle', damage: 32, fireRate: 120, ammo: 30, maxAmmo: 30, reloadTime: 1500, range: 600 };
+                } else if (rand < 0.46) {
+                    itemType = 'weapon';
+                    itemName = 'P18C 자동권총 (9mm)';
+                    itemData = { name: 'P18C 자동권총 (9mm)', type: 'pistol', damage: 23, fireRate: Math.round(60000 / 1000), ammo: 17, maxAmmo: 17, reloadTime: 2000, range: 350 };
+                } else if (rand < 0.49) {
+                    itemType = 'weapon';
+                    itemName = 'P92 권총 (9mm)';
+                    itemData = { name: 'P92 권총 (9mm)', type: 'pistol', damage: 34, fireRate: Math.round(60000 / 440), ammo: 15, maxAmmo: 15, reloadTime: 1400, range: 380 };
+                } else if (rand < 0.52) {
+                    itemType = 'weapon';
+                    itemName = 'P1911 권총 (.45 ACP)';
+                    itemData = { name: 'P1911 권총 (.45 ACP)', type: 'pistol', damage: 41, fireRate: Math.round(60000 / 440), ammo: 7, maxAmmo: 7, reloadTime: 1500, range: 380 };
+                } else if (rand < 0.55) {
+                    itemType = 'weapon';
+                    itemName = 'R1895 리볼버 (7.62mm)';
+                    itemData = { name: 'R1895 리볼버 (7.62mm)', type: 'pistol', damage: 64, fireRate: Math.round(60000 / 150), ammo: 7, maxAmmo: 7, reloadTime: 3000, range: 450 };
+                } else if (rand < 0.75) {
+                    itemType = 'medkit';
+                    itemName = '구급상자';
+                } else if (rand < 0.80) {
+                    itemType = 'weapon';
+                    itemName = 'S1897 산탄총 (12게이지)';
+                    itemData = { 
+                        name: 'S1897 산탄총 (12게이지)', 
+                        type: 'shotgun', 
+                        damage: 25,          
+                        pellets: 9,          
+                        fireRate: Math.round(60000 / 80), 
+                        ammo: 5, 
+                        maxAmmo: 5, 
+                        reloadTime: 2500, 
+                        range: 300 
+                    };
+                } else if (rand < 0.85) {
+                    itemType = 'weapon';
+                    itemName = 'S686 산탄총 (12게이지)';
+                    itemData = { 
+                        name: 'S686 산탄총 (12게이지)', 
+                        type: 'shotgun', 
+                        damage: 25,          
+                        pellets: 9,          
+                        fireRate: Math.round(60000 / 260), 
+                        ammo: 2, 
+                        maxAmmo: 2, 
+                        reloadTime: 1800, 
+                        range: 280 
+                    };
+                } else if (rand < 0.90) {
+                    itemType = 'weapon';
+                    itemName = 'DBS (DP-12) 산탄총 (12게이지)';
+                    itemData = { 
+                        name: 'DBS (DP-12) 산탄총 (12게이지)', 
+                        type: 'shotgun', 
+                        damage: 26,          
+                        pellets: 9,          
+                        fireRate: Math.round(60000 / 300), 
+                        ammo: 14,            
+                        maxAmmo: 14, 
+                        reloadTime: 2400, 
+                        range: 310 
+                    };
+                } else if (rand < 0.95) {
+                    itemType = 'weapon';
+                    itemName = 'S12K 반자동 산탄총 (12게이지)';
+                    itemData = { 
+                        name: 'S12K 반자동 산탄총 (12게이지)', 
+                        type: 'shotgun', 
+                        damage: 24,          
+                        pellets: 9,          
+                        fireRate: Math.round(60000 / 250), 
+                        ammo: 24,            
+                        maxAmmo: 24, 
+                        reloadTime: 2200, 
+                        range: 320 
+                    };
+                } else {
+                    itemType = 'weapon';
+                    itemName = 'O12 산탄총 (12게이지)';
+                    itemData = { 
+                        name: 'O12 산탄총 (12게이지)', 
+                        type: 'shotgun', 
+                        damage: 25,          
+                        pellets: 9,          
+                        fireRate: Math.round(60000 / 400), 
+                        ammo: 24,            
+                        maxAmmo: 24, 
+                        reloadTime: 2300, 
+                        range: 330 
+                    };
+                }
+
+                items.push({ x: ix, y: iy, type: itemType, name: itemName, data: itemData, collected: false });
+            }
+
+            // 봇(적) 스폰
+            for (let i = 0; i < 19; i++) {
+                let ex = Math.random() * (WORLD_WIDTH - 400) + 200;
+                let ey = Math.random() * (WORLD_HEIGHT - 400) + 200;
+                enemies.push({
+                    x: ex,
+                    y: ey,
+                    radius: 18,
+                    speed: 2.2 + Math.random() * 1.0,
+                    hp: 80,
+                    maxHp: 80,
+                    angle: 0,
+                    state: 'PATROL',
+                    targetX: ex,
+                    targetY: ey,
+                    lastShot: 0
+                });
+            }
+        }
+
+        // 알림 표시 함수
+        function showNotification(text) {
+            let notif = document.createElement('div');
+            notif.className = 'absolute top-20 left-1/2 transform -translate-x-1/2 bg-slate-900/90 border border-amber-500 text-amber-400 font-bold px-6 py-3 rounded-2xl shadow-2xl z-50 transition-all duration-300 text-sm flex items-center space-x-2 animate-bounce';
+            notif.innerHTML = `<i class="fa-solid fa-bell"></i><span>${text}</span>`;
+            document.body.appendChild(notif);
+            setTimeout(() => notif.remove(), 2500);
+        }
+
+        // 게임 시작 함수
+        function startGame() {
+            gameState = 'PLAYING';
+            player.x = WORLD_WIDTH / 2;
+            player.y = WORLD_HEIGHT / 2;
+            player.hp = 100;
+            player.medkits = 1;
+            player.weapon = {
+                name: 'P1911 권총 (.45 ACP)',
+                type: 'pistol',
+                damage: 41,
+                fireRate: Math.round(60000 / 440),
+                ammo: 7,
+                maxAmmo: 7,
+                reloadTime: 1500,
+                range: 380
+            };
+            score.kills = 0;
+            score.alive = 20;
+
+            zone.radius = 1600;
+
+            generateMap();
+            document.getElementById('overlay-screen').classList.add('opacity-0', 'pointer-events-none');
+            updateHUD();
+        }
+
+        // 플레이어 사격 로직
+        let lastShootTime = 0;
+        function shoot() {
+            if (player.isReloading) return;
+            let now = Date.now();
+            if (now - lastShootTime < player.weapon.fireRate) return;
+
+            if (player.weapon.ammo <= 0) {
+                reloadWeapon();
+                return;
+            }
+
+            player.weapon.ammo--;
+            lastShootTime = now;
+            updateHUD();
+
+            // 샷건(S686)인 경우 9개의 펠릿 동시 발사
+            if (player.weapon.type === 'shotgun') {
+                let pelletCount = player.weapon.pellets || 9;
+                for (let i = 0; i < pelletCount; i++) {
+                    let spread = 0.18; // 산탄 분산각
+                    let finalAngle = player.angle + (Math.random() - 0.5) * spread;
+
+                    bullets.push({
+                        x: player.x + Math.cos(player.angle) * 25,
+                        y: player.y + Math.sin(player.angle) * 25,
+                        vx: Math.cos(finalAngle) * 11,
+                        vy: Math.sin(finalAngle) * 11,
+                        damage: player.weapon.damage,
+                        range: player.weapon.range,
+                        traveled: 0,
+                        isPlayer: true
+                    });
+                }
+            } else {
+                let spread = 0.05;
+                let finalAngle = player.angle + (Math.random() - 0.5) * spread;
+
+                bullets.push({
+                    x: player.x + Math.cos(player.angle) * 25,
+                    y: player.y + Math.sin(player.angle) * 25,
+                    vx: Math.cos(finalAngle) * 12,
+                    vy: Math.sin(finalAngle) * 12,
+                    damage: player.weapon.damage,
+                    range: player.weapon.range,
+                    traveled: 0,
+                    isPlayer: true
+                });
+            }
+        }
+
+        function reloadWeapon() {
+            if (player.isReloading || player.weapon.ammo === player.weapon.maxAmmo) return;
+            player.isReloading = true;
+            document.getElementById('reload-status').classList.remove('hidden');
+
+            setTimeout(() => {
+                player.weapon.ammo = player.weapon.maxAmmo;
+                player.isReloading = false;
+                document.getElementById('reload-status').classList.add('hidden');
+                updateHUD();
+            }, player.weapon.reloadTime);
+        }
+
+        function useMedkit() {
+            if (player.medkits > 0 && player.hp < player.maxHp) {
+                player.medkits--;
+                player.hp = Math.min(player.maxHp, player.hp + 50);
+                updateHUD();
+                showNotification("🩹 구급상자를 사용하여 체력 50을 회복했습니다.");
+            } else if (player.medkits <= 0) {
+                showNotification("❌ 보유한 구급상자가 없습니다!");
+            } else {
+                showNotification("💡 체력이 이미 가득 찼습니다.");
+            }
+        }
+
+        function checkInteractions() {
+            let nearestItem = null;
+            let minDist = 40;
+
+            items.forEach(item => {
+                if (!item.collected) {
+                    let dist = Math.hypot(player.x - item.x, player.y - item.y);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        nearestItem = item;
+                    }
+                }
+            });
+
+            const prompt = document.getElementById('interaction-prompt');
+            if (nearestItem) {
+                prompt.classList.remove('hidden');
+                document.getElementById('prompt-text').innerText = `[F] 키를 눌러 '${nearestItem.name}' 줍기`;
+                
+                if (keys.f) {
+                    if (nearestItem.type === 'weapon') {
+                        player.weapon = nearestItem.data;
+                        showNotification(`🔫 무기 획득: ${nearestItem.name} (데미지: ${nearestItem.data.damage})`);
+                    } else if (nearestItem.type === 'medkit') {
+                        player.medkits++;
+                        showNotification(`➕ 구급상자 획득! (총 ${player.medkits}개)`);
+                    }
+                    nearestItem.collected = true;
+                    prompt.classList.add('hidden');
+                    updateHUD();
+                }
+            } else {
+                prompt.classList.add('hidden');
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('hp-bar').style.width = `${(player.hp / player.maxHp) * 100}%`;
+            document.getElementById('hp-text').innerText = `${Math.max(0, Math.floor(player.hp))} / ${player.maxHp}`;
+            document.getElementById('ammo-text').innerText = `${player.weapon.ammo} / ${player.weapon.maxAmmo}`;
+            document.getElementById('weapon-name').innerText = player.weapon.name;
+            document.getElementById('medkit-count').innerText = player.medkits;
+            document.getElementById('kill-count').innerText = score.kills;
+            document.getElementById('alive-count').innerText = Math.max(1, score.alive);
+
+            let iconClass = "fa-solid fa-gun";
+            if (['rifle', 'ace32', 'aug', 'scarl', 'famas'].includes(player.weapon.type)) iconClass = "fa-solid fa-rifle";
+            if (player.weapon.type === 'sniper') iconClass = "fa-solid fa-crosshairs";
+            if (['m249', 'rpd'].includes(player.weapon.type)) iconClass = "fa-solid fa-box-archive";
+            if (player.weapon.type === 'shotgun') iconClass = "fa-solid fa-fire-flame-curved";
+            document.getElementById('weapon-icon').className = iconClass;
+        }
+
+        // 메인 게임 루프 및 업데이트
+        function update() {
+            if (gameState !== 'PLAYING') return;
+
+            // 플레이어 이동 (WASD)
+            let dx = 0, dy = 0;
+            if (keys.w) dy -= 1;
+            if (keys.s) dy += 1;
+            if (keys.a) dx -= 1;
+            if (keys.d) dx += 1;
+
+            if (dx !== 0 && dy !== 0) {
+                dx *= 0.7071;
+                dy *= 0.7071;
+            }
+
+            let nextX = player.x + dx * player.speed;
+            let nextY = player.y + dy * player.speed;
+
+            // 벽 충돌 체크
+            let collides = false;
+            for (let b of buildings) {
+                if (nextX + player.radius > b.x && nextX - player.radius < b.x + b.w &&
+                    nextY + player.radius > b.y && nextY - player.radius < b.y + b.h) {
+                    collides = true;
+                    break;
+                }
+            }
+
+            if (!collides) {
+                player.x = Math.max(player.radius, Math.min(WORLD_WIDTH - player.radius, nextX));
+                player.y = Math.max(player.radius, Math.min(WORLD_HEIGHT - player.radius, nextY));
+            }
+
+            // 마우스 조준 각도 계산
+            let screenCenterX = canvas.width / 2;
+            let screenCenterY = canvas.height / 2;
+            player.angle = Math.atan2(mouse.y - screenCenterY, mouse.x - screenCenterX);
+
+            if (mouse.down) {
+                shoot();
+            }
+
+            checkInteractions();
+
+            // 자기장 축소
+            if (zone.radius > zone.targetRadius) {
+                zone.radius -= zone.shrinkSpeed;
+            }
+
+            // 자기장 데미지 체크
+            let distFromZone = Math.hypot(player.x - zone.x, player.y - zone.y);
+            if (distFromZone > zone.radius) {
+                zone.damageTimer++;
+                if (zone.damageTimer > 30) {
+                    player.hp -= 5;
+                    zone.damageTimer = 0;
+                    updateHUD();
+                    if (player.hp <= 0) gameOver(false);
+                }
+            }
+
+            // 총알 업데이트
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                let bl = bullets[i];
+                bl.x += bl.vx;
+                bl.y += bl.vy;
+                bl.traveled += Math.hypot(bl.vx, bl.vy);
+
+                // 사거리 초과 또는 벽 충돌
+                if (bl.traveled >= bl.range) {
+                    bullets.splice(i, 1);
+                    continue;
+                }
+
+                let hitWall = false;
+                for (let b of buildings) {
+                    if (bl.x > b.x && bl.x < b.x + b.w && bl.y > b.y && bl.y < b.y + b.h) {
+                        hitWall = true;
+                        break;
+                    }
+                }
+
+                if (hitWall) {
+                    bullets.splice(i, 1);
+                    continue;
+                }
+
+                // 플레이어 총알 -> 봇 피격 체크
+                if (bl.isPlayer) {
+                    let hitEnemy = false;
+                    for (let j = enemies.length - 1; j >= 0; j--) {
+                        let en = enemies[j];
+                        if (Math.hypot(bl.x - en.x, bl.y - en.y) < en.radius) {
+                            en.hp -= bl.damage;
+                            hitEnemy = true;
+                            if (en.hp <= 0) {
+                                enemies.splice(j, 1);
+                                score.kills++;
+                                score.alive = Math.max(1, score.alive - 1);
+                                updateHUD();
+                                if (score.alive <= 1) {
+                                    gameOver(true);
+                                }
+                            }
+                            break;
+                        }
+                    }
+                    if (hitEnemy) {
+                        bullets.splice(i, 1);
+                        continue;
+                    }
+                }
+            }
+
+            // 적(봇) AI 업데이트
+            for (let en of enemies) {
+                let distToPlayer = Math.hypot(player.x - en.x, player.y - en.y);
+
+                if (distToPlayer < 450) {
+                    en.state = 'CHASE';
+                    en.targetX = player.x;
+                    en.targetY = player.y;
+                } else if (Math.hypot(en.targetX - en.x, en.targetY - en.y) < 20 || Math.random() < 0.02) {
+                    en.state = 'PATROL';
+                    en.targetX = en.x + (Math.random() - 0.5) * 400;
+                    en.targetY = en.y + (Math.random() - 0.5) * 400;
+                }
+
+                let angleToTarget = Math.atan2(en.targetY - en.y, en.targetX - en.x);
+                en.angle = angleToTarget;
+
+                let enNextX = en.x + Math.cos(angleToTarget) * en.speed;
+                let enNextY = en.y + Math.sin(angleToTarget) * en.speed;
+
+                let enCollides = false;
+                for (let b of buildings) {
+                    if (enNextX + en.radius > b.x && enNextX - en.radius < b.x + b.w &&
+                        enNextY + en.radius > b.y && enNextY - en.radius < b.y + b.h) {
+                        enCollides = true;
+                        break;
+                    }
+                }
+
+                if (!enCollides) {
+                    en.x = Math.max(en.radius, Math.min(WORLD_WIDTH - en.radius, enNextX));
+                    en.y = Math.max(en.radius, Math.min(WORLD_HEIGHT - en.radius, enNextY));
+                }
+
+                // 적 공격
+                if (distToPlayer < 300) {
+                    let now = Date.now();
+                    if (now - en.lastShot > 1500) {
+                        en.lastShot = now;
+                        let shootAngle = Math.atan2(player.y - en.y, player.x - en.x);
+                        bullets.push({
+                            x: en.x,
+                            y: en.y,
+                            vx: Math.cos(shootAngle) * 8,
+                            vy: Math.sin(shootAngle) * 8,
+                            damage: 12,
+                            range: 350,
+                            traveled: 0,
+                            isPlayer: false
+                        });
+                    }
+                }
+
+                // 적 총알에 플레이어 피격 체크
+                for (let i = bullets.length - 1; i >= 0; i--) {
+                    let bl = bullets[i];
+                    if (!bl.isPlayer) {
+                        if (Math.hypot(player.x - bl.x, player.y - bl.y) < player.radius) {
+                            player.hp -= bl.damage;
+                            bullets.splice(i, 1);
+                            updateHUD();
+                            if (player.hp <= 0) gameOver(false);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        function gameOver(isVictory) {
+            gameState = isVictory ? 'VICTORY' : 'GAMEOVER';
+            const overlay = document.getElementById('overlay-screen');
+            overlay.classList.remove('opacity-0', 'pointer-events-none');
+            
+            overlay.innerHTML = `
+                <div class="text-center max-w-lg p-8 bg-slate-900 border border-slate-700 rounded-3xl shadow-2xl">
+                    <h2 class="teko-font text-6xl ${isVictory ? 'text-amber-400' : 'text-rose-500'} font-bold mb-2 tracking-wider">
+                        ${isVictory ? '🏆 승리 (CHICKEN DINNER!)' : '💀 사망 (GAME OVER)'}
+                    </h2>
+                    <p class="text-slate-300 text-base mb-4">
+                        ${isVictory ? '최후의 생존자가 되었습니다! 치킨이 야식이다!' : '적에게 패배했습니다. 다음 기회에 도전하세요.'}
+                    </p>
+                    <div class="bg-slate-800/60 p-4 rounded-xl border border-slate-700 text-sm text-slate-300 space-y-2 mb-6">
+                        <div>• <strong>처치한 적:</strong> <span class="text-amber-400 font-bold">${score.kills}명</span></div>
+                        <div>• <strong>최종 순위:</strong> <span class="text-blue-400 font-bold">${score.alive}위</span></div>
+                    </div>
+                    <button onclick="startGame()" class="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-bold py-4 rounded-2xl text-lg shadow-lg tracking-wider transition transform active:scale-95 flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-rotate-right"></i>
+                        <span>다시 시작하기</span>
+                    </button>
+                </div>
+            `;
+        }
+
+        // 렌더링 함수
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            // 카메라 중심 맞추기 (플레이어 추적)
+            let camX = canvas.width / 2 - player.x;
+            let camY = canvas.height / 2 - player.y;
+            ctx.translate(camX, camY);
+
+            // 월드 배경 그리드
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2;
+            for (let x = 0; x <= WORLD_WIDTH; x += 100) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, WORLD_HEIGHT);
+                ctx.stroke();
+            }
+            for (let y = 0; y <= WORLD_HEIGHT; y += 100) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(WORLD_WIDTH, y);
+                ctx.stroke();
+            }
+
+            // 자기장(Blue Zone) 렌더링
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.6)';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(30, 58, 138, 0.15)';
+            ctx.fill();
+
+            // 건물 렌더링
+            ctx.fillStyle = '#334155';
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 4;
+            buildings.forEach(b => {
+                ctx.fillRect(b.x, b.y, b.w, b.h);
+                ctx.strokeRect(b.x, b.y, b.w, b.h);
+            });
+
+            // 아이템 렌더링
+            items.forEach(item => {
+                if (!item.collected) {
+                    ctx.save();
+                    ctx.translate(item.x, item.y);
+                    ctx.fillStyle = item.type === 'weapon' ? '#f59e0b' : '#f43f5e';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.font = '11px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(item.name, 0, -16);
+                    ctx.restore();
+                }
+            });
+
+            // 총알 렌더링
+            bullets.forEach(bl => {
+                ctx.fillStyle = bl.isPlayer ? '#fbbf24' : '#ef4444';
+                ctx.beginPath();
+                ctx.arc(bl.x, bl.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 적(봇) 렌더링
+            enemies.forEach(en => {
+                ctx.save();
+                ctx.translate(en.x, en.y);
+                ctx.rotate(en.angle);
+
+                // 적 몸체
+                ctx.fillStyle = '#dc2626';
+                ctx.beginPath();
+                ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#991b1b';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // 총구
+                ctx.fillStyle = '#450a0a';
+                ctx.fillRect(0, -4, 22, 8);
+                ctx.restore();
+
+                // 적 HP바
+                ctx.fillStyle = 'rgba(0,0,0,0.5)';
+                ctx.fillRect(en.x - 15, en.y - 28, 30, 5);
+                ctx.fillStyle = '#22c55e';
+                ctx.fillRect(en.x - 15, en.y - 28, 30 * (en.hp / en.maxHp), 5);
+            });
+
+            // 플레이어 렌더링
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            ctx.rotate(player.angle);
+
+            // 플레이어 몸체
+            ctx.fillStyle = '#3b82f6';
+            ctx.beginPath();
+            ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#1d4ed8';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // 총기 배럴
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(0, -5, 26, 10);
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        // 전체 게임 루프
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 초기 시작 루프 작동
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>

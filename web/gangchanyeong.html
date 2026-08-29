@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>병맛 날라차기: 우주 끝까지!</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts for Bold Comic Feel -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Do+Hyeon&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body {
+            font-family: 'Jua', sans-serif;
+            background-color: #0f172a;
+            overflow: hidden;
+        }
+        .font-dohyeon {
+            font-family: 'Do Hyeon', sans-serif;
+        }
+        /* Custom B-Grade Comic Animations */
+        @keyframes pulse-fast {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+        @keyframes wobble {
+            0%, 100% { transform: rotate(-3deg); }
+            50% { transform: rotate(3deg); }
+        }
+        .animate-pulse-fast {
+            animation: pulse-fast 0.3s infinite;
+        }
+        .animate-wobble {
+            animation: wobble 0.4s infinite ease-in-out;
+        }
+        /* Comic outline style */
+        .text-stroke {
+            -webkit-text-stroke: 2px #000;
+            text-shadow: 3px 3px 0px #000;
+        }
+        .text-stroke-sm {
+            -webkit-text-stroke: 1px #000;
+            text-shadow: 2px 2px 0px #000;
+        }
+        /* Glassmorphism modal */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            border: 3px solid #f59e0b;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col items-center justify-center text-white relative select-none">
+
+    <!-- Main Game Canvas Container -->
+    <div id="game-container" class="relative w-full h-full max-w-5xl max-h-[900px] overflow-hidden bg-slate-900 md:rounded-3xl border-0 md:border-4 border-amber-400 shadow-2xl flex flex-col">
+        
+        <!-- Canvas Element -->
+        <canvas id="gameCanvas" class="w-full h-full block bg-sky-300 cursor-pointer"></canvas>
+
+        <!-- Overlay: MAIN MENU Screen -->
+        <div id="ui-menu" class="absolute inset-0 flex flex-col items-center justify-between p-6 z-20 bg-black/40">
+            <!-- Top Header & Stats -->
+            <div class="w-full flex justify-between items-center bg-slate-900/80 p-3 rounded-2xl border-2 border-amber-400 shadow-lg">
+                <div class="flex items-center space-x-2">
+                    <span class="text-amber-400 text-2xl"><i class="fa-solid fa-coins"></i></span>
+                    <span id="menu-coins" class="text-2xl font-dohyeon text-yellow-300">0</span>
+                    <span class="text-xs text-amber-200">병맛 골드</span>
+                </div>
+                <div class="flex space-x-2">
+                    <button id="btn-sound" class="w-10 h-10 bg-slate-800 border-2 border-amber-400 rounded-xl flex items-center justify-center text-amber-400 hover:bg-slate-700 transition">
+                        <i class="fa-solid fa-volume-high text-lg"></i>
+                    </button>
+                    <button id="btn-achieve" class="w-10 h-10 bg-slate-800 border-2 border-amber-400 rounded-xl flex items-center justify-center text-amber-400 hover:bg-slate-700 transition">
+                        <i class="fa-solid fa-trophy text-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Title & Hero Banner -->
+            <div class="text-center my-auto flex flex-col items-center">
+                <div class="inline-block bg-amber-500 text-slate-950 px-4 py-1 rounded-full font-bold text-sm tracking-wider uppercase mb-2 animate-bounce">
+                    극강의 병맛 B급 날라차기
+                </div>
+                <h1 class="text-5xl md:text-7xl font-dohyeon text-yellow-400 text-stroke tracking-wider transform -rotate-2 animate-wobble">
+                    병맛 날라차기!
+                </h1>
+                <p class="text-lg md:text-xl text-sky-200 text-stroke-sm mt-2">
+                    지구를 차고 우주 안드로메다까지 날아가라! 🚀💨
+                </p>
+                <div class="mt-4 bg-slate-800/90 px-6 py-2 rounded-2xl border border-amber-400/50 flex items-center space-x-4">
+                    <div class="text-center">
+                        <div class="text-xs text-slate-400">최고 기록</div>
+                        <div id="menu-high-score" class="text-xl font-bold text-emerald-400">0 m</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Action Buttons -->
+            <div class="w-full grid grid-cols-2 gap-4 max-w-md pb-4">
+                <button id="btn-open-shop" class="py-4 bg-gradient-to-r from-purple-600 to-indigo-600 border-2 border-purple-300 rounded-2xl font-dohyeon text-2xl text-white shadow-lg hover:brightness-110 active:scale-95 transition flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-store text-yellow-300"></i>
+                    <span>병맛 강화소</span>
+                </button>
+                <button id="btn-start" class="py-4 bg-gradient-to-r from-amber-500 to-red-500 border-2 border-yellow-200 rounded-2xl font-dohyeon text-3xl text-yellow-100 shadow-xl hover:brightness-110 active:scale-95 transition animate-pulse-fast flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-play text-white"></i>
+                    <span>게임 시작</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Overlay: GAUGE Phase HUD -->
+        <div id="ui-gauge" class="hidden absolute inset-0 flex flex-col justify-between p-6 z-20 pointer-events-none">
+            <div class="text-center mt-6">
+                <div class="inline-block bg-red-600/90 text-white font-dohyeon text-3xl px-6 py-2 rounded-full border-2 border-white shadow-xl animate-pulse text-stroke-sm">
+                    타이밍 맞춰 터치!! 🔥
+                </div>
+            </div>
+            
+            <!-- Power Gauge UI -->
+            <div class="w-full max-w-lg mx-auto bg-slate-900/90 p-4 rounded-3xl border-4 border-amber-400 shadow-2xl mb-12">
+                <div class="flex justify-between text-sm font-bold text-yellow-300 mb-1">
+                    <span>약함 💩</span>
+                    <span class="text-red-400 animate-bounce">MAX POWER!! 💥</span>
+                    <span>약함 💩</span>
+                </div>
+                <div class="relative w-full h-10 bg-slate-800 rounded-2xl overflow-hidden border-2 border-slate-700">
+                    <!-- Target Sweet Zone -->
+                    <div class="absolute top-0 bottom-0 left-[40%] right-[40%] bg-gradient-to-r from-yellow-400 via-red-500 to-yellow-400 opacity-90 animate-pulse"></div>
+                    <!-- Indicator Bar -->
+                    <div id="gauge-bar" class="absolute top-0 bottom-0 left-0 w-3 bg-white shadow-[0_0_15px_#ffffff] rounded-full"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Overlay: FLYING Phase HUD -->
+        <div id="ui-flying" class="hidden absolute inset-0 p-4 z-20 pointer-events-none flex flex-col justify-between">
+            <!-- Top Stats Header -->
+            <div class="flex justify-between items-start">
+                <div class="bg-slate-900/90 p-3 rounded-2xl border-2 border-amber-400 text-left shadow-lg">
+                    <div class="text-xs text-slate-400">현재 비행 거리</div>
+                    <div id="hud-distance" class="text-3xl font-dohyeon text-yellow-300 text-stroke-sm">0 m</div>
+                    <div class="text-xs text-emerald-400 font-bold" id="hud-speed">속도: 0 km/h</div>
+                </div>
+
+                <div class="bg-slate-900/90 p-3 rounded-2xl border-2 border-sky-400 text-right shadow-lg">
+                    <div class="text-xs text-slate-400">획득 병맛 골드</div>
+                    <div id="hud-coins" class="text-2xl font-dohyeon text-amber-400">+0</div>
+                </div>
+            </div>
+
+            <!-- Mid QTE Notification Box -->
+            <div id="qte-box" class="hidden mx-auto bg-red-600/90 text-yellow-200 border-4 border-yellow-300 px-6 py-3 rounded-2xl font-dohyeon text-3xl animate-bounce text-stroke-sm shadow-2xl">
+                ⚡ 광클/연타 하세요!! ⚡
+            </div>
+
+            <!-- Bottom Boost Control Button -->
+            <div class="w-full max-w-xs mx-auto mb-4 pointer-events-auto">
+                <button id="btn-boost" class="w-full py-4 bg-gradient-to-r from-amber-500 via-orange-500 to-red-600 rounded-2xl border-2 border-yellow-200 shadow-2xl font-dohyeon text-2xl text-white active:scale-90 transition flex flex-col items-center justify-center">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-wind text-yellow-300 text-2xl"></i>
+                        <span>폭풍 방귀 부스트!</span>
+                    </div>
+                    <div class="w-3/4 h-3 bg-slate-800 rounded-full mt-1 overflow-hidden border border-slate-600">
+                        <div id="boost-gauge" class="h-full bg-yellow-400 w-full transition-all duration-75"></div>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- Overlay: RESULT Screen -->
+        <div id="ui-result" class="hidden absolute inset-0 z-30 bg-black/80 flex items-center justify-center p-4">
+            <div class="w-full max-w-md glass-panel p-6 rounded-3xl text-center space-y-4 animate-wobble">
+                <h2 id="result-title" class="text-4xl font-dohyeon text-yellow-400 text-stroke">
+                    대폭발 착지! 💥
+                </h2>
+
+                <div class="bg-slate-800/90 p-4 rounded-2xl border border-slate-700 space-y-2">
+                    <div class="flex justify-between items-center text-lg">
+                        <span class="text-slate-400">최종 비행 거리</span>
+                        <span id="res-distance" class="font-dohyeon text-3xl text-yellow-300">0 m</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm border-t border-slate-700 pt-2">
+                        <span class="text-slate-400">획득 병맛 골드</span>
+                        <span id="res-coins" class="font-dohyeon text-xl text-amber-400">+0</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm">
+                        <span class="text-slate-400">병맛 등급</span>
+                        <span id="res-rank" class="font-bold text-lg text-emerald-400">동네 바보</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="btn-result-shop" class="py-3 bg-indigo-600 border border-indigo-400 rounded-xl font-dohyeon text-lg hover:bg-indigo-500 transition">
+                        강화하러 가기 🛒
+                    </button>
+                    <button id="btn-retry" class="py-3 bg-amber-500 border border-yellow-300 rounded-xl font-dohyeon text-xl text-slate-950 hover:bg-amber-400 transition animate-pulse">
+                        다시 차기 🚀
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal: UPGRADE SHOP -->
+        <div id="modal-shop" class="hidden absolute inset-0 z-30 bg-black/85 flex items-center justify-center p-4">
+            <div class="w-full max-w-lg glass-panel p-6 rounded-3xl flex flex-col max-h-[90vh]">
+                <div class="flex justify-between items-center mb-4 border-b border-amber-500/30 pb-3">
+                    <h2 class="text-3xl font-dohyeon text-yellow-400 flex items-center space-x-2">
+                        <i class="fa-solid fa-store"></i>
+                        <span>병맛 연구소 & 강화소</span>
+                    </h2>
+                    <button id="btn-close-shop" class="text-slate-400 hover:text-white text-2xl">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- Gold display -->
+                <div class="flex justify-between items-center bg-slate-900 px-4 py-2 rounded-xl mb-4 border border-slate-700">
+                    <span class="text-slate-400 text-sm">보유 골드:</span>
+                    <div class="text-xl font-dohyeon text-yellow-300 flex items-center space-x-1">
+                        <i class="fa-solid fa-coins text-amber-400"></i>
+                        <span id="shop-coins">0</span>
+                    </div>
+                </div>
+
+                <!-- Upgrades List -->
+                <div class="flex-1 overflow-y-auto space-y-3 pr-1">
+                    <!-- Item 1: Kick Force -->
+                    <div class="bg-slate-800/90 p-3 rounded-2xl border border-slate-700 flex items-center justify-between">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-12 h-12 bg-red-500/20 text-red-400 rounded-xl flex items-center justify-center text-2xl border border-red-500/40">
+                                🦵
+                            </div>
+                            <div>
+                                <div class="font-bold text-yellow-200">초강력 날라차기</div>
+                                <div class="text-xs text-slate-400">초기 발사 파워를 대폭 상승시킵니다.</div>
+                                <div id="lvl-kick" class="text-xs text-emerald-400 font-bold mt-0.5">Lv.1</div>
+                            </div>
+                        </div>
+                        <button id="btn-up-kick" class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-dohyeon rounded-xl text-sm transition">
+                            <span id="cost-kick">100</span> G
+                        </button>
+                    </div>
+
+                    <!-- Item 2: Fart Booster Fuel -->
+                    <div class="bg-slate-800/90 p-3 rounded-2xl border border-slate-700 flex items-center justify-between">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-12 h-12 bg-yellow-500/20 text-yellow-400 rounded-xl flex items-center justify-center text-2xl border border-yellow-500/40">
+                                💨
+                            </div>
+                            <div>
+                                <div class="font-bold text-yellow-200">폭풍 방귀 탱크</div>
+                                <div class="text-xs text-slate-400">공중 부스터 연료 지속시간을 늘립니다.</div>
+                                <div id="lvl-fart" class="text-xs text-emerald-400 font-bold mt-0.5">Lv.1</div>
+                            </div>
+                        </div>
+                        <button id="btn-up-fart" class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-dohyeon rounded-xl text-sm transition">
+                            <span id="cost-fart">150</span> G
+                        </button>
+                    </div>
+
+                    <!-- Item 3: Rubber Bounciness -->
+                    <div class="bg-slate-800/90 p-3 rounded-2xl border border-slate-700 flex items-center justify-between">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-12 h-12 bg-emerald-500/20 text-emerald-400 rounded-xl flex items-center justify-center text-2xl border border-emerald-500/40">
+                                🏀
+                            </div>
+                            <div>
+                                <div class="font-bold text-yellow-200">고무 엉덩이 탄력</div>
+                                <div class="text-xs text-slate-400">땅에 튕길 때 감속을 줄이고 튕겨나갑니다.</div>
+                                <div id="lvl-bounce" class="text-xs text-emerald-400 font-bold mt-0.5">Lv.1</div>
+                            </div>
+                        </div>
+                        <button id="btn-up-bounce" class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-dohyeon rounded-xl text-sm transition">
+                            <span id="cost-bounce">200</span> G
+                        </button>
+                    </div>
+
+                    <!-- Item 4: Costume / Character -->
+                    <div class="bg-slate-800/90 p-3 rounded-2xl border border-slate-700 flex items-center justify-between">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-12 h-12 bg-purple-500/20 text-purple-400 rounded-xl flex items-center justify-center text-2xl border border-purple-500/40">
+                                🐔
+                            </div>
+                            <div>
+                                <div class="font-bold text-yellow-200">황금 닭 머리 탈</div>
+                                <div class="text-xs text-slate-400">공기 저항 감소 & 골드 획득량 20% 증가!</div>
+                                <div id="lvl-costume" class="text-xs text-emerald-400 font-bold mt-0.5">미보유</div>
+                            </div>
+                        </div>
+                        <button id="btn-up-costume" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white font-dohyeon rounded-xl text-sm transition">
+                            <span id="cost-costume">500</span> G
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal: ACHIEVEMENTS -->
+        <div id="modal-achieve" class="hidden absolute inset-0 z-30 bg-black/85 flex items-center justify-center p-4">
+            <div class="w-full max-w-md glass-panel p-6 rounded-3xl flex flex-col">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-dohyeon text-yellow-400 flex items-center space-x-2">
+                        <i class="fa-solid fa-trophy"></i>
+                        <span>병맛 업적 모음</span>
+                    </h2>
+                    <button id="btn-close-achieve" class="text-slate-400 hover:text-white text-2xl">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div id="achieve-list" class="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Sound Engine using Web Audio API
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+            }
+
+            playKick() {
+                if (!this.enabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(30, this.ctx.currentTime + 0.25);
+                gain.gain.setValueAtTime(1, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.25);
+            }
+
+            playFart() {
+                if (!this.enabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(80, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(40, this.ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.6, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.15);
+            }
+
+            playBounce() {
+                if (!this.enabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(200, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(500, this.ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.15);
+            }
+
+            playCoin() {
+                if (!this.enabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(900, this.ctx.currentTime);
+                osc.frequency.setValueAtTime(1200, this.ctx.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.2);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.2);
+            }
+
+            playExplosion() {
+                if (!this.enabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(100, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(20, this.ctx.currentTime + 0.4);
+                gain.gain.setValueAtTime(0.8, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.4);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.4);
+            }
+        }
+
+        const sound = new SoundEngine();
+
+        // Game State Engine
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Game States
+        const STATE = {
+            MENU: 'MENU',
+            GAUGE: 'GAUGE',
+            FLYING: 'FLYING',
+            RESULT: 'RESULT'
+        };
+
+        let currentState = STATE.MENU;
+
+        // Player Data & Saved Progress
+        let playerStats = {
+            coins: 100,
+            highScore: 0,
+            lvlKick: 1,
+            lvlFart: 1,
+            lvlBounce: 1,
+            hasCostume: false
+        };
+
+        // Achievements state
+        const achievements = [
+            { id: 'dist_100', title: '동네 벗어나기', desc: '100m 달성', done: false, reward: 100 },
+            { id: 'dist_1000', title: '성층권 돌파', desc: '1,000m 달성', done: false, reward: 500 },
+            { id: 'dist_5000', title: '안드로메다 정복', desc: '5,000m 달성', done: false, reward: 2000 },
+            { id: 'first_fart', title: '방귀의 맛', desc: '첫 방귀 부스터 사용', done: false, reward: 50 }
+        ];
+
+        // Load / Save LocalStorage
+        function loadData() {
+            const saved = localStorage.getItem('byungmat_kick_data');
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    playerStats = { ...playerStats, ...parsed };
+                } catch (e) {}
+            }
+            updateUI();
+        }
+
+        function saveData() {
+            localStorage.setItem('byungmat_kick_data', JSON.stringify(playerStats));
+        }
+
+        // Power Gauge State
+        let gaugeValue = 0;
+        let gaugeSpeed = 0.03;
+        let gaugeDirection = 1;
+
+        // Physics Hero Entity
+        let hero = {
+            x: 100,
+            y: 0,
+            vx: 0,
+            vy: 0,
+            rotation: 0,
+            rotSpeed: 0,
+            radius: 25,
+            boostFuel: 100,
+            maxBoostFuel: 100,
+            isGrounded: false,
+            groundTimer: 0 // 땅 위/제자리 정체 시간 측정 (5초 타이머)
+        };
+
+        // Flying Entities (Obstacles / Boosters)
+        let obstacles = [];
+        let particles = [];
+        let comicPopups = [];
+
+        // Camera Tracking
+        let camera = { x: 0, y: 0 };
+
+        // Game Loop Variables
+        let distanceTraveled = 0;
+        let currentRunCoins = 0;
+
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Obstacle Types Definition
+        const OBSTACLE_TYPES = [
+            { type: 'TOILET', name: '황금 변기 발판', emoji: '🚽', bounceBonus: 1.6, sound: 'bounce', text: '쾌변 슈퍼 쩜프!' },
+            { type: 'CHICKEN', name: '날아다니는 치킨', emoji: '🍗', speedBonus: 1.5, sound: 'coin', text: '바삭바삭 스피드!' },
+            { type: 'BOSS', name: '잔소리 직장 상사', emoji: '👔', qte: true, text: '따귀 파워 뺨 때리기!' },
+            { type: 'UFO', name: '외계인 납치선', emoji: '🛸', speedBonus: 2.2, text: '워프 스피드!!' },
+            { type: 'BIRD', name: '민폐 비둘기', emoji: '🐦', slowBonus: 0.7, text: '구구구 억까!' }
+        ];
+
+        function spawnObstacles(startX) {
+            obstacles = [];
+            for (let i = 0; i < 40; i++) {
+                const typeObj = OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
+                obstacles.push({
+                    x: startX + (i * 350) + (Math.random() * 200),
+                    y: (canvas.height - 120) - (Math.random() * (i > 15 ? 800 : 400)),
+                    type: typeObj,
+                    active: true,
+                    size: 40
+                });
+            }
+        }
+
+        // Particle System
+        function createParticles(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 12,
+                    vy: (Math.random() - 0.5) * 12,
+                    radius: Math.random() * 6 + 3,
+                    color,
+                    life: 1
+                });
+            }
+        }
+
+        function createComicPopup(x, y, text) {
+            comicPopups.push({
+                x, y, text,
+                life: 1,
+                scale: 0.5
+            });
+        }
+
+        // Start Game Phase
+        function startGaugePhase() {
+            sound.init();
+            currentState = STATE.GAUGE;
+            gaugeValue = 0;
+            gaugeDirection = 1;
+
+            document.getElementById('ui-menu').classList.add('hidden');
+            document.getElementById('ui-gauge').classList.remove('hidden');
+        }
+
+        function performKick() {
+            sound.playKick();
+            currentState = STATE.FLYING;
+
+            // Calculate launch power based on gauge sweet spot (sweet spot around 0.5)
+            const sweetDist = Math.abs(gaugeValue - 0.5);
+            let powerMultiplier = 1 - (sweetDist * 1.8);
+            if (powerMultiplier < 0.2) powerMultiplier = 0.2;
+
+            // Base force upgrade bonus
+            const kickPower = 35 + (playerStats.lvlKick * 8);
+            const totalVelocity = kickPower * powerMultiplier;
+
+            hero.x = 100;
+            hero.y = canvas.height - 100;
+            hero.vx = Math.cos(Math.PI / 4) * totalVelocity * 1.4;
+            hero.vy = -Math.sin(Math.PI / 4) * totalVelocity * 1.2;
+            hero.rotation = 0;
+            hero.rotSpeed = 0.2;
+            hero.maxBoostFuel = 80 + (playerStats.lvlFart * 30);
+            hero.boostFuel = hero.maxBoostFuel;
+            hero.isGrounded = false;
+            hero.groundTimer = 0;
+
+            distanceTraveled = 0;
+            currentRunCoins = 0;
+
+            spawnObstacles(400);
+
+            // Screen Shake & Comic Popup
+            if (powerMultiplier > 0.7) {
+                createComicPopup(hero.x, hero.y - 50, '최고의 병맛 킥! 💥');
+                sound.playExplosion();
+            } else {
+                createComicPopup(hero.x, hero.y - 50, '어설픈 킥! 💩');
+            }
+
+            document.getElementById('ui-gauge').classList.add('hidden');
+            document.getElementById('ui-flying').classList.remove('hidden');
+        }
+
+        // Apply Fart Booster
+        function triggerFartBoost() {
+            if (currentState !== STATE.FLYING || hero.boostFuel <= 0) return;
+
+            sound.playFart();
+            hero.vy -= 4.5;
+            hero.vx += 3.5;
+            hero.boostFuel -= 15;
+            if (hero.boostFuel < 0) hero.boostFuel = 0;
+
+            createParticles(hero.x - 20, hero.y, '#f59e0b', 12);
+            createComicPopup(hero.x, hero.y - 40, '뿡!!💨');
+
+            // Achievement check
+            const achieve = achievements.find(a => a.id === 'first_fart');
+            if (achieve && !achieve.done) unlockAchievement('first_fart');
+        }
+
+        function updatePhysics() {
+            if (currentState !== STATE.FLYING) return;
+
+            // Gravity & Air Drag
+            const gravity = 0.38;
+            const airDrag = 0.992;
+
+            hero.vy += gravity;
+            hero.vx *= airDrag;
+            hero.vy *= airDrag;
+
+            hero.x += hero.vx;
+            hero.y += hero.vy;
+            hero.rotation += hero.rotSpeed * (hero.vx * 0.05);
+
+            // Distance Traveled
+            distanceTraveled = Math.floor(hero.x / 10);
+            document.getElementById('hud-distance').innerText = distanceTraveled.toLocaleString() + ' m';
+            const speedKm = Math.floor(Math.sqrt(hero.vx * hero.vx + hero.vy * hero.vy) * 10);
+            document.getElementById('hud-speed').innerText = `속도: ${speedKm} km/h`;
+
+            // Ground Collision
+            const groundY = canvas.height - 80;
+
+            // 땅 근처에 있거나 제자리에서 튀는 상태 지속 시간 측정 (5초 지속 시 자동 종료)
+            if (hero.y >= groundY - 15) {
+                hero.groundTimer += 1 / 60; // 약 1초마다 1 증가
+                if (hero.groundTimer >= 5) {
+                    hero.groundTimer = 0;
+                    finishRun();
+                    return;
+                }
+            } else {
+                hero.groundTimer = 0;
+            }
+
+            if (hero.y >= groundY) {
+                hero.y = groundY;
+                
+                // Elasticity upgrade bonus (최대 0.92로 제한하여 물리 에너지 증폭에 의한 무한 반동 방지)
+                const bounciness = Math.min(0.92, 0.5 + (playerStats.lvlBounce * 0.05));
+
+                if (Math.abs(hero.vy) > 2) {
+                    sound.playBounce();
+                    hero.vy = -hero.vy * bounciness;
+                    hero.vx *= 0.8;
+                    createParticles(hero.x, hero.y, '#84cc16', 8);
+                    createComicPopup(hero.x, hero.y - 30, '콰당! 💥');
+                } else {
+                    hero.vx *= 0.85;
+                    hero.vy = 0;
+                    if (Math.abs(hero.vx) < 0.3) {
+                        finishRun();
+                    }
+                }
+            }
+
+            // Camera follow hero smooth
+            camera.x = hero.x - canvas.width * 0.3;
+            camera.y = Math.min(0, hero.y - canvas.height * 0.5);
+
+            // Obstacle Collisions
+            obstacles.forEach(obs => {
+                if (!obs.active) return;
+                const dx = hero.x - obs.x;
+                const dy = hero.y - obs.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < hero.radius + obs.size) {
+                    obs.active = false;
+                    createParticles(obs.x, obs.y, '#eab308', 15);
+                    createComicPopup(hero.x, hero.y - 40, obs.type.text);
+
+                    if (obs.type.bounceBonus) {
+                        hero.vy = -18 * obs.type.bounceBonus;
+                        hero.vx += 5;
+                        sound.playBounce();
+                    } else if (obs.type.speedBonus) {
+                        hero.vx += 12 * obs.type.speedBonus;
+                        hero.vy -= 4;
+                        sound.playCoin();
+                    } else if (obs.type.slowBonus) {
+                        hero.vx *= obs.type.slowBonus;
+                    }
+
+                    // Gold gain
+                    let coinGain = 20;
+                    if (playerStats.hasCostume) coinGain = Math.floor(coinGain * 1.2);
+                    currentRunCoins += coinGain;
+                    document.getElementById('hud-coins').innerText = `+${currentRunCoins}`;
+                }
+            });
+
+            // Update Boost HUD
+            const boostPercent = (hero.boostFuel / hero.maxBoostFuel) * 100;
+            document.getElementById('boost-gauge').style.width = boostPercent + '%';
+
+            // Check Achievements
+            if (distanceTraveled >= 100) unlockAchievement('dist_100');
+            if (distanceTraveled >= 1000) unlockAchievement('dist_1000');
+            if (distanceTraveled >= 5000) unlockAchievement('dist_5000');
+        }
+
+        function renderCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            // Apply Camera Translation
+            ctx.translate(-camera.x, -camera.y);
+
+            // Dynamic Parallax Background based on altitude
+            const altitude = Math.max(0, canvas.height - hero.y);
+            
+            // Sky gradient transition (Ground -> Stratosphere -> Space)
+            let skyGradient;
+            if (altitude < 1200) {
+                skyGradient = ctx.createLinearGradient(0, -2000, 0, canvas.height);
+                skyGradient.addColorStop(0, '#1e1b4b');
+                skyGradient.addColorStop(0.5, '#0284c7');
+                skyGradient.addColorStop(1, '#38bdf8');
+            } else {
+                skyGradient = ctx.createLinearGradient(0, -10000, 0, -1200);
+                skyGradient.addColorStop(0, '#030712');
+                skyGradient.addColorStop(0.5, '#0f172a');
+                skyGradient.addColorStop(1, '#1e1b4b');
+            }
+            ctx.fillStyle = skyGradient;
+            ctx.fillRect(camera.x, camera.y, canvas.width, canvas.height);
+
+            // Draw Parallax Clouds or Stars
+            if (altitude > 1000) {
+                // Draw Stars
+                ctx.fillStyle = '#ffffff';
+                for (let i = 0; i < 50; i++) {
+                    const starX = (i * 200) % (canvas.width * 5);
+                    const starY = camera.y + ((i * 137) % canvas.height);
+                    ctx.beginPath();
+                    ctx.arc(starX, starY, Math.random() * 2 + 1, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Draw Ground & Cityscape
+            const groundY = canvas.height - 80;
+            ctx.fillStyle = '#22c55e';
+            ctx.fillRect(camera.x - 100, groundY, canvas.width + 500, 500);
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(camera.x - 100, groundY, canvas.width + 500, 10);
+
+            // Draw Obstacles
+            obstacles.forEach(obs => {
+                if (!obs.active) return;
+                ctx.font = '36px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(obs.type.emoji, obs.x, obs.y);
+            });
+
+            // Draw Particles
+            particles.forEach((p, index) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.02;
+                if (p.life <= 0) {
+                    particles.splice(index, 1);
+                    return;
+                }
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            });
+
+            // Draw Main Character (김병맛)
+            ctx.save();
+            ctx.translate(hero.x, hero.y);
+            ctx.rotate(hero.rotation);
+
+            // Body (Absurd Yellow Bodysuit)
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 22, 16, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#000';
+            ctx.stroke();
+
+            // Head
+            ctx.fillStyle = playerStats.hasCostume ? '#f59e0b' : '#fde047';
+            ctx.beginPath();
+            ctx.arc(14, -10, 14, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Funny Expressions (Big Derpy Eyes)
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(18, -12, 5, 0, Math.PI * 2);
+            ctx.arc(10, -12, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(19, -12, 2, 0, Math.PI * 2);
+            ctx.arc(9, -12, 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Open screaming mouth
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.ellipse(15, -4, 4, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Floppy Limbs (Absurd Ragdoll feel)
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 4;
+            // Kick Legs
+            ctx.beginPath();
+            ctx.moveTo(-10, 5);
+            ctx.lineTo(-25, 15 + Math.sin(Date.now() * 0.02) * 8);
+            ctx.moveTo(0, 8);
+            ctx.lineTo(20, 22);
+            ctx.stroke();
+
+            // Chicken Costume Accessory
+            if (playerStats.hasCostume) {
+                ctx.font = '20px sans-serif';
+                ctx.fillText('👑', 14, -22);
+            }
+
+            ctx.restore();
+
+            // Draw Comic Text Popups
+            comicPopups.forEach((popup, index) => {
+                popup.y -= 1;
+                popup.life -= 0.02;
+                if (popup.life <= 0) {
+                    comicPopups.splice(index, 1);
+                    return;
+                }
+                ctx.save();
+                ctx.font = '24px "Do Hyeon"';
+                ctx.fillStyle = '#fef08a';
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 4;
+                ctx.textAlign = 'center';
+                ctx.globalAlpha = popup.life;
+                ctx.strokeText(popup.text, popup.x, popup.y);
+                ctx.fillText(popup.text, popup.x, popup.y);
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        // Finish Flying Phase
+        function finishRun() {
+            currentState = STATE.RESULT;
+            sound.playExplosion();
+
+            // Total rewards calculation
+            const distanceCoins = Math.floor(distanceTraveled * 0.5);
+            const totalEarned = currentRunCoins + distanceCoins;
+            playerStats.coins += totalEarned;
+
+            if (distanceTraveled > playerStats.highScore) {
+                playerStats.highScore = distanceTraveled;
+            }
+
+            saveData();
+            updateUI();
+
+            // Rank designation
+            let rankText = '동네 바보 🤪';
+            if (distanceTraveled > 500) rankText = '동네 킥복싱 스타 🥊';
+            if (distanceTraveled > 1500) rankText = '국가대표 병맛 🚀';
+            if (distanceTraveled > 4000) rankText = '우주 안드로메다 제왕 👑';
+
+            document.getElementById('res-distance').innerText = distanceTraveled.toLocaleString() + ' m';
+            document.getElementById('res-coins').innerText = `+${totalEarned} G`;
+            document.getElementById('res-rank').innerText = rankText;
+
+            document.getElementById('ui-flying').classList.add('hidden');
+            document.getElementById('ui-result').classList.remove('hidden');
+        }
+
+        // Update UI Text Data
+        function updateUI() {
+            document.getElementById('menu-coins').innerText = playerStats.coins.toLocaleString();
+            document.getElementById('shop-coins').innerText = playerStats.coins.toLocaleString();
+            document.getElementById('menu-high-score').innerText = playerStats.highScore.toLocaleString() + ' m';
+
+            // Shop Levels & Costs
+            document.getElementById('lvl-kick').innerText = `Lv.${playerStats.lvlKick}`;
+            document.getElementById('cost-kick').innerText = playerStats.lvlKick * 100;
+
+            document.getElementById('lvl-fart').innerText = `Lv.${playerStats.lvlFart}`;
+            document.getElementById('cost-fart').innerText = playerStats.lvlFart * 150;
+
+            document.getElementById('lvl-bounce').innerText = `Lv.${playerStats.lvlBounce}`;
+            document.getElementById('cost-bounce').innerText = playerStats.lvlBounce * 200;
+
+            document.getElementById('lvl-costume').innerText = playerStats.hasCostume ? '보유중 (착용)' : '미보유';
+            if (playerStats.hasCostume) {
+                document.getElementById('btn-up-costume').disabled = true;
+                document.getElementById('btn-up-costume').innerText = '구매 완료';
+                document.getElementById('btn-up-costume').classList.add('opacity-50');
+            }
+
+            renderAchievementsList();
+        }
+
+        // Unlock Achievements
+        function unlockAchievement(id) {
+            const item = achievements.find(a => a.id === id);
+            if (item && !item.done) {
+                item.done = true;
+                playerStats.coins += item.reward;
+                saveData();
+                updateUI();
+                createComicPopup(hero.x, hero.y - 80, `🏆 업적 달성: ${item.title}`);
+            }
+        }
+
+        function renderAchievementsList() {
+            const list = document.getElementById('achieve-list');
+            list.innerHTML = '';
+            achievements.forEach(a => {
+                const div = document.createElement('div');
+                div.className = `p-3 rounded-2xl border flex items-center justify-between ${a.done ? 'bg-emerald-950/60 border-emerald-500' : 'bg-slate-800/80 border-slate-700 opacity-70'}`;
+                div.innerHTML = `
+                    <div>
+                        <div class="font-bold ${a.done ? 'text-emerald-300' : 'text-slate-300'}">${a.title}</div>
+                        <div class="text-xs text-slate-400">${a.desc}</div>
+                    </div>
+                    <div class="text-sm font-dohyeon text-amber-400">${a.done ? '완료! (+' + a.reward + 'G)' : '+' + a.reward + 'G'}</div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        // Setup Button Listeners
+        document.getElementById('btn-start').addEventListener('click', startGaugePhase);
+
+        document.getElementById('btn-boost').addEventListener('click', triggerFartBoost);
+
+        document.getElementById('btn-open-shop').addEventListener('click', () => {
+            document.getElementById('modal-shop').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-shop').addEventListener('click', () => {
+            document.getElementById('modal-shop').classList.add('hidden');
+        });
+
+        document.getElementById('btn-achieve').addEventListener('click', () => {
+            document.getElementById('modal-achieve').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-achieve').addEventListener('click', () => {
+            document.getElementById('modal-achieve').classList.add('hidden');
+        });
+
+        document.getElementById('btn-result-shop').addEventListener('click', () => {
+            document.getElementById('ui-result').classList.add('hidden');
+            document.getElementById('modal-shop').classList.remove('hidden');
+            document.getElementById('ui-menu').classList.remove('hidden');
+        });
+
+        document.getElementById('btn-retry').addEventListener('click', () => {
+            document.getElementById('ui-result').classList.add('hidden');
+            startGaugePhase();
+        });
+
+        // Upgrade Shop Purchase Handlers
+        document.getElementById('btn-up-kick').addEventListener('click', () => {
+            const cost = playerStats.lvlKick * 100;
+            if (playerStats.coins >= cost) {
+                playerStats.coins -= cost;
+                playerStats.lvlKick++;
+                saveData();
+                updateUI();
+                sound.playCoin();
+            }
+        });
+
+        document.getElementById('btn-up-fart').addEventListener('click', () => {
+            const cost = playerStats.lvlFart * 150;
+            if (playerStats.coins >= cost) {
+                playerStats.coins -= cost;
+                playerStats.lvlFart++;
+                saveData();
+                updateUI();
+                sound.playCoin();
+            }
+        });
+
+        document.getElementById('btn-up-bounce').addEventListener('click', () => {
+            const cost = playerStats.lvlBounce * 200;
+            if (playerStats.coins >= cost) {
+                playerStats.coins -= cost;
+                playerStats.lvlBounce++;
+                saveData();
+                updateUI();
+                sound.playCoin();
+            }
+        });
+
+        document.getElementById('btn-up-costume').addEventListener('click', () => {
+            const cost = 500;
+            if (playerStats.coins >= cost && !playerStats.hasCostume) {
+                playerStats.coins -= cost;
+                playerStats.hasCostume = true;
+                saveData();
+                updateUI();
+                sound.playCoin();
+            }
+        });
+
+        // Canvas Interaction (Click / Spacebar to Trigger Kick or Boost)
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                if (currentState === STATE.GAUGE) {
+                    performKick();
+                } else if (currentState === STATE.FLYING) {
+                    triggerFartBoost();
+                }
+            }
+        });
+
+        canvas.addEventListener('click', () => {
+            if (currentState === STATE.GAUGE) {
+                performKick();
+            }
+        });
+
+        // Main Animation Ticker Loop
+        function gameLoop() {
+            // Update Gauge Animation
+            if (currentState === STATE.GAUGE) {
+                gaugeValue += gaugeSpeed * gaugeDirection;
+                if (gaugeValue >= 1 || gaugeValue <= 0) {
+                    gaugeDirection *= -1;
+                }
+                const bar = document.getElementById('gauge-bar');
+                bar.style.left = (gaugeValue * 95) + '%';
+            }
+
+            // Update Physics
+            if (currentState === STATE.FLYING) {
+                updatePhysics();
+            }
+
+            // Render Frame
+            renderCanvas();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Initialize on load
+        window.onload = () => {
+            loadData();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

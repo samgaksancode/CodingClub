@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>체스 완전판 - Ultimate Chess Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            user-select: none;
+        }
+
+        .board-square {
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+
+        /* Board Themes */
+        .theme-classic .square-light { background-color: #f0d9b5; color: #b58863; }
+        .theme-classic .square-dark { background-color: #b58863; color: #f0d9b5; }
+        
+        .theme-wood .square-light { background-color: #e2ceb1; color: #86583d; }
+        .theme-wood .square-dark { background-color: #86583d; color: #e2ceb1; }
+
+        .theme-emerald .square-light { background-color: #e8edf9; color: #4b7399; }
+        .theme-emerald .square-dark { background-color: #4b7399; color: #e8edf9; }
+
+        /* Highlights */
+        .square-selected {
+            background-color: #bbc149 !important;
+        }
+        .square-last-move {
+            background-color: rgba(205, 210, 106, 0.6) !important;
+        }
+        .square-check {
+            background-color: #e74c3c !important;
+            animation: pulse-check 1.2s infinite;
+        }
+
+        @keyframes pulse-check {
+            0% { box-shadow: inset 0 0 0 0px rgba(255, 0, 0, 0.8); }
+            50% { box-shadow: inset 0 0 0 10px rgba(255, 0, 0, 0.4); }
+            100% { box-shadow: inset 0 0 0 0px rgba(255, 0, 0, 0.8); }
+        }
+
+        .legal-dot {
+            width: 28%;
+            height: 28%;
+            background-color: rgba(0, 0, 0, 0.25);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .legal-capture {
+            position: absolute;
+            width: 88%;
+            height: 88%;
+            border: 4px solid rgba(235, 77, 75, 0.6);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .piece-svg {
+            width: 85%;
+            height: 85%;
+            filter: drop-shadow(0px 3px 3px rgba(0,0,0,0.3));
+            transition: transform 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .board-square:hover .piece-svg {
+            transform: scale(1.08);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.4);
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col items-center justify-between p-2 md:p-6">
+
+    <header class="w-full max-w-6xl flex justify-between items-center mb-4 px-4 py-3 bg-slate-800/80 backdrop-blur border border-slate-700/50 rounded-2xl shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="bg-indigo-600 p-2.5 rounded-xl text-white shadow-lg shadow-indigo-500/30">
+                <i class="fa-solid fa-chess-king text-2xl"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-wide text-white">체스 완전판</h1>
+                <p class="text-xs text-slate-400">Ultimate Chess Engine</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button id="soundToggle" class="p-2.5 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl transition flex items-center gap-2 text-sm">
+                <i class="fa-solid fa-volume-high text-indigo-400"></i>
+                <span class="hidden sm:inline">효과음</span>
+            </button>
+            <button id="themeToggle" class="p-2.5 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl transition flex items-center gap-2 text-sm">
+                <i class="fa-solid fa-palette text-amber-400"></i>
+                <span class="hidden sm:inline">테마</span>
+            </button>
+            <button id="newGameBtn" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl transition shadow-lg shadow-indigo-600/30 text-sm flex items-center gap-2">
+                <i class="fa-solid fa-rotate-right"></i>
+                <span>새 게임</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- Left Panel: Game Options & Controls -->
+        <div class="lg:col-span-3 order-2 lg:order-1 flex flex-col gap-4">
+            <!-- Mode & AI Level -->
+            <div class="bg-slate-800/80 border border-slate-700/50 p-4 rounded-2xl shadow-lg">
+                <h3 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3">게임 모드</h3>
+                <div class="grid grid-cols-2 gap-2 mb-3">
+                    <button id="modePvP" class="py-2 px-3 rounded-xl border border-indigo-500/50 bg-indigo-600/20 text-indigo-300 font-medium text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-user-group"></i> 2인 대국
+                    </button>
+                    <button id="modeAI" class="py-2 px-3 rounded-xl border border-slate-700 bg-slate-700/40 text-slate-400 font-medium text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-robot"></i> AI 대국
+                    </button>
+                </div>
+
+                <div id="aiDifficultyContainer" class="hidden">
+                    <label class="text-xs text-slate-400 block mb-1">AI 난이도</label>
+                    <select id="aiDifficulty" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+                        <option value="1">초급 (쉬움)</option>
+                        <option value="2" selected>중급 (보통)</option>
+                        <option value="3">상급 (도전)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Time Control -->
+            <div class="bg-slate-800/80 border border-slate-700/50 p-4 rounded-2xl shadow-lg">
+                <h3 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3">시간 제한</h3>
+                <select id="timeControl" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+                    <option value="0">무제한</option>
+                    <option value="180">3분 (블리츠)</option>
+                    <option value="300" selected>5분 (일반)</option>
+                    <option value="600">10분 (신중)</option>
+                </select>
+            </div>
+
+            <!-- Quick Action Buttons -->
+            <div class="bg-slate-800/80 border border-slate-700/50 p-4 rounded-2xl shadow-lg flex flex-col gap-2">
+                <button id="undoBtn" class="w-full py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium rounded-xl transition text-sm flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-rotate-left text-amber-400"></i> 한 수 물르기
+                </button>
+                <button id="flipBoardBtn" class="w-full py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium rounded-xl transition text-sm flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-arrows-up-down text-indigo-400"></i> 보드 뒤집기
+                </button>
+            </div>
+        </div>
+
+        <!-- Center: Chess Board Container -->
+        <div class="lg:col-span-6 order-1 lg:order-2 flex flex-col items-center gap-3">
+            
+            <!-- Top Player Info (Black/Opponent) -->
+            <div class="w-full bg-slate-800/80 border border-slate-700/50 p-3 rounded-2xl flex justify-between items-center shadow-lg">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-xl text-slate-300 shadow">
+                        <i class="fa-solid fa-user-astronaut" id="blackPlayerIcon"></i>
+                    </div>
+                    <div>
+                        <div class="font-semibold text-sm flex items-center gap-2">
+                            <span id="blackPlayerName">흑색 (Black)</span>
+                            <span id="blackAdvantage" class="text-xs font-bold text-amber-400"></span>
+                        </div>
+                        <div id="blackCaptured" class="flex gap-1 h-5 text-xs text-slate-400 items-center overflow-x-auto"></div>
+                    </div>
+                </div>
+                <div id="blackTimer" class="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl font-mono text-lg font-bold text-slate-200 tracking-wider">
+                    05:00
+                </div>
+            </div>
+
+            <!-- Chess Board Box -->
+            <div class="relative w-full aspect-square max-w-[540px] bg-slate-800 p-2.5 rounded-2xl shadow-2xl border border-slate-700/60 theme-classic" id="boardBox">
+                <!-- Status Banner Overlay -->
+                <div id="statusBanner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 bg-indigo-600 text-white font-semibold text-xs rounded-full shadow-lg border border-indigo-400/50 animate-bounce">
+                    체크입니다!
+                </div>
+
+                <!-- 8x8 Board Grid -->
+                <div id="chessboard" class="w-full h-full grid grid-cols-8 grid-rows-8 rounded-lg overflow-hidden border border-slate-900/50"></div>
+            </div>
+
+            <!-- Bottom Player Info (White/User) -->
+            <div class="w-full bg-slate-800/80 border border-slate-700/50 p-3 rounded-2xl flex justify-between items-center shadow-lg">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-900 flex items-center justify-center text-xl font-bold shadow">
+                        <i class="fa-solid fa-user" id="whitePlayerIcon"></i>
+                    </div>
+                    <div>
+                        <div class="font-semibold text-sm flex items-center gap-2">
+                            <span id="whitePlayerName">백색 (White)</span>
+                            <span id="whiteAdvantage" class="text-xs font-bold text-amber-400"></span>
+                        </div>
+                        <div id="whiteCaptured" class="flex gap-1 h-5 text-xs text-slate-400 items-center overflow-x-auto"></div>
+                    </div>
+                </div>
+                <div id="whiteTimer" class="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl font-mono text-lg font-bold text-indigo-400 tracking-wider ring-2 ring-indigo-500/50">
+                    05:00
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Right Panel: Move History & Game Log -->
+        <div class="lg:col-span-3 order-3 flex flex-col gap-4 h-full">
+            <div class="bg-slate-800/80 border border-slate-700/50 p-4 rounded-2xl shadow-lg flex-1 flex flex-col max-h-[540px]">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-sm font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-list-ol text-indigo-400"></i> 기보 기록
+                    </h3>
+                    <span id="moveCount" class="text-xs bg-slate-700 text-slate-300 px-2 py-0.5 rounded-full font-mono">0 수</span>
+                </div>
+
+                <!-- History Table -->
+                <div class="flex-1 overflow-y-auto pr-1">
+                    <table class="w-full text-sm text-left text-slate-300">
+                        <thead class="text-xs uppercase bg-slate-900/60 text-slate-400 sticky top-0">
+                            <tr>
+                                <th class="py-2 px-3 rounded-l-lg">#</th>
+                                <th class="py-2 px-3">백색 (White)</th>
+                                <th class="py-2 px-3 rounded-r-lg">흑색 (Black)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="moveHistoryList" class="divide-y divide-slate-700/40">
+                            <!-- Moves appended dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Promotion Modal -->
+    <div id="promotionModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-6 rounded-2xl shadow-2xl max-w-sm w-full text-center">
+            <h3 class="text-lg font-bold text-white mb-2">폰 프로모션 (승급)</h3>
+            <p class="text-xs text-slate-400 mb-6">원하는 기물로 폰을 승급시키세요.</p>
+            <div class="grid grid-cols-4 gap-3" id="promotionOptions">
+                <!-- Promotion Buttons dynamically rendered -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="gameOverModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 p-6 rounded-2xl shadow-2xl max-w-sm w-full text-center">
+            <div class="w-16 h-16 bg-indigo-600/20 border border-indigo-500 text-indigo-400 rounded-full flex items-center justify-center text-3xl mx-auto mb-4">
+                <i class="fa-solid fa-trophy" id="gameOverIcon"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-white mb-1" id="gameOverTitle">승리!</h2>
+            <p class="text-sm text-slate-300 mb-6" id="gameOverReason">체크메이트로 승리했습니다.</p>
+            <button id="modalNewGameBtn" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl transition shadow-lg shadow-indigo-600/30">
+                새 게임 시작하기
+            </button>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="w-full max-w-6xl text-center text-xs text-slate-500 my-4">
+        체스 완전판 &copy; 2026. 표준 체스 규칙 (캐슬링, 앙파상, 프로모션, AI 엔진) 지원.
+    </footer>
+
+    <script>
+        
+        // High quality SVG Piece Graphics
+        const PIECE_SVGS = {
+            'wP': `<svg viewBox="0 0 45 45"><path d="M19.8 11a5.3 5.3 0 0 1 5.4 0 5.3 5.3 0 0 1 2.8 4.6c0 1.9-1 3.6-2.5 4.5.8.9 1.5 2.1 1.5 3.4 0 1-.3 1.9-.9 2.6 1.8 1.4 3 3.6 3 6.1H16c0-2.5 1.2-4.7 3-6.1-.6-.7-.9-1.6-.9-2.6 0-1.3.7-2.5 1.5-3.4-1.5-.9-2.5-2.6-2.5-4.5 0-2 1.1-3.8 2.7-4.6z" fill="#ffffff" stroke="#1e293b" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 39h21v3H12z" fill="#ffffff" stroke="#1e293b" stroke-width="1.5"/></svg>`,
+            'wR': `<svg viewBox="0 0 45 45"><path d="M9 39h27v3H9zM12 36h21v3H12zM14 29.5h17v6.5H14zM14 16.5h17v4H14z" fill="#ffffff" stroke="#1e293b" stroke-width="1.5"/><path d="M11 14h4v3h-4zM18 14h3v3h-3zM24 14h3v3h-3zM30 14h4v3h-4z" fill="#ffffff" stroke="#1e293b" stroke-width="1.5"/><path d="M12 20.5l2 9h17l2-9H12z" fill="#ffffff" stroke="#1e293b" stroke-width="1.5"/></svg>`,
+            'wN': `<svg viewBox="0 0 45 45"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-12-1-2.5-3-3-6-2 0-2 1.5-4 5-4 2 0 3-1 3-2 0-2.5-2.5-4-3-9z" fill="#ffffff" stroke="#1e293b" stroke-width="1.5" stroke-linejoin="round"/><circle cx="27" cy="16" r="1.5" fill="#1e293b"/></svg>`,
+            'wB': `<svg viewBox="0 0 45 45"><g fill="#ffffff" stroke="#1e293b" stroke-width="1.5" stroke-linejoin="round"><path d="M9 36h27v3H9zM12 32h21v4H12z"/><path d="M15 25c0 4.5 2.5 7 7.5 7s7.5-2.5 7.5-7c0-4-3.5-7.5-7.5-12.5C18.5 17.5 15 21 15 25z"/><circle cx="22.5" cy="10" r="2.5"/><path d="M20 18l5 5M25 18l-5 5"/></g></svg>`,
+            'wQ': `<svg viewBox="0 0 45 45"><g fill="#ffffff" stroke="#1e293b" stroke-width="1.5" stroke-linejoin="round"><path d="M8 22l3 13h23l3-13l-6.5 6L22.5 12L14.5 28L8 22z"/><path d="M11 38h23v3H11z"/><circle cx="7.5" cy="20.5" r="2"/><circle cx="14" cy="27" r="2"/><circle cx="22.5" cy="10.5" r="2"/><circle cx="31" cy="27" r="2"/><circle cx="37.5" cy="20.5" r="2"/></g></svg>`,
+            'wK': `<svg viewBox="0 0 45 45"><g fill="#ffffff" stroke="#1e293b" stroke-width="1.5" stroke-linejoin="round"><path d="M22.5 11.5V6M20 8.5h5M11.5 37h22v4h-22zM14 33h17v4H14z"/><path d="M14.5 33c0-6 3.5-10 8-16 4.5 6 8 10 8 16H14.5z"/></g></svg>`,
+            
+            'bP': `<svg viewBox="0 0 45 45"><path d="M19.8 11a5.3 5.3 0 0 1 5.4 0 5.3 5.3 0 0 1 2.8 4.6c0 1.9-1 3.6-2.5 4.5.8.9 1.5 2.1 1.5 3.4 0 1-.3 1.9-.9 2.6 1.8 1.4 3 3.6 3 6.1H16c0-2.5 1.2-4.7 3-6.1-.6-.7-.9-1.6-.9-2.6 0-1.3.7-2.5 1.5-3.4-1.5-.9-2.5-2.6-2.5-4.5 0-2 1.1-3.8 2.7-4.6z" fill="#334155" stroke="#f8fafc" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 39h21v3H12z" fill="#334155" stroke="#f8fafc" stroke-width="1.5"/></svg>`,
+            'bR': `<svg viewBox="0 0 45 45"><path d="M9 39h27v3H9zM12 36h21v3H12zM14 29.5h17v6.5H14zM14 16.5h17v4H14z" fill="#334155" stroke="#f8fafc" stroke-width="1.5"/><path d="M11 14h4v3h-4zM18 14h3v3h-3zM24 14h3v3h-3zM30 14h4v3h-4z" fill="#334155" stroke="#f8fafc" stroke-width="1.5"/><path d="M12 20.5l2 9h17l2-9H12z" fill="#334155" stroke="#f8fafc" stroke-width="1.5"/></svg>`,
+            'bN': `<svg viewBox="0 0 45 45"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-12-1-2.5-3-3-6-2 0-2 1.5-4 5-4 2 0 3-1 3-2 0-2.5-2.5-4-3-9z" fill="#334155" stroke="#f8fafc" stroke-width="1.5" stroke-linejoin="round"/><circle cx="27" cy="16" r="1.5" fill="#f8fafc"/></svg>`,
+            'bB': `<svg viewBox="0 0 45 45"><g fill="#334155" stroke="#f8fafc" stroke-width="1.5" stroke-linejoin="round"><path d="M9 36h27v3H9zM12 32h21v4H12z"/><path d="M15 25c0 4.5 2.5 7 7.5 7s7.5-2.5 7.5-7c0-4-3.5-7.5-7.5-12.5C18.5 17.5 15 21 15 25z"/><circle cx="22.5" cy="10" r="2.5"/><path d="M20 18l5 5M25 18l-5 5" stroke="#f8fafc"/></g></svg>`,
+            'bQ': `<svg viewBox="0 0 45 45"><g fill="#334155" stroke="#f8fafc" stroke-width="1.5" stroke-linejoin="round"><path d="M8 22l3 13h23l3-13l-6.5 6L22.5 12L14.5 28L8 22z"/><path d="M11 38h23v3H11z"/><circle cx="7.5" cy="20.5" r="2"/><circle cx="14" cy="27" r="2"/><circle cx="22.5" cy="10.5" r="2"/><circle cx="31" cy="27" r="2"/><circle cx="37.5" cy="20.5" r="2"/></g></svg>`,
+            'bK': `<svg viewBox="0 0 45 45"><g fill="#334155" stroke="#f8fafc" stroke-width="1.5" stroke-linejoin="round"><path d="M22.5 11.5V6M20 8.5h5M11.5 37h22v4h-22zM14 33h17v4H14z"/><path d="M14.5 33c0-6 3.5-10 8-16 4.5 6 8 10 8 16H14.5z"/></g></svg>`
+        };
+
+        // Sound Synthesizer via Web Audio API
+        const AudioEngine = {
+            ctx: null,
+            enabled: true,
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            },
+            play(type) {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+
+                if (type === 'move') {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(400, now);
+                    osc.frequency.exponentialRampToValueAtTime(200, now + 0.08);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'capture') {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(600, now);
+                    osc.frequency.exponentialRampToValueAtTime(150, now + 0.12);
+                    gain.gain.setValueAtTime(0.5, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } else if (type === 'check') {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(800, now);
+                    osc.frequency.linearRampToValueAtTime(1000, now + 0.15);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.2);
+                } else if (type === 'gameover') {
+                    [300, 400, 500, 600].forEach((freq, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.frequency.value = freq;
+                        gain.gain.setValueAtTime(0.2, now + idx * 0.1);
+                        gain.gain.linearRampToValueAtTime(0.01, now + idx * 0.1 + 0.25);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + idx * 0.1);
+                        osc.stop(now + idx * 0.1 + 0.25);
+                    });
+                }
+            }
+        };
+
+        const PIECE_VALUES = { 'p': 1, 'n': 3, 'b': 3, 'r': 5, 'q': 9, 'k': 0 };
+
+        class ChessGame {
+            constructor() {
+                this.resetGame();
+            }
+
+            resetGame() {
+                // 8x8 Board array. Rows 0-7, Cols 0-7. 0,0 is a8
+                this.board = [
+                    ['bR','bN','bB','bQ','bK','bB','bN','bR'],
+                    ['bP','bP','bP','bP','bP','bP','bP','bP'],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    ['wP','wP','wP','wP','wP','wP','wP','wP'],
+                    ['wR','wN','wB','wQ','wK','wB','wN','wR']
+                ];
+
+                this.turn = 'w'; // 'w' or 'b'
+                this.castlingRights = { wK: true, wQ: true, bK: true, bQ: true };
+                this.enPassantTarget = null; // {r, c} if pawn moved 2 squares
+                this.moveHistory = [];
+                this.historyState = []; // For undoing moves
+                this.capturedPieces = { w: [], b: [] }; // w holds captured black pieces, b holds captured white pieces
+                this.isGameOver = false;
+                this.selectedSquare = null;
+                this.legalMovesForSelected = [];
+                this.lastMove = null;
+                this.pendingPromotion = null;
+            }
+
+            getPiece(r, c) {
+                if (r < 0 || r > 7 || c < 0 || c > 7) return null;
+                return this.board[r][c];
+            }
+
+            getColor(piece) {
+                return piece ? piece[0] : null;
+            }
+
+            getType(piece) {
+                return piece ? piece[1] : null;
+            }
+
+            // Generates raw pseudo-legal moves for a piece at (r, c)
+            getPseudoMoves(r, c, board = this.board) {
+                const piece = board[r][c];
+                if (!piece) return [];
+
+                const color = piece[0];
+                const type = piece[1];
+                const moves = [];
+
+                const addMove = (tr, tc, isEnPassant = false, isCastling = null) => {
+                    if (tr >= 0 && tr <= 7 && tc >= 0 && tc <= 7) {
+                        const target = board[tr][tc];
+                        if (!target || target[0] !== color) {
+                            moves.push({ from: {r, c}, to: {r: tr, c: tc}, isEnPassant, isCastling });
+                        }
+                    }
+                };
+
+                // Direction Vectors
+                if (type === 'P') {
+                    const dir = color === 'w' ? -1 : 1;
+                    const startRow = color === 'w' ? 6 : 1;
+
+                    // Forward move
+                    if (r + dir >= 0 && r + dir <= 7 && !board[r + dir][c]) {
+                        moves.push({ from: {r, c}, to: {r: r + dir, c} });
+                        // Double step from start
+                        if (r === startRow && !board[r + 2 * dir][c]) {
+                            moves.push({ from: {r, c}, to: {r: r + 2 * dir, c} });
+                        }
+                    }
+
+                    // Standard Captures
+                    for (let dc of [-1, 1]) {
+                        const tr = r + dir;
+                        const tc = c + dc;
+                        if (tr >= 0 && tr <= 7 && tc >= 0 && tc <= 7) {
+                            const target = board[tr][tc];
+                            if (target && target[0] !== color) {
+                                moves.push({ from: {r, c}, to: {r: tr, c: tc} });
+                            }
+                            // En Passant
+                            if (this.enPassantTarget && this.enPassantTarget.r === tr && this.enPassantTarget.c === tc) {
+                                moves.push({ from: {r, c}, to: {r: tr, c: tc}, isEnPassant: true });
+                            }
+                        }
+                    }
+                } else if (type === 'N') {
+                    const offsets = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+                    for (let [dr, dc] of offsets) addMove(r + dr, c + dc);
+                } else if (type === 'B') {
+                    const dirs = [[-1,-1],[-1,1],[1,-1],[1,1]];
+                    for (let [dr, dc] of dirs) {
+                        let tr = r + dr, tc = c + dc;
+                        while (tr >= 0 && tr <= 7 && tc >= 0 && tc <= 7) {
+                            if (!board[tr][tc]) {
+                                moves.push({ from: {r, c}, to: {r: tr, c: tc} });
+                            } else {
+                                if (board[tr][tc][0] !== color) moves.push({ from: {r, c}, to: {r: tr, c: tc} });
+                                break;
+                            }
+                            tr += dr; tc += dc;
+                        }
+                    }
+                } else if (type === 'R') {
+                    const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+                    for (let [dr, dc] of dirs) {
+                        let tr = r + dr, tc = c + dc;
+                        while (tr >= 0 && tr <= 7 && tc >= 0 && tc <= 7) {
+                            if (!board[tr][tc]) {
+                                moves.push({ from: {r, c}, to: {r: tr, c: tc} });
+                            } else {
+                                if (board[tr][tc][0] !== color) moves.push({ from: {r, c}, to: {r: tr, c: tc} });
+                                break;
+                            }
+                            tr += dr; tc += dc;
+                        }
+                    }
+                } else if (type === 'Q') {
+                    const dirs = [[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]];
+                    for (let [dr, dc] of dirs) {
+                        let tr = r + dr, tc = c + dc;
+                        while (tr >= 0 && tr <= 7 && tc >= 0 && tc <= 7) {
+                            if (!board[tr][tc]) {
+                                moves.push({ from: {r, c}, to: {r: tr, c: tc} });
+                            } else {
+                                if (board[tr][tc][0] !== color) moves.push({ from: {r, c}, to: {r: tr, c: tc} });
+                                break;
+                            }
+                            tr += dr; tc += dc;
+                        }
+                    }
+                } else if (type === 'K') {
+                    const dirs = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+                    for (let [dr, dc] of dirs) addMove(r + dr, c + dc);
+
+                    // Castling Logic
+                    if (color === 'w' && r === 7 && c === 4) {
+                        if (this.castlingRights.wK && !board[7][5] && !board[7][6] && !this.isSquareAttacked(7,4,'b') && !this.isSquareAttacked(7,5,'b') && !this.isSquareAttacked(7,6,'b')) {
+                            moves.push({ from: {r, c}, to: {r: 7, c: 6}, isCastling: 'K' });
+                        }
+                        if (this.castlingRights.wQ && !board[7][3] && !board[7][2] && !board[7][1] && !this.isSquareAttacked(7,4,'b') && !this.isSquareAttacked(7,3,'b') && !this.isSquareAttacked(7,2,'b')) {
+                            moves.push({ from: {r, c}, to: {r: 7, c: 2}, isCastling: 'Q' });
+                        }
+                    } else if (color === 'b' && r === 0 && c === 4) {
+                        if (this.castlingRights.bK && !board[0][5] && !board[0][6] && !this.isSquareAttacked(0,4,'w') && !this.isSquareAttacked(0,5,'w') && !this.isSquareAttacked(0,6,'w')) {
+                            moves.push({ from: {r, c}, to: {r: 0, c: 6}, isCastling: 'K' });
+                        }
+                        if (this.castlingRights.bQ && !board[0][3] && !board[0][2] && !board[0][1] && !this.isSquareAttacked(0,4,'w') && !this.isSquareAttacked(0,3,'w') && !this.isSquareAttacked(0,2,'w')) {
+                            moves.push({ from: {r, c}, to: {r: 0, c: 2}, isCastling: 'Q' });
+                        }
+                    }
+                }
+
+                return moves;
+            }
+
+            isSquareAttacked(r, c, attackerColor, board = this.board) {
+                for (let i = 0; i < 8; i++) {
+                    for (let j = 0; j < 8; j++) {
+                        const piece = board[i][j];
+                        if (piece && piece[0] === attackerColor) {
+                            const pType = piece[1];
+                            if (pType === 'P') {
+                                const dir = attackerColor === 'w' ? -1 : 1;
+                                if (i + dir === r && (j - 1 === c || j + 1 === c)) return true;
+                            } else if (pType === 'K') {
+                                if (Math.abs(i - r) <= 1 && Math.abs(j - c) <= 1) return true;
+                            } else {
+                                const moves = this.getPseudoMoves(i, j, board);
+                                if (moves.some(m => m.to.r === r && m.to.c === c)) return true;
+                            }
+                        }
+                    }
+                }
+                return false;
+            }
+
+            findKing(color, board = this.board) {
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        if (board[r][c] === color + 'K') return { r, c };
+                    }
+                }
+                return null;
+            }
+
+            isInCheck(color, board = this.board) {
+                const kingPos = this.findKing(color, board);
+                if (!kingPos) return false;
+                const enemyColor = color === 'w' ? 'b' : 'w';
+                return this.isSquareAttacked(kingPos.r, kingPos.c, enemyColor, board);
+            }
+
+            // Filter pseudo-legal moves to only strictly legal moves (must not end up in check)
+            getLegalMoves(r, c) {
+                const piece = this.board[r][c];
+                if (!piece || piece[0] !== this.turn) return [];
+
+                const pseudoMoves = this.getPseudoMoves(r, c);
+                const legalMoves = [];
+
+                for (let move of pseudoMoves) {
+                    // Simulate move on cloned board
+                    const tempBoard = this.board.map(row => [...row]);
+                    tempBoard[move.to.r][move.to.c] = tempBoard[move.from.r][move.from.c];
+                    tempBoard[move.from.r][move.from.c] = null;
+
+                    // Handle En Passant capture simulation
+                    if (move.isEnPassant) {
+                        const captureRow = move.from.r;
+                        tempBoard[captureRow][move.to.c] = null;
+                    }
+
+                    if (!this.isInCheck(this.turn, tempBoard)) {
+                        legalMoves.push(move);
+                    }
+                }
+                return legalMoves;
+            }
+
+            getAllLegalMoves(color = this.turn) {
+                let moves = [];
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        if (this.board[r][c] && this.board[r][c][0] === color) {
+                            moves = moves.concat(this.getLegalMoves(r, c));
+                        }
+                    }
+                }
+                return moves;
+            }
+
+            makeMove(move, promotionType = 'Q') {
+                const { from, to, isEnPassant, isCastling } = move;
+                const piece = this.board[from.r][from.c];
+                const color = piece[0];
+                const type = piece[1];
+                let captured = this.board[to.r][to.c];
+
+                // Save state for undo
+                this.historyState.push({
+                    board: JSON.parse(JSON.stringify(this.board)),
+                    turn: this.turn,
+                    castlingRights: { ...this.castlingRights },
+                    enPassantTarget: this.enPassantTarget ? { ...this.enPassantTarget } : null,
+                    capturedPieces: { w: [...this.capturedPieces.w], b: [...this.capturedPieces.b] },
+                    lastMove: this.lastMove
+                });
+
+                // En Passant capture
+                if (isEnPassant) {
+                    const capRow = from.r;
+                    captured = this.board[capRow][to.c];
+                    this.board[capRow][to.c] = null;
+                }
+
+                // Move piece
+                this.board[to.r][to.c] = piece;
+                this.board[from.r][from.c] = null;
+
+                // Castling rook move
+                if (isCastling) {
+                    if (isCastling === 'K') {
+                        this.board[from.r][5] = this.board[from.r][7];
+                        this.board[from.r][7] = null;
+                    } else if (isCastling === 'Q') {
+                        this.board[from.r][3] = this.board[from.r][0];
+                        this.board[from.r][0] = null;
+                    }
+                }
+
+                // Promotion
+                let isPromotion = false;
+                if (type === 'P' && (to.r === 0 || to.r === 7)) {
+                    this.board[to.r][to.c] = color + promotionType;
+                    isPromotion = true;
+                }
+
+                // Track Captured
+                if (captured) {
+                    this.capturedPieces[color].push(captured);
+                }
+
+                // Update Castling Rights
+                if (type === 'K') {
+                    if (color === 'w') { this.castlingRights.wK = false; this.castlingRights.wQ = false; }
+                    if (color === 'b') { this.castlingRights.bK = false; this.castlingRights.bQ = false; }
+                }
+                if (type === 'R') {
+                    if (from.r === 7 && from.c === 0) this.castlingRights.wQ = false;
+                    if (from.r === 7 && from.c === 7) this.castlingRights.wK = false;
+                    if (from.r === 0 && from.c === 0) this.castlingRights.bQ = false;
+                    if (from.r === 0 && from.c === 7) this.castlingRights.bK = false;
+                }
+
+                // Set En Passant Target
+                if (type === 'P' && Math.abs(to.r - from.r) === 2) {
+                    this.enPassantTarget = { r: (from.r + to.r) / 2, c: from.c };
+                } else {
+                    this.enPassantTarget = null;
+                }
+
+                // Record Move Notation
+                const cols = ['a','b','c','d','e','f','g','h'];
+                const rows = ['8','7','6','5','4','3','2','1'];
+                let notation = '';
+                if (isCastling) {
+                    notation = isCastling === 'K' ? 'O-O' : 'O-O-O';
+                } else {
+                    notation = (type !== 'P' ? type : '') + (captured ? (type === 'P' ? cols[from.c] : '') + 'x' : '') + cols[to.c] + rows[to.r];
+                    if (isPromotion) notation += '=' + promotionType;
+                }
+
+                this.lastMove = { from, to };
+                this.turn = this.turn === 'w' ? 'b' : 'w';
+
+                if (this.isInCheck(this.turn)) {
+                    notation += '+';
+                }
+
+                this.moveHistory.push(notation);
+
+                return { captured: !!captured, check: this.isInCheck(this.turn) };
+            }
+
+            undoMove() {
+                if (this.historyState.length === 0) return false;
+                const state = this.historyState.pop();
+                this.board = state.board;
+                this.turn = state.turn;
+                this.castlingRights = state.castlingRights;
+                this.enPassantTarget = state.enPassantTarget;
+                this.capturedPieces = state.capturedPieces;
+                this.lastMove = state.lastMove;
+                this.moveHistory.pop();
+                this.isGameOver = false;
+                return true;
+            }
+        }
+
+        class ChessAI {
+            constructor(game) {
+                this.game = game;
+            }
+
+            evaluateBoard(board) {
+                let score = 0;
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        const piece = board[r][c];
+                        if (piece) {
+                            const val = PIECE_VALUES[piece[1].toLowerCase()] * 100;
+                            // Add slight positional bonus for center control
+                            const centerBonus = (3.5 - Math.abs(3.5 - r)) + (3.5 - Math.abs(3.5 - c));
+                            const totalVal = val + centerBonus * 2;
+                            score += piece[0] === 'w' ? totalVal : -totalVal;
+                        }
+                    }
+                }
+                return score;
+            }
+
+            getBestMove(depth) {
+                const legalMoves = this.game.getAllLegalMoves('b');
+                if (legalMoves.length === 0) return null;
+
+                // Easy mode: pick random or simple captures
+                if (depth === 1) {
+                    return legalMoves[Math.floor(Math.random() * legalMoves.length)];
+                }
+
+                let bestMove = null;
+                let bestValue = Infinity; // AI is Black ('b'), so min score is best
+
+                for (let move of legalMoves) {
+                    // Simulate
+                    const tempGame = new ChessGame();
+                    tempGame.board = JSON.parse(JSON.stringify(this.game.board));
+                    tempGame.turn = 'b';
+                    tempGame.castlingRights = { ...this.game.castlingRights };
+                    tempGame.enPassantTarget = this.game.enPassantTarget;
+
+                    tempGame.makeMove(move);
+
+                    let val = this.minimax(tempGame, depth - 1, -Infinity, Infinity, true);
+                    if (val < bestValue) {
+                        bestValue = val;
+                        bestMove = move;
+                    }
+                }
+                return bestMove || legalMoves[0];
+            }
+
+            minimax(game, depth, alpha, beta, isMaximizing) {
+                if (depth === 0) return this.evaluateBoard(game.board);
+
+                const color = isMaximizing ? 'w' : 'b';
+                const moves = game.getAllLegalMoves(color);
+
+                if (moves.length === 0) {
+                    if (game.isInCheck(color)) return isMaximizing ? -99999 : 99999;
+                    return 0; // Stalemate
+                }
+
+                if (isMaximizing) {
+                    let maxEval = -Infinity;
+                    for (let move of moves) {
+                        const nextGame = new ChessGame();
+                        nextGame.board = JSON.parse(JSON.stringify(game.board));
+                        nextGame.turn = 'w';
+                        nextGame.castlingRights = { ...game.castlingRights };
+                        nextGame.makeMove(move);
+
+                        let evalVal = this.minimax(nextGame, depth - 1, alpha, beta, false);
+                        maxEval = Math.max(maxEval, evalVal);
+                        alpha = Math.max(alpha, evalVal);
+                        if (beta <= alpha) break;
+                    }
+                    return maxEval;
+                } else {
+                    let minEval = Infinity;
+                    for (let move of moves) {
+                        const nextGame = new ChessGame();
+                        nextGame.board = JSON.parse(JSON.stringify(game.board));
+                        nextGame.turn = 'b';
+                        nextGame.castlingRights = { ...game.castlingRights };
+                        nextGame.makeMove(move);
+
+                        let evalVal = this.minimax(nextGame, depth - 1, alpha, beta, true);
+                        minEval = Math.min(minEval, evalVal);
+                        beta = Math.min(beta, evalVal);
+                        if (beta <= alpha) break;
+                    }
+                    return minEval;
+                }
+            }
+        }
+
+        class UIController {
+            constructor() {
+                this.game = new ChessGame();
+                this.ai = new ChessAI(this.game);
+                this.isFlipped = false;
+                this.isVSComputer = false;
+                this.aiLevel = 2;
+                this.timeLimit = 300; // 5 mins
+                this.whiteTime = 300;
+                this.blackTime = 300;
+                this.timerInterval = null;
+
+                this.themeIndex = 0;
+                this.themes = ['theme-classic', 'theme-wood', 'theme-emerald'];
+
+                this.initDOM();
+                this.bindEvents();
+                this.render();
+                this.startTimer();
+            }
+
+            initDOM() {
+                this.chessboardEl = document.getElementById('chessboard');
+                this.boardBox = document.getElementById('boardBox');
+                this.statusBanner = document.getElementById('statusBanner');
+                this.moveHistoryList = document.getElementById('moveHistoryList');
+                this.moveCount = document.getElementById('moveCount');
+                this.whiteTimer = document.getElementById('whiteTimer');
+                this.blackTimer = document.getElementById('blackTimer');
+                this.whiteCaptured = document.getElementById('whiteCaptured');
+                this.blackCaptured = document.getElementById('blackCaptured');
+                this.whiteAdvantage = document.getElementById('whiteAdvantage');
+                this.blackAdvantage = document.getElementById('blackAdvantage');
+                this.promotionModal = document.getElementById('promotionModal');
+                this.gameOverModal = document.getElementById('gameOverModal');
+            }
+
+            bindEvents() {
+                document.getElementById('newGameBtn').onclick = () => this.restartGame();
+                document.getElementById('modalNewGameBtn').onclick = () => {
+                    this.gameOverModal.classList.add('hidden');
+                    this.restartGame();
+                };
+
+                document.getElementById('undoBtn').onclick = () => this.handleUndo();
+                document.getElementById('flipBoardBtn').onclick = () => {
+                    this.isFlipped = !this.isFlipped;
+                    this.render();
+                };
+
+                document.getElementById('soundToggle').onclick = (e) => {
+                    AudioEngine.enabled = !AudioEngine.enabled;
+                    e.currentTarget.classList.toggle('opacity-50', !AudioEngine.enabled);
+                };
+
+                document.getElementById('themeToggle').onclick = () => {
+                    this.boardBox.classList.remove(this.themes[this.themeIndex]);
+                    this.themeIndex = (this.themeIndex + 1) % this.themes.length;
+                    this.boardBox.classList.add(this.themes[this.themeIndex]);
+                };
+
+                document.getElementById('modePvP').onclick = (e) => {
+                    this.isVSComputer = false;
+                    document.getElementById('modePvP').className = "py-2 px-3 rounded-xl border border-indigo-500/50 bg-indigo-600/20 text-indigo-300 font-medium text-xs sm:text-sm transition flex items-center justify-center gap-2";
+                    document.getElementById('modeAI').className = "py-2 px-3 rounded-xl border border-slate-700 bg-slate-700/40 text-slate-400 font-medium text-xs sm:text-sm transition flex items-center justify-center gap-2";
+                    document.getElementById('aiDifficultyContainer').classList.add('hidden');
+                    document.getElementById('blackPlayerName').innerText = "흑색 (Black)";
+                    document.getElementById('blackPlayerIcon').className = "fa-solid fa-user";
+                    this.restartGame();
+                };
+
+                document.getElementById('modeAI').onclick = () => {
+                    this.isVSComputer = true;
+                    document.getElementById('modeAI').className = "py-2 px-3 rounded-xl border border-indigo-500/50 bg-indigo-600/20 text-indigo-300 font-medium text-xs sm:text-sm transition flex items-center justify-center gap-2";
+                    document.getElementById('modePvP').className = "py-2 px-3 rounded-xl border border-slate-700 bg-slate-700/40 text-slate-400 font-medium text-xs sm:text-sm transition flex items-center justify-center gap-2";
+                    document.getElementById('aiDifficultyContainer').classList.remove('hidden');
+                    document.getElementById('blackPlayerName').innerText = "AI 대진자";
+                    document.getElementById('blackPlayerIcon').className = "fa-solid fa-robot";
+                    this.restartGame();
+                };
+
+                document.getElementById('aiDifficulty').onchange = (e) => {
+                    this.aiLevel = parseInt(e.target.value);
+                };
+
+                document.getElementById('timeControl').onchange = (e) => {
+                    this.timeLimit = parseInt(e.target.value);
+                    this.restartGame();
+                };
+            }
+
+            restartGame() {
+                this.game.resetGame();
+                this.whiteTime = this.timeLimit;
+                this.blackTime = this.timeLimit;
+                this.statusBanner.classList.add('hidden');
+                this.render();
+                this.startTimer();
+            }
+
+            handleUndo() {
+                if (this.game.undoMove()) {
+                    if (this.isVSComputer) this.game.undoMove(); // Undo AI move too
+                    this.render();
+                }
+            }
+
+            startTimer() {
+                if (this.timerInterval) clearInterval(this.timerInterval);
+                this.updateTimerDisplay();
+
+                if (this.timeLimit === 0) return; // Unlimited time
+
+                this.timerInterval = setInterval(() => {
+                    if (this.game.isGameOver) return;
+
+                    if (this.game.turn === 'w') {
+                        this.whiteTime--;
+                        if (this.whiteTime <= 0) this.triggerGameOver('흑색', '시간 초과 승리!');
+                    } else {
+                        this.blackTime--;
+                        if (this.blackTime <= 0) this.triggerGameOver('백색', '시간 초과 승리!');
+                    }
+                    this.updateTimerDisplay();
+                }, 1000);
+            }
+
+            updateTimerDisplay() {
+                if (this.timeLimit === 0) {
+                    this.whiteTimer.innerText = "∞";
+                    this.blackTimer.innerText = "∞";
+                    return;
+                }
+
+                const fmt = (s) => {
+                    const m = Math.floor(s / 60).toString().padStart(2, '0');
+                    const sec = (s % 60).toString().padStart(2, '0');
+                    return `${m}:${sec}`;
+                };
+
+                this.whiteTimer.innerText = fmt(this.whiteTime);
+                this.blackTimer.innerText = fmt(this.blackTime);
+
+                if (this.game.turn === 'w') {
+                    this.whiteTimer.classList.add('ring-2', 'ring-indigo-500/50', 'text-indigo-400');
+                    this.blackTimer.classList.remove('ring-2', 'ring-indigo-500/50', 'text-indigo-400');
+                } else {
+                    this.blackTimer.classList.add('ring-2', 'ring-indigo-500/50', 'text-indigo-400');
+                    this.whiteTimer.classList.remove('ring-2', 'ring-indigo-500/50', 'text-indigo-400');
+                }
+            }
+
+            render() {
+                this.chessboardEl.innerHTML = '';
+
+                // Board orientation
+                for (let i = 0; i < 8; i++) {
+                    for (let j = 0; j < 8; j++) {
+                        const r = this.isFlipped ? 7 - i : i;
+                        const c = this.isFlipped ? 7 - j : j;
+
+                        const isLight = (r + c) % 2 === 0;
+                        const square = document.createElement('div');
+                        square.className = `board-square ${isLight ? 'square-light' : 'square-dark'}`;
+                        square.dataset.r = r;
+                        square.dataset.c = c;
+
+                        // Last Move highlight
+                        if (this.game.lastMove && ((this.game.lastMove.from.r === r && this.game.lastMove.from.c === c) || (this.game.lastMove.to.r === r && this.game.lastMove.to.c === c))) {
+                            square.classList.add('square-last-move');
+                        }
+
+                        // Selected square highlight
+                        if (this.game.selectedSquare && this.game.selectedSquare.r === r && this.game.selectedSquare.c === c) {
+                            square.classList.add('square-selected');
+                        }
+
+                        // Check highlight
+                        const piece = this.game.getPiece(r, c);
+                        if (piece && piece[1] === 'K' && piece[0] === this.game.turn && this.game.isInCheck(this.game.turn)) {
+                            square.classList.add('square-check');
+                        }
+
+                        // Piece rendering
+                        if (piece) {
+                            const pieceContainer = document.createElement('div');
+                            pieceContainer.className = 'w-full h-full flex items-center justify-center';
+                            pieceContainer.innerHTML = PIECE_SVGS[piece];
+                            square.appendChild(pieceContainer);
+                        }
+
+                        // Legal Move Indicators
+                        const legalMove = this.game.legalMovesForSelected.find(m => m.to.r === r && m.to.c === c);
+                        if (legalMove) {
+                            if (piece) {
+                                const capRing = document.createElement('div');
+                                capRing.className = 'legal-capture';
+                                square.appendChild(capRing);
+                            } else {
+                                const dot = document.createElement('div');
+                                dot.className = 'legal-dot';
+                                square.appendChild(dot);
+                            }
+                        }
+
+                        square.onclick = () => this.handleSquareClick(r, c);
+                        this.chessboardEl.appendChild(square);
+                    }
+                }
+
+                this.renderHistory();
+                this.renderCaptured();
+                this.checkStatus();
+            }
+
+            handleSquareClick(r, c) {
+                if (this.game.isGameOver) return;
+                if (this.isVSComputer && this.game.turn === 'b') return; // Ignore input on AI turn
+
+                const clickedPiece = this.game.getPiece(r, c);
+
+                if (this.game.selectedSquare) {
+                    const move = this.game.legalMovesForSelected.find(m => m.to.r === r && m.to.c === c);
+                    if (move) {
+                        this.processMove(move);
+                        return;
+                    }
+                }
+
+                // Select new piece
+                if (clickedPiece && clickedPiece[0] === this.game.turn) {
+                    this.game.selectedSquare = { r, c };
+                    this.game.legalMovesForSelected = this.game.getLegalMoves(r, c);
+                } else {
+                    this.game.selectedSquare = null;
+                    this.game.legalMovesForSelected = [];
+                }
+
+                this.render();
+            }
+
+            processMove(move) {
+                const piece = this.game.getPiece(move.from.r, move.from.c);
+
+                // Pawn Promotion Check
+                if (piece[1] === 'P' && (move.to.r === 0 || move.to.r === 7)) {
+                    this.showPromotionModal(move);
+                    return;
+                }
+
+                this.executeMoveAndProceed(move);
+            }
+
+            executeMoveAndProceed(move, promotionChoice = 'Q') {
+                const result = this.game.makeMove(move, promotionChoice);
+                this.game.selectedSquare = null;
+                this.game.legalMovesForSelected = [];
+
+                if (result.captured) AudioEngine.play('capture');
+                else AudioEngine.play('move');
+
+                if (result.check) AudioEngine.play('check');
+
+                this.render();
+
+                // Trigger AI Turn if applicable
+                if (this.isVSComputer && this.game.turn === 'b' && !this.game.isGameOver) {
+                    setTimeout(() => this.triggerAIMove(), 300);
+                }
+            }
+
+            triggerAIMove() {
+                const aiMove = this.ai.getBestMove(this.aiLevel);
+                if (aiMove) {
+                    this.executeMoveAndProceed(aiMove);
+                }
+            }
+
+            showPromotionModal(move) {
+                const optionsContainer = document.getElementById('promotionOptions');
+                optionsContainer.innerHTML = '';
+
+                const color = this.game.turn;
+                const choices = ['Q', 'R', 'B', 'N'];
+
+                choices.forEach(type => {
+                    const btn = document.createElement('button');
+                    btn.className = 'p-3 bg-slate-700 hover:bg-slate-600 border border-slate-600 rounded-xl flex items-center justify-center transition hover:scale-105';
+                    btn.innerHTML = PIECE_SVGS[color + type];
+                    btn.onclick = () => {
+                        this.promotionModal.classList.add('hidden');
+                        this.executeMoveAndProceed(move, type);
+                    };
+                    optionsContainer.appendChild(btn);
+                });
+
+                this.promotionModal.classList.remove('hidden');
+            }
+
+            checkStatus() {
+                const legalMoves = this.game.getAllLegalMoves(this.game.turn);
+                const inCheck = this.game.isInCheck(this.game.turn);
+
+                if (inCheck) {
+                    this.statusBanner.innerText = `${this.game.turn === 'w' ? '백색' : '흑색'} 체크!`;
+                    this.statusBanner.classList.remove('hidden');
+                } else {
+                    this.statusBanner.classList.add('hidden');
+                }
+
+                if (legalMoves.length === 0) {
+                    if (inCheck) {
+                        const winner = this.game.turn === 'w' ? '흑색 (Black)' : '백색 (White)';
+                        this.triggerGameOver(winner, '체크메이트 승리!');
+                    } else {
+                        this.triggerGameOver('무승부', '스테일메이트 (이동할 수 있는 수가 없음)');
+                    }
+                }
+            }
+
+            triggerGameOver(winner, reason) {
+                this.game.isGameOver = true;
+                AudioEngine.play('gameover');
+
+                document.getElementById('gameOverTitle').innerText = winner === '무승부' ? '무승부!' : `${winner} 승리!`;
+                document.getElementById('gameOverReason').innerText = reason;
+                this.gameOverModal.classList.remove('hidden');
+            }
+
+            renderHistory() {
+                this.moveHistoryList.innerHTML = '';
+                const history = this.game.moveHistory;
+                this.moveCount.innerText = `${history.length} 수`;
+
+                for (let i = 0; i < history.length; i += 2) {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-700/30 transition';
+                    tr.innerHTML = `
+                        <td class="py-1.5 px-3 font-mono text-xs text-slate-500">${Math.floor(i / 2) + 1}</td>
+                        <td class="py-1.5 px-3 font-semibold text-slate-200">${history[i] || ''}</td>
+                        <td class="py-1.5 px-3 font-semibold text-slate-200">${history[i + 1] || ''}</td>
+                    `;
+                    this.moveHistoryList.appendChild(tr);
+                }
+
+                // Scroll to bottom
+                this.moveHistoryList.parentElement.scrollTop = this.moveHistoryList.parentElement.scrollHeight;
+            }
+
+            renderCaptured() {
+                this.whiteCaptured.innerHTML = '';
+                this.blackCaptured.innerHTML = '';
+
+                let whiteScore = 0;
+                let blackScore = 0;
+
+                this.game.capturedPieces.w.forEach(p => {
+                    const pieceType = p[1].toLowerCase();
+                    whiteScore += PIECE_VALUES[pieceType];
+                    const span = document.createElement('span');
+                    span.className = 'w-4 h-4 inline-block';
+                    span.innerHTML = PIECE_SVGS[p];
+                    this.whiteCaptured.appendChild(span);
+                });
+
+                this.game.capturedPieces.b.forEach(p => {
+                    const pieceType = p[1].toLowerCase();
+                    blackScore += PIECE_VALUES[pieceType];
+                    const span = document.createElement('span');
+                    span.className = 'w-4 h-4 inline-block';
+                    span.innerHTML = PIECE_SVGS[p];
+                    this.blackCaptured.appendChild(span);
+                });
+
+                const diff = whiteScore - blackScore;
+                this.whiteAdvantage.innerText = diff > 0 ? `+${diff}` : '';
+                this.blackAdvantage.innerText = diff < 0 ? `+${Math.abs(diff)}` : '';
+            }
+        }
+
+        // Launch Game On Load
+        window.onload = () => {
+            window.chessApp = new UIController();
+        };
+    </script>
+</body>
+</html>

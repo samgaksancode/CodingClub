@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>체중 및 음료 맞춤형 카페인 반감기 예측 프로그램</title>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-color: #0f172a;
+            --sub-text: #64748b;
+            --border-color: #e2e8f0;
+            --safe-bg: #ecfdf5;
+            --safe-color: #047857;
+            --warning-bg: #fffbeb;
+            --warning-color: #b45309;
+            --danger-bg: #fef2f2;
+            --danger-color: #b91c1c;
+            --accent-purple: #8b5cf6;
+        }
+
+        /* 밤 12시 기준 수면 위험도 신호등 카드 및 뱃지 스타일 */
+        .traffic-light-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 18px 22px;
+            margin-bottom: 18px;
+            border: 2px solid var(--border-color);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+            transition: all 0.3s ease;
+        }
+
+        .traffic-light-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .traffic-light-title {
+            font-size: 0.88rem;
+            color: var(--sub-text);
+            font-weight: 700;
+        }
+
+        .traffic-light-val {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: var(--text-color);
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 18px;
+            border-radius: 9999px;
+            font-size: 1.05rem;
+            font-weight: 800;
+            letter-spacing: -0.2px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+
+        /* 신호등 4단계 상태별 색상 테마 */
+        .status-safe { background-color: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+        .status-caution { background-color: #fef9c3; color: #a16207; border: 1px solid #fde047; }
+        .status-warning { background-color: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
+        .status-danger { background-color: #ffe4e6; color: #be123c; border: 1px solid #fda4af; }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 24px 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 920px;
+            background: var(--card-bg);
+            border-radius: 24px;
+            box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.05), 0 8px 15px -6px rgba(0, 0, 0, 0.02);
+            padding: 32px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        header h1 {
+            font-size: 1.85rem;
+            color: var(--text-color);
+            margin-bottom: 8px;
+            word-break: keep-all;
+        }
+
+        header p {
+            font-size: 0.95rem;
+            color: var(--sub-text);
+        }
+
+        .input-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .input-group label {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #334155;
+        }
+
+        input[type="number"], select {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            font-size: 1rem;
+            outline: none;
+            transition: all 0.2s ease;
+            background-color: #fff;
+        }
+
+        input[type="number"]:focus, select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18);
+        }
+
+        /* 동적 추가 입력란 애니메이션 */
+        .custom-input-container {
+            display: none;
+            margin-top: 6px;
+            animation: fadeIn 0.25s ease-in-out;
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 15px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+        }
+
+        .btn-submit:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-submit:active {
+            transform: scale(0.99);
+        }
+
+        .result-box {
+            background-color: #f1f5f9;
+            border-radius: 16px;
+            padding: 22px;
+            margin-bottom: 28px;
+            display: none;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result-metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+            margin-bottom: 16px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 16px;
+        }
+
+        .metric {
+            text-align: center;
+            background: #ffffff;
+            padding: 14px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+
+        .metric-label {
+            font-size: 0.82rem;
+            color: var(--sub-text);
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        .metric-value {
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: var(--primary-color);
+        }
+
+        .sleep-message {
+            text-align: center;
+            font-size: 0.98rem;
+            font-weight: 600;
+            line-height: 1.6;
+            padding: 14px;
+            border-radius: 12px;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 330px;
+            margin-bottom: 35px;
+        }
+
+        /* 하단 학술 및 가이드 영역 스타일링 */
+        .info-section {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            border-top: 2px dashed var(--border-color);
+            padding-top: 28px;
+        }
+
+        .info-card {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 22px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+        }
+
+        .info-card h2 {
+            font-size: 1.15rem;
+            color: #1e293b;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* 시간대별 신체 효과 타임라인 리스트 */
+        .timeline-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .timeline-item {
+            display: grid;
+            grid-template-columns: 140px 1fr;
+            align-items: center;
+            padding: 14px;
+            border-radius: 12px;
+            border-left: 5px solid #cbd5e1;
+            background-color: #f8fafc;
+            gap: 12px;
+        }
+
+        .timeline-item.level-4 {
+            border-left-color: #ef4444;
+            background-color: #fef2f2;
+        }
+
+        .timeline-item.level-3 {
+            border-left-color: #f59e0b;
+            background-color: #fffbeb;
+        }
+
+        .timeline-item.level-2 {
+            border-left-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+
+        .timeline-item.level-1 {
+            border-left-color: #10b981;
+            background-color: #ecfdf5;
+        }
+
+        .time-badge {
+            font-weight: 800;
+            font-size: 0.95rem;
+            padding: 6px 10px;
+            border-radius: 8px;
+            background: #ffffff;
+            border: 1px solid rgba(0,0,0,0.08);
+            text-align: center;
+            color: #1e293b;
+        }
+
+        .timeline-desc {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .timeline-title {
+            font-weight: 700;
+            font-size: 0.92rem;
+        }
+
+        .timeline-detail {
+            font-size: 0.82rem;
+            color: #475569;
+            line-height: 1.4;
+        }
+
+        /* 약동학 및 화학공학 원리 가이드 카드 */
+        .mechanism-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .mechanism-item {
+            display: flex;
+            gap: 14px;
+            align-items: flex-start;
+        }
+
+        .mechanism-badge {
+            background-color: #e0e7ff;
+            color: var(--primary-color);
+            font-weight: 700;
+            font-size: 0.8rem;
+            padding: 6px 10px;
+            border-radius: 8px;
+            white-space: nowrap;
+            margin-top: 2px;
+        }
+
+        .mechanism-content h3 {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #334155;
+            margin-bottom: 3px;
+        }
+
+        .mechanism-content p {
+            font-size: 0.86rem;
+            color: #64748b;
+            line-height: 1.5;
+        }
+
+        @media (max-width: 650px) {
+            body { padding: 12px 6px; }
+            .container { padding: 20px 16px; border-radius: 16px; }
+            header h1 { font-size: 1.45rem; }
+            .chart-container { height: 260px; }
+            .timeline-item { grid-template-columns: 1fr; gap: 8px; }
+            .time-badge { text-align: left; width: fit-content; }
+            .mechanism-item { flex-direction: column; gap: 6px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>🧪 체중 및 음료 맞춤형 카페인 반감기 예측기</h1>
+            <p>화학공학 1차 반응속도론 & 약동학(Pharmacokinetics) 수치 모델링</p>
+        </header>
+
+        <!-- 사용자 입력 폼 영역 -->
+        <div class="input-grid">
+            <div class="input-group">
+                <label for="weight-input">⚖️ 체중 (kg)</label>
+                <input type="number" id="weight-input" value="60" min="30" max="150" step="1">
+            </div>
+
+            <div class="input-group">
+                <label for="drink-select">🥤 마신 음료 선택</label>
+                <select id="drink-select" onchange="handleDrinkChange()">
+                    <option value="100">몬스터 에너지 (100mg)</option>
+                    <option value="60">핫식스 (60mg)</option>
+                    <option value="150" selected>아메리카노 (150mg)</option>
+                    <option value="30">캔커피 (30mg)</option>
+                    <option value="custom">✍️ [직접 입력]</option>
+                </select>
+
+                <!-- [직접 입력] 선택 시 동적 표시되는 카페인 함량 입력창 -->
+                <div id="custom-input-container" class="custom-input-container">
+                    <input type="number" id="custom-caffeine-input" placeholder="카페인 함량 입력 (mg)" min="0" max="1000" step="5">
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label for="time-select">⏰ 섭취 시각</label>
+                <select id="time-select">
+                    <!-- JS 스크립트로 0시~23시 자동 세팅 -->
+                </select>
+            </div>
+
+            <!-- 신규 추가: 목표 수면 시각 선택 드롭다운 -->
+            <div class="input-group">
+                <label for="sleep-time-select">🌙 목표 수면 시각</label>
+                <select id="sleep-time-select">
+                    <!-- JS 스크립트로 0시~23시 자동 세팅 (기본값: 0시/24시) -->
+                </select>
+            </div>
+        </div>
+
+        <button class="btn-submit" onclick="calculateCaffeine()">계산 및 시각화 분석 실행</button>
+
+        <!-- 연산 결과 수치 및 권장 메시지 영역 -->
+        <div id="result-box" class="result-box">
+            <!-- 목표 수면 시각 기준 수면 위험도 신호등 카드 -->
+            <div id="traffic-light-card" class="traffic-light-card">
+                <div class="traffic-light-info">
+                    <div id="traffic-light-title" class="traffic-light-title">🌙 목표 수면 시각 잔류 카페인</div>
+                    <div id="midnight-caffeine-val" class="traffic-light-val">0 mg</div>
+                </div>
+                <div id="traffic-light-badge" class="status-badge status-safe">
+                    <span>🟢 안전</span>
+                </div>
+            </div>
+
+            <div class="result-metrics">
+                <div class="metric">
+                    <div class="metric-label">초기 최고 혈중 농도</div>
+                    <div id="peak-concentration" class="metric-value">0 mg/L</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">12시간 후 잔류량</div>
+                    <div id="remaining-12h" class="metric-value">0 mg</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">수면 안전 시각 (≤20mg)</div>
+                    <div id="safe-sleep-time" class="metric-value">--:--</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">💧 권장 물 섭취량 (희석)</div>
+                    <div id="water-recommendation" class="metric-value">0 mL</div>
+                </div>
+            </div>
+            <div id="sleep-message" class="sleep-message">
+                <!-- 동적 메시지 삽입 -->
+            </div>
+        </div>
+
+        <!-- Chart.js 그래프 캔버스 -->
+        <div class="chart-container">
+            <canvas id="caffeineChart"></canvas>
+        </div>
+
+        <!-- 하단 신체 영향 및 작용 원리 통합 가이드 영역 -->
+        <div class="info-section">
+            <!-- 1. 시간대별 체내 잔류 카페인 수치 및 신체 효과 타임라인 -->
+            <div class="info-card">
+                <h2>🕒 시간대별 신체 효과 타임라인</h2>
+                <div id="timeline-list" class="timeline-list">
+                    <!-- JavaScript로 동적 계산 및 생성 -->
+                </div>
+            </div>
+
+            <!-- 2. 화학공학 및 약동학 작용 메커니즘 설명 -->
+            <div class="info-card">
+                <h2>🧬 카페인의 화학공학 & 생체 약동학 작용 원리</h2>
+                <div class="mechanism-list">
+                    <div class="mechanism-item">
+                        <div class="mechanism-badge">생체 분자 저해</div>
+                        <div class="mechanism-content">
+                            <h3>아데노신 수용체 경쟁적 억제 (Competitive Inhibition)</h3>
+                            <p>피로가 누적되면 뇌 속에 '아데노신'이 결합하여 수면을 유도합니다. 카페인은 아데노신과 분자 구조가 유사하여 수용체에 먼저 결합함으로써 졸음 신호를 경쟁적으로 차단합니다.</p>
+                        </div>
+                    </div>
+                    <div class="mechanism-item">
+                        <div class="mechanism-badge">생체 모델링</div>
+                        <div class="mechanism-content">
+                            <h3>체중과 분포용적 ($V_d$)의 관계</h3>
+                            <p>카페인은 수용성 분자로 인체 체수분 공간 전체에 고르게 분산됩니다. 체수분량은 체중의 약 60%($V_d = \text{체중} \times 0.6\text{L}$)이므로, 동일한 음료를 마셔도 체중에 따라 혈중 초기 농도가 달라집니다.</p>
+                        </div>
+                    </div>
+                    <div class="mechanism-item">
+                        <div class="mechanism-badge">1차 반응속도론</div>
+                        <div class="mechanism-content">
+                            <h3>간 효소(CYP1A2)와 지수 감쇄 분해 원리</h3>
+                            <p>간의 대사 효소 CYP1A2에 의한 카페인 분해 반응은 '1차 반응속도론'을 따릅니다. 반응 속도가 체내 잔류량에 직비례하므로, 시간이 지남에 따라 잔류량이 반감기($t_{1/2} = 5\text{시간}$)마다 절반으로 줄어드는 지수 함수 곡선을 그립니다.</p>
+                        </div>
+                    </div>
+                    <div class="mechanism-item">
+                        <div class="mechanism-badge">화학공학 희석</div>
+                        <div class="mechanism-content">
+                            <h3>수분 공급을 통한 체내 희석(Dilution) & 이뇨 배출</h3>
+                            <p>카페인은 항디우레틱(이뇨 억제) 호르몬 방출을 억제하여 신장의 이뇨 작용을 촉진하고 체수분을 손실시킵니다. 카페인 1mg당 약 4mL의 물을 복용하면 체내 혈중 농도를 희석(Dilution)시키고 신장 대사 산물 신속 배출을 돕습니다.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM 주요 요소 변수 참조
+        const weightInput = document.getElementById('weight-input');
+        const drinkSelect = document.getElementById('drink-select');
+        const customInputContainer = document.getElementById('custom-input-container');
+        const customCaffeineInput = document.getElementById('custom-caffeine-input');
+        const timeSelect = document.getElementById('time-select');
+        const sleepTimeSelect = document.getElementById('sleep-time-select');
+        const trafficLightTitleEl = document.getElementById('traffic-light-title');
+        const resultBox = document.getElementById('result-box');
+        const peakConcentrationEl = document.getElementById('peak-concentration');
+        const remaining12hEl = document.getElementById('remaining-12h');
+        const safeSleepTimeEl = document.getElementById('safe-sleep-time');
+        const waterRecommendationEl = document.getElementById('water-recommendation');
+        const sleepMessageEl = document.getElementById('sleep-message');
+        const timelineListEl = document.getElementById('timeline-list');
+        
+        const midnightCaffeineValEl = document.getElementById('midnight-caffeine-val');
+        const trafficLightBadgeEl = document.getElementById('traffic-light-badge');
+        let caffeineChart = null;
+
+        /**
+         * [직접 입력] 드롭다운 옵션 선택 시 카페인 직접 입력창 토글 함수
+         */
+        function handleDrinkChange() {
+            if (drinkSelect.value === 'custom') {
+                customInputContainer.style.display = 'block';
+            } else {
+                customInputContainer.style.display = 'none';
+            }
+        }
+
+        /**
+         * 섭취 시각(0~23시)과 경과 시간(시간)을 더해 실제 시각 문자열(예: "14:30" 또는 "익일 02:15")로 변환하는 유틸리티 함수
+         */
+        function formatTimeFromHours(startHour, elapsedHours) {
+            if (isNaN(elapsedHours) || elapsedHours < 0) return "--:--";
+            
+            const totalMinutes = Math.round((startHour + elapsedHours) * 60);
+            const totalDays = Math.floor(totalMinutes / (24 * 60));
+            const minuteOfDay = totalMinutes % (24 * 60);
+            
+            const hours = Math.floor(minuteOfDay / 60);
+            const mins = minuteOfDay % 60;
+            
+            const hStr = hours < 10 ? '0' + hours : hours;
+            const mStr = mins < 10 ? '0' + mins : mins;
+            const dayPrefix = totalDays > 0 ? '익일 ' : '';
+            
+            return `${dayPrefix}${hStr}:${mStr}`;
+        }
+
+        // 1. 섭취 시각 및 목표 수면 시각 옵션 생성
+        window.addEventListener('DOMContentLoaded', () => {
+            const currentHour = new Date().getHours();
+            
+            // 섭취 시각 옵션 생성 (0시~23시)
+            for (let i = 0; i < 24; i++) {
+                const hourFormatted = i < 10 ? '0' + i : i;
+                const labelText = i === 0 ? '00:00 (자정)' : `${hourFormatted}:00`;
+
+                const intakeOption = document.createElement('option');
+                intakeOption.value = i;
+                intakeOption.textContent = labelText;
+                if (i === currentHour) intakeOption.selected = true;
+                timeSelect.appendChild(intakeOption);
+            }
+
+            // 목표 수면 시각 지정 7개 옵션 세팅 (기본값: 밤 12시/0시)
+            const sleepTimeOptions = [
+                { value: 21, text: '밤 9시 (21시)' },
+                { value: 22, text: '밤 10시 (22시)' },
+                { value: 23, text: '밤 11시 (23시)' },
+                { value: 0,  text: '밤 12시 (24시/0시)', selected: true },
+                { value: 1,  text: '새벽 1시 (1시)' },
+                { value: 2,  text: '새벽 2시 (2시)' },
+                { value: 3,  text: '새벽 3시 (3시)' }
+            ];
+
+            sleepTimeOptions.forEach(opt => {
+                const sleepOption = document.createElement('option');
+                sleepOption.value = opt.value;
+                sleepOption.textContent = opt.text;
+                if (opt.selected) sleepOption.selected = true;
+                sleepTimeSelect.appendChild(sleepOption);
+            });
+
+            // 페이지 로드 시 기본 연산 실행
+            calculateCaffeine();
+        });
+
+        /**
+         * 화학공학 1차 반응속도론, 목표 수면 시각 위험도 & 약동학 연산 로직
+         */
+        function calculateCaffeine() {
+            const weight = parseFloat(weightInput.value) || 60; // 체중 (kg)
+            
+            let C_0 = 0;
+            if (drinkSelect.value === 'custom') {
+                C_0 = parseFloat(customCaffeineInput.value) || 0;
+            } else {
+                C_0 = parseFloat(drinkSelect.value);
+            }
+
+            const startHour = parseInt(timeSelect.value); // 섭취 시각 (0~23)
+            const sleepHour = parseInt(sleepTimeSelect.value); // 목표 수면 시각 (21,22,23,0,1,2,3)
+            const HALF_LIFE = 5.0; // 카페인 반감기 (5시간)
+            const SAFE_THRESHOLD = 20.0; // 수면 안심 기준 (20mg)
+
+            // 약동학 분포용적 Vd 연산 (체수분량: 체중의 60%)
+            const Vd = weight * 0.6; 
+            
+            // 초기 최고 혈중 농도 (mg/L)
+            const peakConcentration = Vd > 0 ? (C_0 / Vd) : 0;
+
+            // 희석 및 이뇨 작용 보충을 위한 권장 물 섭취량 (1mg당 4mL)
+            const waterRec = Math.round(C_0 * 4);
+
+            // 섭취 시각(startHour)부터 제한된 목표 수면 시각(sleepHour)까지 경과 시간 계산
+            let hoursUntilSleep = sleepHour - startHour;
+            if (hoursUntilSleep < 0) {
+                hoursUntilSleep += 24; // 음료 섭취 시각보다 수면 시각이 다음 날인 경우 24시간 보정
+            }
+
+            // 목표 수면 시각 잔류 카페인량 계산 (1차 반응속도론)
+            const remainingSleep = C_0 * Math.pow(0.5, (hoursUntilSleep / HALF_LIFE));
+
+            const labels = [];
+            const doseData = [];
+            let safeTimeHours = -1;
+
+            // 0시간부터 24시간 후까지 시간별 변화량 계산
+            for (let t = 0; t <= 24; t++) {
+                const C_t = C_0 * Math.pow(0.5, (t / HALF_LIFE));
+                
+                if (safeTimeHours === -1 && C_t <= SAFE_THRESHOLD) {
+                    safeTimeHours = t;
+                }
+
+                const actualHour = (startHour + t) % 24;
+                const hourFormatted = actualHour < 10 ? '0' + actualHour : actualHour;
+                const timeLabel = t === 0 ? `섭취시(${hourFormatted}:00)` : `+${t}h (${hourFormatted}:00)`;
+                
+                labels.push(timeLabel);
+                doseData.push(C_t.toFixed(1));
+            }
+
+            if (safeTimeHours === -1) {
+                if (C_0 > SAFE_THRESHOLD) {
+                    safeTimeHours = HALF_LIFE * (Math.log2(C_0 / SAFE_THRESHOLD));
+                } else {
+                    safeTimeHours = 0;
+                }
+            }
+
+            // 12시간 후 체내 잔류 카페인량
+            const remaining12h = C_0 * Math.pow(0.5, (12 / HALF_LIFE));
+            const formattedSafeTime = formatTimeFromHours(startHour, safeTimeHours);
+
+            // UI 및 타임라인 생성 함수 호출
+            updateUI(weight, C_0, peakConcentration, remaining12h, remainingSleep, sleepHour, formattedSafeTime, safeTimeHours, waterRec);
+            renderTimeline(startHour, C_0, HALF_LIFE);
+            renderChart(labels, doseData);
+        }
+
+        /**
+         * 연산 결과 수치, 목표 수면 시각 위험도 신호등 뱃지 및 텍스트 메시지 업데이트
+         */
+        function updateUI(weight, C_0, peakConcentration, remaining12h, remainingSleep, sleepHour, safeTimeStr, safeTimeHours, waterRec) {
+            resultBox.style.display = 'block';
+            
+            // 지정된 7개 목표 수면 시각 레이블 텍스트 매핑
+            const sleepHourLabels = {
+                21: '밤 9시',
+                22: '밤 10시',
+                23: '밤 11시',
+                0:  '밤 12시',
+                1:  '새벽 1시',
+                2:  '새벽 2시',
+                3:  '새벽 3시'
+            };
+            const sleepLabelStr = sleepHourLabels[sleepHour] || `${sleepHour}시`;
+            trafficLightTitleEl.textContent = `🌙 목표 수면 시각(${sleepLabelStr}) 잔류 카페인`;
+
+            peakConcentrationEl.textContent = `${peakConcentration.toFixed(2)} mg/L`;
+            remaining12hEl.textContent = `${remaining12h.toFixed(1)} mg`;
+            safeSleepTimeEl.textContent = C_0 <= 20 ? '즉시 안전' : safeTimeStr;
+            waterRecommendationEl.textContent = `${waterRec} mL`;
+
+            // 선택한 목표 수면 시각 정각 잔류 카페인 수치 표시
+            midnightCaffeineValEl.textContent = `${remainingSleep.toFixed(1)} mg`;
+
+            // 목표 수면 시각 수면 위험도 신호등 뱃지 업데이트
+            if (C_0 <= 0) {
+                trafficLightBadgeEl.className = 'status-badge status-safe';
+                trafficLightBadgeEl.innerHTML = `<span>🟢 카페인 없음</span>`;
+            } else if (remainingSleep < 15) {
+                trafficLightBadgeEl.className = 'status-badge status-safe';
+                trafficLightBadgeEl.innerHTML = `<span>🟢 [안전] 숙면 가능</span>`;
+            } else if (remainingSleep >= 15 && remainingSleep < 30) {
+                trafficLightBadgeEl.className = 'status-badge status-caution';
+                trafficLightBadgeEl.innerHTML = `<span>🟡 [주의] 입면 지연 가능</span>`;
+            } else if (remainingSleep >= 30 && remainingSleep <= 60) {
+                trafficLightBadgeEl.className = 'status-badge status-warning';
+                trafficLightBadgeEl.innerHTML = `<span>🟠 [위험] 수면 장애 유발</span>`;
+            } else {
+                trafficLightBadgeEl.className = 'status-badge status-danger';
+                trafficLightBadgeEl.innerHTML = `<span>🔴 [매우 위험] 강한 각성 상태</span>`;
+            }
+
+            const dosePerKg = weight > 0 ? (C_0 / weight) : 0;
+            let message = '';
+
+            if (C_0 <= 0) {
+                sleepMessageEl.style.backgroundColor = '#f1f5f9';
+                sleepMessageEl.style.color = '#475569';
+                message = `💡 카페인 함량이 0mg입니다. 음료를 선택하거나 카페인 양을 입력해 주세요.`;
+            } else if (dosePerKg > 2.5) {
+                sleepMessageEl.style.backgroundColor = 'var(--danger-bg)';
+                sleepMessageEl.style.color = 'var(--danger-color)';
+                message = `🚨 <b>고농도 카페인 경고!</b> 체중(${weight}kg) 대비 카페인 섭취량(${C_0}mg)이 매우 높습니다.<br>` +
+                          `목표 수면 시각(${sleepLabelStr})에도 체내에 <b>${remainingSleep.toFixed(1)}mg</b>의 고농도 카페인이 잔류합니다.<br>` +
+                          `수면 안전선(20mg 이하) 도달 시각은 <b>${safeTimeStr}</b> (약 ${safeTimeHours.toFixed(1)}시간 후)입니다.<br>` +
+                          `💧 <b>숙면 유도 및 체내 희석 가이드:</b> 빠른 이뇨 배출을 위해 물 <b>${waterRec}mL</b> 이상을 나누어 복용하세요.`;
+            } else if (remainingSleep >= 20) {
+                sleepMessageEl.style.backgroundColor = 'var(--warning-bg)';
+                sleepMessageEl.style.color = 'var(--warning-color)';
+                message = `⚠️ <b>수면 영향 주의!</b> 목표 수면 시각(${sleepLabelStr}) 체내 잔류 카페인이 <b>${remainingSleep.toFixed(1)}mg</b>로 입면 및 숙면을 방해할 수 있습니다.<br>` +
+                          `수면 장애를 예방하려면 <b>${safeTimeStr}</b> 이후에 취침하는 것을 권장합니다.<br>` +
+                          `💧 <b>숙면 유도 및 체내 희석 가이드:</b> 체내 희석 및 신장 대사 촉진을 위해 물 <b>${waterRec}mL</b>를 복용해 주세요.`;
+            } else {
+                sleepMessageEl.style.backgroundColor = 'var(--safe-bg)';
+                sleepMessageEl.style.color = 'var(--safe-color)';
+                message = `✅ <b>안전한 수면 조건입니다!</b> 목표 수면 시각(${sleepLabelStr}) 잔류 카페인은 <b>${remainingSleep.toFixed(1)}mg</b>로 수면 안심 기준(20mg 이하)을 만족합니다.<br>` +
+                          `정상적인 멜라토닌 분비 촉진으로 편안한 숙면이 가능합니다.<br>` +
+                          `💧 <b>수분 보충 권장:</b> 카페인 이뇨 작용에 대비해 물 <b>${waterRec}mL</b> 수분 섭취를 추천합니다.`;
+            }
+
+            sleepMessageEl.innerHTML = message;
+        }
+
+        /**
+         * 시간대별 신체 효과 타임라인 동적 생성 알고리즘
+         */
+        function renderTimeline(startHour, C_0, HALF_LIFE) {
+            timelineListEl.innerHTML = '';
+
+            if (C_0 <= 0) {
+                timelineListEl.innerHTML = `<p style="text-align:center; color:#64748b; font-size:0.9rem;">카페인을 섭취하지 않았습니다.</p>`;
+                return;
+            }
+
+            // 각 임계 수치(100mg, 50mg, 20mg) 도달에 걸리는 시간(경과시간, hour) 계산
+            const t_100 = C_0 > 100 ? HALF_LIFE * Math.log2(C_0 / 100) : 0;
+            const t_50 = C_0 > 50 ? HALF_LIFE * Math.log2(C_0 / 50) : 0;
+            const t_20 = C_0 > 20 ? HALF_LIFE * Math.log2(C_0 / 20) : 0;
+
+            const items = [];
+
+            // 1. 강한 각성 구간 (100mg 이상)
+            if (C_0 >= 100) {
+                const startTimeStr = formatTimeFromHours(startHour, 0);
+                const endTimeStr = formatTimeFromHours(startHour, t_100);
+                items.push({
+                    levelClass: 'level-4',
+                    titleColor: '#b91c1c',
+                    timeRange: `${startTimeStr} ~ ${endTimeStr}`,
+                    title: '100mg 이상 (강한 각성 구간)',
+                    detail: '중추신경계 강력 자극, 심장 박동수 상승, NREM(깊은) 수면 진입 불가.'
+                });
+            }
+
+            // 2. 적정 각성 구간 (50mg ~ 100mg)
+            if (C_0 > 50) {
+                const startTimeStr = formatTimeFromHours(startHour, Math.max(0, t_100));
+                const endTimeStr = formatTimeFromHours(startHour, t_50);
+                items.push({
+                    levelClass: 'level-3',
+                    titleColor: '#b45309',
+                    timeRange: `${startTimeStr} ~ ${endTimeStr}`,
+                    title: '50mg ~ 100mg (적정 각성 구간)',
+                    detail: '집중력 증진 및 피로 감소 효과 유지. 입면 지연 및 얕은 수면 유발 가능.'
+                });
+            }
+
+            // 3. 약한 영향 구간 (20mg ~ 50mg)
+            if (C_0 > 20) {
+                const startTimeStr = formatTimeFromHours(startHour, Math.max(0, t_50));
+                const endTimeStr = formatTimeFromHours(startHour, t_20);
+                items.push({
+                    levelClass: 'level-2',
+                    titleColor: '#1d4ed8',
+                    timeRange: `${startTimeStr} ~ ${endTimeStr}`,
+                    title: '20mg ~ 50mg (약한 영향 구간)',
+                    detail: '일상 감각은 무뎌지나, 예민한 사람의 경우 수면 지연 민감도 존재.'
+                });
+            }
+
+            // 4. 안심 숙면 구간 (20mg 미만)
+            const safeStartTimeStr = formatTimeFromHours(startHour, Math.max(0, t_20));
+            items.push({
+                levelClass: 'level-1',
+                titleColor: '#047857',
+                timeRange: `${safeStartTimeStr} 이후`,
+                title: '20mg 미만 (안심 숙면 구간)',
+                detail: '체내 영향 미미. 정상적 멜라토닌 분비 촉진 및 편안하고 깊은 수면 유도.'
+            });
+
+            // HTML 노드 생성 후 배치
+            items.forEach(item => {
+                const el = document.createElement('div');
+                el.className = `timeline-item ${item.levelClass}`;
+                el.innerHTML = `
+                    <div class="time-badge">${item.timeRange}</div>
+                    <div class="timeline-desc">
+                        <div class="timeline-title" style="color: ${item.titleColor}">${item.title}</div>
+                        <div class="timeline-detail">${item.detail}</div>
+                    </div>
+                `;
+                timelineListEl.appendChild(el);
+            });
+        }
+
+        /**
+         * Chart.js 기반 선 그래프 렌더링
+         */
+        function renderChart(labels, doseData) {
+            const ctx = document.getElementById('caffeineChart').getContext('2d');
+
+            if (caffeineChart) {
+                caffeineChart.destroy();
+            }
+
+            caffeineChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '체내 잔류 카페인량 (mg)',
+                            data: doseData,
+                            borderColor: '#4f46e5',
+                            backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.35,
+                            pointBackgroundColor: '#4338ca',
+                            pointRadius: 4,
+                            pointHoverRadius: 7
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                font: {
+                                    size: 13,
+                                    weight: 'bold'
+                                }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` 잔류 카페인량: ${context.parsed.y} mg`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 10 } }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '카페인량 (mg)'
+                            },
+                            grid: { color: '#f1f5f9' }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>

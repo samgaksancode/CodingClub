@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>소스 보기 - 코딩동아리 포털</title>
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css"
+  />
+  <style>
+    :root {
+      --bg: #0f1116;
+      --bar: #1a1d26;
+      --border: #2b2f3c;
+      --text: #e6e8ee;
+      --text-dim: #9aa0ae;
+      --accent: #5b8cff;
+      --accent-2: #37d6a8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont,
+        "Segoe UI", Roboto, sans-serif;
+    }
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .bar a, .bar button {
+      font: inherit;
+      color: var(--text);
+      background: #14171f;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .bar a:hover, .bar button:hover { border-color: var(--accent); }
+    .bar a.run { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .bar a.dl { background: var(--accent-2); border-color: var(--accent-2); color: #06231b; }
+    .title { flex: 1; min-width: 0; color: var(--text-dim); font-size: 0.9rem; }
+    .title b { color: var(--text); }
+
+    .container { max-width: 1000px; margin: 0 auto; padding: 20px 16px 60px; }
+
+    .runbox {
+      background: var(--bar);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 20px;
+    }
+    .runbox h3 { margin: 0 0 10px; font-size: 0.95rem; }
+    .runbox p { margin: 6px 0; color: var(--text-dim); font-size: 0.88rem; }
+    .runbox code {
+      display: block;
+      background: #0b0d12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin: 6px 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      color: #d7dbe6;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    pre {
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: auto;
+      max-height: 70vh;
+    }
+    pre code.hljs { padding: 18px; font-size: 0.84rem; line-height: 1.55; }
+    .missing { padding: 40px; text-align: center; color: var(--text-dim); }
+    .missing a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <a href="index.html">← 목록으로</a>
+    <span class="title" id="title"></span>
+    <a class="run" id="run" style="display:none">▶ 브라우저에서 실행</a>
+    <a class="dl" id="dl" download>⬇ 다운로드</a>
+  </div>
+
+  <div class="container">
+    <div class="runbox" id="runbox" style="display:none">
+      <h3>내 컴퓨터에서 실행하기 (Windows)</h3>
+      <p>1. 파이썬 3 설치 후, 명령 프롬프트에서 필요한 패키지를 설치합니다.</p>
+      <code id="pipcmd">pip install pygame</code>
+      <p>2. 다운로드한 파일이 있는 폴더에서 실행합니다.</p>
+      <code id="runcmd">python 파일이름.py</code>
+    </div>
+    <pre><code class="language-python hljs" id="src">불러오는 중…</code></pre>
+  </div>
+
+  <script src="data/programs.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script>
+    (function () {
+      var params = new URLSearchParams(location.search);
+      var slug = params.get("file");
+      var prog = (window.PROGRAMS || []).find(function (p) {
+        return p.slug === slug;
+      });
+
+      var titleEl = document.getElementById("title");
+      var srcEl = document.getElementById("src");
+
+      if (!prog || (prog.type !== "py" && prog.type !== "wasm")) {
+        document.querySelector(".container").innerHTML =
+          '<div class="missing">소스를 찾을 수 없습니다.<br>' +
+          '<a href="index.html">목록으로 돌아가기</a></div>';
+        document.getElementById("dl").style.display = "none";
+        return;
+      }
+
+      var pyPath = "py/" + prog.slug + ".py";
+      document.title = prog.title + " - 소스 보기";
+      titleEl.innerHTML =
+        "<b>" + esc(prog.title) + "</b> · " + esc(prog.student) +
+        " · <span style='color:#6b7180'>" + esc(prog.slug) + ".py</span>";
+
+      var dl = document.getElementById("dl");
+      dl.href = pyPath;
+      dl.setAttribute("download", prog.slug + ".py");
+
+      if (prog.type === "wasm") {
+        var run = document.getElementById("run");
+        run.style.display = "";
+        run.href = "view.html?app=" + encodeURIComponent(prog.slug);
+      }
+
+      // 실행 안내 박스
+      var runbox = document.getElementById("runbox");
+      runbox.style.display = "";
+      var pkgs = "pygame";
+      if (prog.slug === "leeyewon-rlcar") pkgs = "pygame pymunk numpy torch";
+      document.getElementById("pipcmd").textContent = "pip install " + pkgs;
+      document.getElementById("runcmd").textContent = "python " + prog.slug + ".py";
+
+      fetch(pyPath)
+        .then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          return r.text();
+        })
+        .then(function (text) {
+          srcEl.textContent = text;
+          if (window.hljs) window.hljs.highlightElement(srcEl);
+        })
+        .catch(function () {
+          srcEl.textContent =
+            "소스를 불러오지 못했습니다. 위의 다운로드 버튼으로 파일을 받아 주세요.\n" +
+            "(로컬에서 file:// 로 열면 보안 정책상 표시되지 않습니다. GitHub Pages 에서는 정상 동작합니다.)";
+        });
+
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return {
+            "&": "&amp;", "<": "&lt;", ">": "&gt;",
+            '"': "&quot;", "'": "&#39;"
+          }[c];
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

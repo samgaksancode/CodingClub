@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>소방차 긴급출동 주행 시뮬레이터 Pro</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0d0f12;
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 12px;
+      overflow-x: hidden;
+    }
+    
+    .game-wrapper {
+      width: 100%;
+      max-width: 480px;
+      background: #161920;
+      border-radius: 20px;
+      border: 2px solid #e53935;
+      padding: 16px;
+      box-shadow: 0 12px 36px rgba(229, 57, 53, 0.35);
+      position: relative;
+      overflow: hidden;
+    }
+    
+    /* 상단 대시보드 */
+    .status-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: #20242f;
+      padding: 10px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      text-align: center;
+      border: 1px solid #323846;
+    }
+    .status-item { display: flex; flex-direction: column; }
+    .status-label { font-size: 0.72rem; color: #9aa4b2; margin-bottom: 2px; }
+    .status-value { font-size: 1.15rem; font-weight: 800; }
+    .val-time { color: #ff5252; }
+    .val-dmg { color: #ffc107; }
+    .val-score { color: #00e676; }
+
+    /* 메인 캔버스 용기 */
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      height: 380px;
+      background: #111;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #2a2f3d;
+      box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* 난이도 & 모드 배지 */
+    .badge-bar {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: flex;
+      gap: 6px;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .badge {
+      background: rgba(0, 0, 0, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      backdrop-filter: blur(4px);
+    }
+
+    /* 구석에 숨겨진 비밀 이벤트 모드 버튼 (이스터에그) */
+    .btn-event-mode {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      z-index: 8;
+      background: rgba(255, 255, 255, 0.03);
+      color: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      padding: 3px 6px;
+      border-radius: 6px;
+      font-size: 0.65rem;
+      font-weight: 600;
+      cursor: pointer;
+      opacity: 0.25;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(2px);
+    }
+    .btn-event-mode:hover {
+      opacity: 0.85;
+      background: rgba(255, 143, 0, 0.25);
+      color: #ffa726;
+      border-color: #ff9100;
+    }
+    .btn-event-mode.active-mode {
+      opacity: 1;
+      background: linear-gradient(135deg, #e65100, #bf360c);
+      color: #fff;
+      border-color: #ffab91;
+      box-shadow: 0 0 14px rgba(230, 81, 0, 0.9);
+    }
+
+    /* 숨겨진 알림 토스트 */
+    .secret-toast {
+      position: absolute;
+      bottom: 45px;
+      right: 10px;
+      background: rgba(230, 81, 0, 0.95);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.3s ease;
+      z-index: 9;
+    }
+    .secret-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* 하단 조종 패널 */
+    .controls { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn-action {
+      background: #20242f;
+      border: 1px solid #323846;
+      color: #fff;
+      padding: 12px;
+      border-radius: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: 0.15s;
+      font-size: 0.88rem;
+    }
+    .btn-action:active, .btn-action.active {
+      background: #e53935;
+      border-color: #ff5252;
+      box-shadow: 0 0 12px rgba(229, 57, 53, 0.6);
+    }
+    .touch-pad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .btn-touch {
+      background: #2d3342;
+      border: 1px solid #3f475c;
+      color: white;
+      padding: 14px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+    .btn-touch:active { background: #4a546b; }
+
+    /* 오버레이 & 모달 */
+    .overlay {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(13, 15, 18, 0.95);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+      text-align: center;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+      overflow-y: auto;
+    }
+    .overlay.hidden { display: none !important; }
+    .title { font-size: 1.45rem; color: #ff5252; margin-bottom: 8px; font-weight: 900; }
+    .desc { font-size: 0.85rem; color: #b0b8c6; margin-bottom: 18px; line-height: 1.5; word-break: keep-all; }
+    
+    /* 난이도 선택 버튼 그룹 */
+    .diff-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      width: 100%;
+    }
+    .btn-diff {
+      flex: 1;
+      padding: 8px;
+      background: #252a36;
+      border: 1.5px solid #3a4154;
+      color: #ccc;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .btn-diff.selected {
+      background: #e53935;
+      color: #fff;
+      border-color: #ff5252;
+      box-shadow: 0 0 10px rgba(229, 57, 53, 0.5);
+    }
+
+    .btn-start {
+      background: linear-gradient(135deg, #e53935, #b71c1c);
+      color: white;
+      border: none;
+      padding: 14px 28px;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      width: 100%;
+      box-shadow: 0 4px 18px rgba(229, 57, 53, 0.5);
+    }
+
+    /* 돌발 이벤트 카드 */
+    .event-card {
+      background: #1c202a;
+      border: 2px solid #ff5252;
+      border-radius: 12px;
+      padding: 12px;
+      width: 100%;
+      max-height: 100%;
+      overflow-y: auto;
+      text-align: left;
+      box-shadow: 0 0 20px rgba(255, 82, 82, 0.25);
+    }
+    .event-title { color: #ff5252; font-weight: 800; font-size: 0.95rem; margin-bottom: 6px; }
+    .event-desc { font-size: 0.8rem; color: #d1d5db; margin-bottom: 10px; line-height: 1.4; }
+    .btn-choice {
+      width: 100%;
+      background: #282e3d;
+      border: 1px solid #3f475c;
+      color: white;
+      padding: 9px 11px;
+      margin-bottom: 6px;
+      border-radius: 8px;
+      text-align: left;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-choice:hover { background: #384156; }
+
+    .flashing { animation: flashBorder 0.4s infinite alternate; }
+    @keyframes flashBorder {
+      from { border-color: #e53935; box-shadow: 0 0 15px rgba(229, 57, 53, 0.8); }
+      to { border-color: #2196f3; box-shadow: 0 0 15px rgba(33, 150, 243, 0.8); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="game-wrapper" id="game-frame">
+  <!-- 상단 대시보드 -->
+  <div class="status-bar">
+    <div class="status-item">
+      <span class="status-label" id="lbl-timer">골든타임</span>
+      <span class="status-value val-time" id="ui-timer">03:00</span>
+    </div>
+    <div class="status-item">
+      <span class="status-label" id="lbl-damage">차량 피격</span>
+      <span class="status-value val-dmg" id="ui-damage">0회</span>
+    </div>
+    <div class="status-item">
+      <span class="status-label" id="lbl-progress">진화 성공률</span>
+      <span class="status-value val-score" id="ui-progress">0%</span>
+    </div>
+  </div>
+
+  <!-- 캔버스 및 오버레이 -->
+  <div class="canvas-container">
+    <!-- 우측 하단 구석에 은밀하게 숨겨진 불도저 이스터에그 버튼 -->
+    <button class="btn-event-mode" id="btn-event-mode" onclick="toggleEventMode()" title="비밀 모드">⚙️</button>
+    <div class="secret-toast" id="secret-toast">🚜 비밀 불도저 파괴 모드 가동!</div>
+
+    <div class="badge-bar">
+      <div class="badge" id="badge-diff">난이도: 보통</div>
+      <div class="badge" id="badge-weather" style="color: #ffcc00;">날씨: 야간 맑음</div>
+    </div>
+
+    <canvas id="gameCanvas" width="440" height="380"></canvas>
+
+    <!-- 시작 레이어 -->
+    <div class="overlay" id="overlay-start">
+      <div class="title">🚒 긴급출동 시뮬레이터 Pro</div>
+      <div class="desc">
+        화재 현장까지 도로를 안전하게 주행하여 진화하세요!<br>
+        우측 상단 버튼으로 <b>불도저 파괴 모드</b>도 체험할 수 있습니다.
+      </div>
+
+      <div class="diff-group">
+        <button class="btn-diff" id="diff-easy" onclick="selectDifficulty('easy')">쉬움</button>
+        <button class="btn-diff selected" id="diff-normal" onclick="selectDifficulty('normal')">보통</button>
+        <button class="btn-diff" id="diff-hard" onclick="selectDifficulty('hard')">어려움</button>
+      </div>
+
+      <button class="btn-start" onclick="initGame()">출동 개시</button>
+    </div>
+
+    <!-- 돌발 상황 선택 레이어 -->
+    <div class="overlay hidden" id="overlay-event">
+      <div class="event-card">
+        <div class="event-title" id="evt-title">🚨 돌발 현장 상황</div>
+        <div class="event-desc" id="evt-desc">설명</div>
+        <div id="evt-choices"></div>
+      </div>
+    </div>
+
+    <!-- 결과 레이어 -->
+    <div class="overlay hidden" id="overlay-result">
+      <div class="title" id="res-title">출동 결과</div>
+      <div class="desc" id="res-desc">결과 분석</div>
+      <button class="btn-start" onclick="location.reload()">다시 도전</button>
+    </div>
+  </div>
+
+  <!-- 액션 컨트롤러 -->
+  <div class="controls">
+    <button class="btn-action" id="btn-siren" onclick="toggleSiren()">🚨 사이렌/방송 [SPACE]</button>
+    <button class="btn-action" id="btn-horn" onclick="playHorn()">📢 경적 [H]</button>
+  </div>
+  <div class="touch-pad">
+    <button class="btn-touch" id="btn-left">◀ 좌측 차선</button>
+    <button class="btn-touch" id="btn-right">우측 차선 ▶</button>
+  </div>
+</div>
+
+<script>
+  // Canvas Setup
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  
+  // Web Audio Synthesizer Setup
+  let audioCtx = null;
+  let sirenOsc1 = null, sirenOsc2 = null, sirenGain = null;
+
+  // Game Core State
+  let gameState = 'START'; // START, DRIVE, EVENT, FIRE, END
+  let isBulldozerMode = false;
+  let destroyedCount = 0;
+  let smashTexts = [];
+  let selectedDifficulty = 'normal';
+  let timeRemaining = 180;
+  let timerId = null;
+  let damageCount = 0;
+  let fireExtinguishProgress = 0;
+  let isSirenOn = false;
+  let cameraShake = 0;
+
+  // 난이도 설정 테이블
+  const diffSettings = {
+    easy: { time: 210, trafficSpeed: 1.5, eventCount: 2, label: '쉬움' },
+    normal: { time: 180, trafficSpeed: 2.2, eventCount: 3, label: '보통' },
+    hard: { time: 140, trafficSpeed: 3.2, eventCount: 4, label: '어려움' }
+  };
+
+  // 플레이어 차량 (소방차 / 불도저 공용 좌표)
+  const truck = {
+    x: 220,
+    targetX: 220,
+    y: 280,
+    w: 52,
+    h: 88,
+    lane: 1
+  };
+  const lanePositions = [110, 220, 330]; // 3차선 좌표
+
+  // 도로 및 그래픽 객체
+  let roadOffsetY = 0;
+  let trafficCars = [];
+  let particles = [];
+  let waterParticles = [];
+  let roadsideTrees = [];
+  let currentScenarioIndex = 0;
+  let activeScenarios = [];
+
+  // 확장 문제 은행 (실제 소방법 및 출동 수칙 반영)
+  const masterScenarios = [
+    {
+      title: "🚨 좁은 주택가 골목길 불법 주정차",
+      desc: "양쪽 불법 주차 차량으로 통행 폭이 매우 협소합니다.",
+      choices: [
+        { text: "1. 확성기 이동 주차 안내 방송 후 서행 통과", penalty: 3, dmg: 0, msg: "✅ 주민 협조로 안전 통과!" },
+        { text: "2. 좁은 공간 무리한 강제 통과 시도", penalty: 20, dmg: 1, msg: "💥 주차 차량 충돌 발생! (시간 -20초)" }
+      ]
+    },
+    {
+      title: "🚨 교차로 꼬리물기 정체 구간",
+      desc: "교차로 한가운데 차량들이 엉켜 소방차 이동이 막혔습니다.",
+      choices: [
+        { text: "1. 좌우 길 터주기 사이렌 방송 및 비상 경적", penalty: 2, dmg: 0, msg: "✅ 양옆으로 차들이 신속히 길을 열었습니다!" },
+        { text: "2. 정체 해소될 때까지 연속 경적만 입력", penalty: 25, dmg: 0, msg: "⏱️ 안내 부족으로 도로 정체 지속! (시간 -25초)" }
+      ]
+    },
+    {
+      title: "🚨 소화전 전방 5m 불법 주차",
+      desc: "화재 현장 앞 소화전 바로 앞에 승용차가 주차되어 있습니다.",
+      choices: [
+        { text: "1. 소방기본법 제25조에 따른 차량 강제 처분", penalty: 5, dmg: 0, msg: "✅ 강제 이동 후 소화전 용수 즉시 확보!" },
+        { text: "2. 멀리 떨어진 다른 소방용수관 검색", penalty: 30, dmg: 0, msg: "⏱️ 용수 확보 지연으로 골든타임 소비! (시간 -30초)" }
+      ]
+    },
+    {
+      title: "🚨 고속도로 1차로 출동 중 차선 막힘",
+      desc: "고속도로에서 앞차가 소방차 뒤를 막고 비켜주지 않습니다.",
+      choices: [
+        { text: "1. 갓길 및 차선 양보 피양 가이드 방송", penalty: 2, dmg: 0, msg: "✅ 앞차가 우측 차선으로 피양했습니다!" },
+        { text: "2. 위험한 갓길 차선으로 추월 감행", penalty: 18, dmg: 1, msg: "💥 갓길 파편 접촉 손상 발생! (시간 -18초)" }
+      ]
+    }
+  ];
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playHorn() {
+    initAudio();
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 0.35);
+
+    gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.35);
+  }
+
+  function toggleSiren() {
+    initAudio();
+    isSirenOn = !isSirenOn;
+    document.getElementById('btn-siren').classList.toggle('active', isSirenOn);
+    document.getElementById('game-frame').classList.toggle('flashing', isSirenOn);
+
+    if (isSirenOn) {
+      startSirenSound();
+    } else {
+      stopSirenSound();
+    }
+  }
+
+  function startSirenSound() {
+    if (!audioCtx) return;
+    if (sirenOsc1) stopSirenSound();
+
+    sirenOsc1 = audioCtx.createOscillator();
+    sirenGain = audioCtx.createGain();
+
+    sirenOsc1.type = 'sine';
+    sirenGain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+
+    // 사이렌 주기적 주파수 변조 (Hi-Lo Siren)
+    const lfo = audioCtx.createOscillator();
+    lfo.frequency.value = 0.8; // Cycle speed
+    const lfoGain = audioCtx.createGain();
+    lfoGain.gain.value = 250;
+
+    lfo.connect(lfoGain);
+    lfoGain.connect(sirenOsc1.frequency);
+    sirenOsc1.frequency.setValueAtTime(650, audioCtx.currentTime);
+
+    sirenOsc1.connect(sirenGain);
+    sirenGain.connect(audioCtx.destination);
+
+    lfo.start();
+    sirenOsc1.start();
+  }
+
+  function stopSirenSound() {
+    if (sirenGain && audioCtx) {
+      sirenGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+      setTimeout(() => {
+        if (sirenOsc1) { sirenOsc1.stop(); sirenOsc1 = null; }
+      }, 100);
+    }
+  }
+
+  function playCrashSound() {
+    initAudio();
+    if (!audioCtx) return;
+    
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(30, audioCtx.currentTime + 0.25);
+
+    gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.25);
+
+    cameraShake = 12;
+  }
+
+  function playSmashSound() {
+    initAudio();
+    if (!audioCtx) return;
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(220, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(35, audioCtx.currentTime + 0.35);
+
+    gain.gain.setValueAtTime(0.7, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.35);
+
+    cameraShake = 22;
+  }
+
+  function selectDifficulty(diff) {
+    selectedDifficulty = diff;
+    document.querySelectorAll('.btn-diff').forEach(b => b.classList.remove('selected'));
+    document.getElementById(`diff-${diff}`).classList.add('selected');
+    document.getElementById('badge-diff').innerText = `난이도: ${diffSettings[diff].label}`;
+  }
+
+  function toggleEventMode() {
+    isBulldozerMode = !isBulldozerMode;
+    const btn = document.getElementById('btn-event-mode');
+    const toast = document.getElementById('secret-toast');
+    
+    if (isBulldozerMode) {
+      btn.classList.add('active-mode');
+      btn.innerText = '🚜 불도저 파괴 모드 ON';
+      document.getElementById('badge-weather').innerText = '모드: 🚜 불도저 파괴';
+      document.getElementById('badge-weather').style.color = '#ff9100';
+      
+      toast.innerText = "🚜 비밀 불도저 파괴 모드 가동! 차량을 부수세요!";
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2500);
+      playSmashSound();
+    } else {
+      btn.classList.remove('active-mode');
+      btn.innerText = '⚙️';
+      document.getElementById('badge-weather').innerText = '날씨: 야간 맑음';
+      document.getElementById('badge-weather').style.color = '#ffcc00';
+
+      toast.innerText = "🚒 일반 소방차 출동 모드로 복귀했습니다.";
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2000);
+    }
+    updateUI();
+  }
+
+  function shuffle(arr) {
+    let a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function initGame() {
+    initAudio();
+    document.getElementById('overlay-start').classList.add('hidden');
+    document.getElementById('overlay-result').classList.add('hidden');
+    
+    const config = diffSettings[selectedDifficulty];
+    gameState = 'DRIVE';
+    timeRemaining = config.time;
+    damageCount = 0;
+    destroyedCount = 0;
+    fireExtinguishProgress = 0;
+    currentScenarioIndex = 0;
+    activeScenarios = shuffle(masterScenarios).slice(0, config.eventCount);
+
+    truck.lane = 1;
+    truck.x = lanePositions[1];
+    truck.targetX = lanePositions[1];
+
+    // 가로수/환경 그래픽 생성
+    roadsideTrees = [];
+    for (let i = 0; i < 8; i++) {
+      roadsideTrees.push({ y: i * 60, side: i % 2 === 0 ? 'left' : 'right' });
+    }
+
+    // 교통 차량 초기화
+    trafficCars = [
+      { x: lanePositions[0], y: -120, speed: config.trafficSpeed + 0.5, color: '#90a4ae' },
+      { x: lanePositions[2], y: -320, speed: config.trafficSpeed, color: '#455a64' },
+      { x: lanePositions[1], y: -520, speed: config.trafficSpeed - 0.2, color: '#f44336' }
+    ];
+
+    particles = [];
+    waterParticles = [];
+    smashTexts = [];
+
+    startTimer();
+    requestAnimationFrame(gameLoop);
+
+    if (!isBulldozerMode) {
+      setTimeout(triggerEvent, 4000);
+    }
+  }
+
+  function startTimer() {
+    clearInterval(timerId);
+    timerId = setInterval(() => {
+      if (gameState === 'DRIVE' || gameState === 'FIRE') {
+        timeRemaining--;
+        updateUI();
+        if (timeRemaining <= 0) endGame(false);
+      }
+    }, 1000);
+  }
+
+  function updateUI() {
+    const min = String(Math.floor(Math.max(0, timeRemaining) / 60)).padStart(2, '0');
+    const sec = String(Math.max(0, timeRemaining) % 60).padStart(2, '0');
+    document.getElementById('ui-timer').innerText = `${min}:${sec}`;
+
+    if (isBulldozerMode) {
+      document.getElementById('lbl-damage').innerText = '파괴한 차량';
+      document.getElementById('ui-damage').innerText = `${destroyedCount}대`;
+      document.getElementById('lbl-progress').innerText = '파괴 스코어';
+      document.getElementById('ui-progress').innerText = `${destroyedCount * 100}점`;
+    } else {
+      document.getElementById('lbl-damage').innerText = '차량 피격';
+      document.getElementById('ui-damage').innerText = `${damageCount}회`;
+      document.getElementById('lbl-progress').innerText = '진화 성공률';
+      document.getElementById('ui-progress').innerText = `${Math.floor(fireExtinguishProgress)}%`;
+    }
+  }
+
+  function moveLeft() {
+    if ((gameState === 'DRIVE' || gameState === 'EVENT') && truck.lane > 0) {
+      truck.lane--;
+      truck.targetX = lanePositions[truck.lane];
+    }
+  }
+
+  function moveRight() {
+    if ((gameState === 'DRIVE' || gameState === 'EVENT') && truck.lane < 2) {
+      truck.lane++;
+      truck.targetX = lanePositions[truck.lane];
+    }
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLeft();
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveRight();
+    if (e.code === 'Space') { e.preventDefault(); toggleSiren(); }
+    if (e.key === 'h' || e.key === 'H') playHorn();
+  });
+
+  document.getElementById('btn-left').addEventListener('click', moveLeft);
+  document.getElementById('btn-right').addEventListener('click', moveRight);
+
+  function triggerEvent() {
+    if (isBulldozerMode) return;
+    if (currentScenarioIndex >= activeScenarios.length) {
+      startFirePhase();
+      return;
+    }
+
+    gameState = 'EVENT';
+    playCrashSound();
+    const sc = activeScenarios[currentScenarioIndex];
+    const overlayEvt = document.getElementById('overlay-event');
+    overlayEvt.classList.remove('hidden');
+    overlayEvt.scrollTop = 0;
+    document.getElementById('evt-title').innerText = sc.title;
+    document.getElementById('evt-desc').innerText = sc.desc;
+
+    const choicesDiv = document.getElementById('evt-choices');
+    choicesDiv.innerHTML = '';
+
+    const shuffledChoices = shuffle(sc.choices);
+    shuffledChoices.forEach(c => {
+      const btn = document.createElement('button');
+      btn.className = 'btn-choice';
+      btn.innerText = c.text;
+      btn.onclick = () => selectChoice(c);
+      choicesDiv.appendChild(btn);
+    });
+  }
+
+  function selectChoice(choice) {
+    timeRemaining -= choice.penalty;
+    damageCount += choice.dmg;
+    if (choice.dmg > 0) playCrashSound();
+
+    updateUI();
+    document.getElementById('overlay-event').classList.add('hidden');
+    currentScenarioIndex++;
+    gameState = 'DRIVE';
+
+    if (currentScenarioIndex < activeScenarios.length) {
+      setTimeout(triggerEvent, 7000);
+    } else {
+      setTimeout(startFirePhase, 6000);
+    }
+  }
+
+  function startFirePhase() {
+    gameState = 'FIRE';
+    stopSirenSound();
+    isSirenOn = false;
+    document.getElementById('btn-siren').classList.remove('active');
+    document.getElementById('game-frame').classList.remove('flashing');
+  }
+
+  // 화재 진화 분사 제어
+  canvas.addEventListener('pointerdown', (e) => {
+    if (gameState !== 'FIRE') return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+    for (let i = 0; i < 12; i++) {
+      waterParticles.push({
+        x: 220, y: 350,
+        tx: mx + (Math.random() * 30 - 15),
+        ty: my + (Math.random() * 30 - 15),
+        vx: (Math.random() - 0.5) * 3,
+        vy: -8 - Math.random() * 4,
+        life: 1.0
+      });
+    }
+
+    fireExtinguishProgress += 3.5;
+    if (fireExtinguishProgress >= 100) {
+      fireExtinguishProgress = 100;
+      endGame(true);
+    }
+    updateUI();
+  });
+
+  function gameLoop() {
+    ctx.save();
+    if (cameraShake > 0) {
+      const rx = (Math.random() - 0.5) * cameraShake;
+      const ry = (Math.random() - 0.5) * cameraShake;
+      ctx.translate(rx, ry);
+      cameraShake *= 0.85;
+      if (cameraShake < 0.4) cameraShake = 0;
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (gameState === 'DRIVE' || gameState === 'EVENT') {
+      updatePhysics();
+      drawRealisticRoad();
+      drawTrafficCars();
+      
+      if (isBulldozerMode) {
+        drawBulldozer();
+      } else {
+        drawFireTruck();
+      }
+
+      drawSmashTexts();
+    } else if (gameState === 'FIRE') {
+      drawFireScene();
+    }
+
+    ctx.restore();
+
+    if (gameState !== 'END') {
+      requestAnimationFrame(gameLoop);
+    }
+  }
+
+  function updatePhysics() {
+    truck.x += (truck.targetX - truck.x) * 0.22;
+
+    // 소방차 매연 파티클
+    if (Math.random() < 0.4) {
+      particles.push({
+        x: truck.x + (Math.random() * 16 - 8),
+        y: truck.y + truck.h,
+        vx: (Math.random() - 0.5) * 0.5,
+        vy: 2 + Math.random() * 2,
+        radius: 3 + Math.random() * 3,
+        alpha: 0.4
+      });
+    }
+  }
+
+  function drawRealisticRoad() {
+    roadOffsetY = (roadOffsetY + 7) % 40;
+
+    // 잔디변
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // 가로수 환경
+    ctx.fillStyle = '#0f172a';
+    roadsideTrees.forEach(t => {
+      t.y = (t.y + 3) % canvas.height;
+      const tx = t.side === 'left' ? 20 : 400;
+      ctx.beginPath();
+      ctx.arc(tx, t.y, 14, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 도로 아스팔트
+    ctx.fillStyle = '#282c34';
+    ctx.fillRect(50, 0, 340, canvas.height);
+
+    // 도로 엣지 라인
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(52, 0, 6, canvas.height);
+    ctx.fillRect(382, 0, 6, canvas.height);
+
+    // 차선 점선
+    ctx.strokeStyle = '#ffffff';
+    ctx.setLineDash([22, 18]);
+    ctx.lineDashOffset = -roadOffsetY;
+    ctx.lineWidth = 4;
+
+    ctx.beginPath();
+    ctx.moveTo(165, 0); ctx.lineTo(165, canvas.height);
+    ctx.moveTo(275, 0); ctx.lineTo(275, canvas.height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function drawFireTruck() {
+    const x = truck.x - truck.w / 2;
+    const y = truck.y;
+
+    // 헤드라이트 Glow
+    const headGlow = ctx.createRadialGradient(truck.x, y - 10, 5, truck.x, y - 80, 80);
+    headGlow.addColorStop(0, 'rgba(255, 255, 200, 0.35)');
+    headGlow.addColorStop(1, 'rgba(255, 255, 200, 0)');
+    ctx.fillStyle = headGlow;
+    ctx.beginPath(); ctx.arc(truck.x, y - 40, 80, 0, Math.PI * 2); ctx.fill();
+
+    // 차량 그림자
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath(); ctx.roundRect(x - 2, y + 6, truck.w + 4, truck.h, 10); ctx.fill();
+
+    // 바디 (소방 레드)
+    ctx.fillStyle = '#d32f2f';
+    ctx.beginPath(); ctx.roundRect(x, y, truck.w, truck.h, 8); ctx.fill();
+
+    // 루프 사다리
+    ctx.strokeStyle = '#cfd8dc';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(truck.x - 8, y + 25); ctx.lineTo(truck.x - 8, y + 70);
+    ctx.moveTo(truck.x + 8, y + 25); ctx.lineTo(truck.x + 8, y + 70);
+    for (let ly = y + 30; ly <= y + 65; ly += 8) {
+      ctx.moveTo(truck.x - 8, ly); ctx.lineTo(truck.x + 8, ly);
+    }
+    ctx.stroke();
+
+    // 전면 창
+    ctx.fillStyle = '#1a237e';
+    ctx.fillRect(x + 6, y + 10, truck.w - 12, 14);
+
+    // 비상 사이렌 LED 발광 효과
+    const sirenTime = Math.floor(Date.now() / 120) % 2;
+    if (isSirenOn) {
+      const redGlow = ctx.createRadialGradient(x + 10, y + 4, 1, x + 10, y + 4, 25);
+      redGlow.addColorStop(0, sirenTime ? 'rgba(255, 23, 68, 1)' : 'rgba(255, 23, 68, 0.2)');
+      redGlow.addColorStop(1, 'rgba(255, 23, 68, 0)');
+      ctx.fillStyle = redGlow;
+      ctx.beginPath(); ctx.arc(x + 10, y + 4, 25, 0, Math.PI * 2); ctx.fill();
+
+      const blueGlow = ctx.createRadialGradient(x + truck.w - 10, y + 4, 1, x + truck.w - 10, y + 4, 25);
+      blueGlow.addColorStop(0, !sirenTime ? 'rgba(41, 182, 246, 1)' : 'rgba(41, 182, 246, 0.2)');
+      blueGlow.addColorStop(1, 'rgba(41, 182, 246, 0)');
+      ctx.fillStyle = blueGlow;
+      ctx.beginPath(); ctx.arc(x + truck.w - 10, y + 4, 25, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = sirenTime && isSirenOn ? '#ff1744' : '#b71c1c';
+    ctx.fillRect(x + 6, y + 2, 12, 5);
+    ctx.fillStyle = !sirenTime && isSirenOn ? '#29b6f6' : '#0277bd';
+    ctx.fillRect(x + truck.w - 18, y + 2, 12, 5);
+  }
+
+  function drawBulldozer() {
+    const x = truck.x - truck.w / 2;
+    const y = truck.y;
+
+    // 불도저 트랙 무한궤도
+    ctx.fillStyle = '#263238';
+    ctx.fillRect(x - 6, y + 10, 10, truck.h - 10);
+    ctx.fillRect(x + truck.w - 4, y + 10, 10, truck.h - 10);
+
+    ctx.fillStyle = '#455a64';
+    for (let ty = y + 15; ty < y + truck.h - 5; ty += 10) {
+      ctx.fillRect(x - 5, ty, 8, 4);
+      ctx.fillRect(x + truck.w - 3, ty, 8, 4);
+    }
+
+    // 차체 노란색
+    ctx.fillStyle = '#fbc02d';
+    ctx.beginPath(); ctx.roundRect(x + 2, y + 15, truck.w - 4, truck.h - 20, 6); ctx.fill();
+
+    // 조종석
+    ctx.fillStyle = '#37474f';
+    ctx.fillRect(x + 8, y + 32, truck.w - 16, 26);
+    ctx.fillStyle = '#90a4ae';
+    ctx.fillRect(x + 11, y + 35, truck.w - 22, 12);
+
+    // 전면 대형 강철 삽
+    ctx.fillStyle = '#424242';
+    ctx.beginPath(); ctx.roundRect(x - 12, y - 6, truck.w + 24, 18, 4); ctx.fill();
+    ctx.strokeStyle = '#757575'; ctx.lineWidth = 3;
+    ctx.strokeRect(x - 12, y - 6, truck.w + 24, 18);
+
+    // 삽 이빨
+    ctx.fillStyle = '#ffb300';
+    for (let bx = x - 10; bx <= x + truck.w + 6; bx += 8) {
+      ctx.fillRect(bx, y - 10, 5, 5);
+    }
+
+    // 황색 경광등
+    const strobe = Math.floor(Date.now() / 100) % 2;
+    ctx.fillStyle = strobe ? '#ff6f00' : '#ffe082';
+    ctx.beginPath(); ctx.arc(truck.x, y + 25, 6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawSmashTexts() {
+    smashTexts.forEach((st, idx) => {
+      st.y -= st.vy;
+      st.alpha -= 0.025;
+      ctx.fillStyle = `rgba(255, 235, 59, ${Math.max(0, st.alpha)})`;
+      ctx.font = '900 18px Pretendard, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(st.text, st.x, st.y);
+      if (st.alpha <= 0) smashTexts.splice(idx, 1);
+    });
+  }
+
+  function drawTrafficCars() {
+    trafficCars.forEach(car => {
+      car.y += car.speed;
+
+      if (car.y > canvas.height + 100) {
+        car.y = -120 - Math.random() * 200;
+        car.lane = Math.floor(Math.random() * 3);
+        car.x = lanePositions[car.lane];
+      }
+
+      // 사이렌 활성화 시 피양 양보 AI
+      if (!isBulldozerMode && isSirenOn && Math.abs(car.y - truck.y) < 220) {
+        if (Math.abs(car.x - truck.x) < 40) {
+          if (car.x < 220) { car.x -= 2.2; } else { car.x += 2.2; }
+        }
+      }
+
+      const carW = 42, carH = 70;
+      const cx = car.x - carW / 2;
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.fillRect(cx - 2, car.y + 4, carW + 4, carH);
+
+      ctx.fillStyle = car.color;
+      ctx.beginPath(); ctx.roundRect(cx, car.y, carW, carH, 6); ctx.fill();
+
+      // 유리창
+      ctx.fillStyle = '#263238';
+      ctx.fillRect(cx + 5, car.y + 18, carW - 10, 12);
+      ctx.fillRect(cx + 5, car.y + 45, carW - 10, 8);
+
+      // 충돌 검사
+      if (Math.abs(truck.x - car.x) < 40 && Math.abs(truck.y - car.y) < 65) {
+        if (isBulldozerMode) {
+          // 불도저 파괴 모드!
+          destroyedCount++;
+          playSmashSound();
+
+          // 파편 파티클
+          for (let i = 0; i < 18; i++) {
+            particles.push({
+              x: car.x, y: car.y,
+              vx: (Math.random() - 0.5) * 12,
+              vy: (Math.random() - 0.5) * 12,
+              radius: 4 + Math.random() * 6,
+              alpha: 1.0
+            });
+          }
+
+          smashTexts.push({
+            x: car.x, y: car.y - 10, vy: 1.5, alpha: 1.0, text: '💥 SMASH! +100'
+          });
+
+          car.y = -220 - Math.random() * 150;
+          car.x = lanePositions[Math.floor(Math.random() * 3)];
+          updateUI();
+        } else {
+          // 일반 소방차 충돌
+          damageCount++;
+          playCrashSound();
+          car.y = -180;
+          updateUI();
+        }
+      }
+    });
+
+    // 파티클 그리기
+    particles.forEach((p, idx) => {
+      p.x += p.vx; p.y += p.vy;
+      p.alpha -= 0.03;
+      ctx.fillStyle = `rgba(255, 111, 0, ${Math.max(0, p.alpha)})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2); ctx.fill();
+      if (p.alpha <= 0) particles.splice(idx, 1);
+    });
+  }
+
+  function drawFireScene() {
+    // 불타는 대형 건물
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(70, 40, 300, 260);
+
+    // 건물 창문
+    const fireIntensity = (100 - fireExtinguishProgress) / 100;
+    for (let wy = 60; wy <= 240; wy += 45) {
+      for (let wx = 90; wx <= 330; wx += 55) {
+        ctx.fillStyle = `rgba(255, 87, 34, ${Math.min(1, fireIntensity + 0.2)})`;
+        ctx.fillRect(wx, wy, 35, 30);
+      }
+    }
+
+    // 물입자 연출
+    ctx.fillStyle = '#38bdf8';
+    waterParticles.forEach((p, idx) => {
+      p.x += p.vx; p.y += p.vy;
+      p.life -= 0.04;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill();
+      if (p.life <= 0) waterParticles.splice(idx, 1);
+    });
+
+    // 화면 안내
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 16px Pretendard, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🔥 불타는 창문 지점을 연속 터치하여 진화하세요!', 220, 340);
+  }
+
+  function endGame(isSuccess) {
+    gameState = 'END';
+    clearInterval(timerId);
+    stopSirenSound();
+    document.getElementById('overlay-result').classList.remove('hidden');
+
+    let rank = 'F';
+    let rankTitle = '출동 실패';
+    
+    if (isSuccess && timeRemaining > 0) {
+      const score = timeRemaining - (damageCount * 20);
+      if (score > 110) { rank = 'S'; rankTitle = '베테랑 소방총감'; }
+      else if (score > 70) { rank = 'A'; rankTitle = '우수 소방교'; }
+      else if (score > 30) { rank = 'B'; rankTitle = '정식 소방사'; }
+      else { rank = 'C'; rankTitle = '신입 소방사'; }
+    }
+
+    document.getElementById('res-title').innerText = isSuccess ? `🎉 진화 성공 (등급: ${rank})` : '💥 골든타임 초과';
+    document.getElementById('res-desc').innerHTML = isSuccess ? 
+      `<b>[${rankTitle}]</b> 계급으로 임무를 완수했습니다!<br><br>• 남은 골든타임: ${timeRemaining}초<br>• 차량 피격: ${damageCount}회<br><br>💡 소방법 제25조에 의거, 긴급차량 출동 시 차선 양보는 필수 의무입니다.` :
+      `골든타임 내에 현장에 도착하지 못했습니다.<br>안전 운전 및 돌발 상황 대처 수칙 숙지가 필요합니다.`;
+  }
+</script>
+</body>
+</html>

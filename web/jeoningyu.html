@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D Spaceflight Simulator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap');
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #05070f;
+            color: #e2e8f0;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .font-orbitron {
+            font-family: 'Orbitron', 'Noto Sans KR', sans-serif;
+        }
+
+        /* Glassmorphism styling */
+        .glass-panel {
+            background: rgba(13, 18, 36, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        .glass-button {
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            transition: all 0.2s ease;
+        }
+
+        .glass-button:hover:not(:disabled) {
+            background: rgba(51, 65, 85, 0.9);
+            border-color: rgba(56, 189, 248, 0.5);
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+        }
+
+        .glass-button:active:not(:disabled) {
+            transform: scale(0.96);
+        }
+
+        .glass-button.active {
+            background: rgba(14, 165, 233, 0.3);
+            border-color: #38bdf8;
+            color: #38bdf8;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
+        }
+
+        /* Custom Vertical Range Slider for Throttle */
+        input[type=range].vertical-slider {
+            writing-mode: bt-lr; /* IE */
+            -webkit-appearance: slider-vertical; /* WebKit */
+            width: 24px;
+            height: 180px;
+            padding: 0 5px;
+        }
+
+        /* Custom Scrollbars */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+
+        canvas {
+            display: block;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative flex flex-col justify-between overflow-hidden">
+
+    <!-- Background Game Canvas -->
+    <canvas id="spaceCanvas" class="absolute inset-0 w-full h-full z-0 bg-black"></canvas>
+
+    <!-- UI Overlay Layer -->
+    <div id="uiOverlay" class="relative z-10 w-full h-full flex flex-col justify-between p-4 pointer-events-none">
+
+        <!-- Top Telemetry Header -->
+        <header class="w-full flex justify-between items-start pointer-events-auto">
+            <!-- Left Header: Mission Status & Time Warp -->
+            <div class="glass-panel rounded-xl p-3 flex flex-col gap-2 min-w-[220px]">
+                <div class="flex items-center justify-between border-b border-slate-700/60 pb-1">
+                    <span class="text-xs font-bold text-sky-400 uppercase tracking-wider font-orbitron">미션 상태</span>
+                    <span id="flightStateBadge" class="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono border border-emerald-500/40">발사 대기</span>
+                </div>
+                <!-- Time Warp Controls -->
+                <div class="flex items-center justify-between gap-1 mt-1">
+                    <span class="text-xs text-slate-400">시간 배속</span>
+                    <div class="flex gap-1">
+                        <button id="btnWarpDown" class="glass-button px-2 py-1 rounded text-xs font-mono text-slate-300"><i class="fa-solid fa-backward"></i></button>
+                        <span id="warpLabel" class="font-mono text-xs font-bold text-sky-300 px-2 py-1 bg-slate-900/60 rounded border border-slate-700/50 min-w-[45px] text-center">1x</span>
+                        <button id="btnWarpUp" class="glass-button px-2 py-1 rounded text-xs font-mono text-slate-300"><i class="fa-solid fa-forward"></i></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Central HUD Telemetry Gauges -->
+            <div class="glass-panel rounded-xl px-6 py-3 flex gap-6 sm:gap-10 text-center border-sky-500/30">
+                <div>
+                    <div class="text-[10px] text-slate-400 uppercase tracking-widest font-orbitron">고도 (ALT)</div>
+                    <div id="hudAltitude" class="text-xl sm:text-2xl font-bold font-mono text-sky-400">0 m</div>
+                </div>
+                <div class="border-r border-slate-700/60 h-8 self-center"></div>
+                <div>
+                    <div class="text-[10px] text-slate-400 uppercase tracking-widest font-orbitron">속도 (VEL)</div>
+                    <div id="hudVelocity" class="text-xl sm:text-2xl font-bold font-mono text-emerald-400">0 m/s</div>
+                </div>
+                <div class="border-r border-slate-700/60 h-8 self-center"></div>
+                <div>
+                    <div class="text-[10px] text-slate-400 uppercase tracking-widest font-orbitron">원점 (Ap)</div>
+                    <div id="hudAp" class="text-xl sm:text-2xl font-bold font-mono text-purple-400">--</div>
+                </div>
+                <div class="border-r border-slate-700/60 h-8 self-center"></div>
+                <div>
+                    <div class="text-[10px] text-slate-400 uppercase tracking-widest font-orbitron">근점 (Pe)</div>
+                    <div id="hudPe" class="text-xl sm:text-2xl font-bold font-mono text-amber-400">--</div>
+                </div>
+                <div class="border-r border-slate-700/60 h-8 self-center"></div>
+                <div>
+                    <div class="text-[10px] text-amber-300 uppercase tracking-widest font-orbitron">추천 피치 각도</div>
+                    <div id="hudTargetPitch" class="text-xl sm:text-2xl font-bold font-mono text-amber-300">90° (수직)</div>
+                </div>
+            </div>
+
+            <!-- Right Header: View & Audio Toggles -->
+            <div class="glass-panel rounded-xl p-2 flex gap-2">
+                <button id="btnToggleMap" class="glass-button px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 text-sky-300">
+                    <i class="fa-solid fa-earth-americas text-sm"></i>
+                    <span id="mapBtnText">지도 보기</span>
+                </button>
+                <button id="btnToggleAudio" class="glass-button px-3 py-2 rounded-lg text-xs font-bold text-slate-300">
+                    <i id="audioIcon" class="fa-solid fa-volume-xmark text-sm text-slate-400"></i>
+                </button>
+                <button id="btnReset" class="glass-button px-3 py-2 rounded-lg text-xs font-bold text-rose-400 hover:text-rose-300">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Center Floating Orbit Alerts / Atmosphere Indicator -->
+        <div id="atmosphereNotice" class="self-center glass-panel px-4 py-1.5 rounded-full text-xs text-amber-300 border-amber-500/30 flex items-center gap-2 transition-opacity opacity-0">
+            <i class="fa-solid fa-wind animate-pulse"></i>
+            <span id="atmoText">대기권 진입 - 공기 저항 발생 중</span>
+        </div>
+
+        <!-- Bottom Controls & Rocket Telemetry Panel -->
+        <footer class="w-full flex flex-col sm:flex-row justify-between items-end gap-4 pointer-events-auto">
+            
+            <!-- Left Side: Autopilot (SAS) & Pitch Rotation Controls -->
+            <div class="glass-panel rounded-xl p-3 flex flex-col gap-2 min-w-[200px]">
+                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider font-orbitron mb-1 flex justify-between items-center">
+                    <span>SAS 자율 항법</span>
+                    <span id="sasStatusText" class="text-[10px] text-slate-500">끄기</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button id="btnSasOff" class="glass-button py-1.5 text-xs font-semibold rounded active">끄기</button>
+                    <button id="btnSasStab" class="glass-button py-1.5 text-xs font-semibold rounded">자세 유지</button>
+                    <button id="btnSasPrograde" class="glass-button py-1.5 text-xs font-semibold rounded">순방향</button>
+                    <button id="btnSasRetrograde" class="glass-button py-1.5 text-xs font-semibold rounded">역방향</button>
+                    <button id="btnSasAuto" class="glass-button py-1.5 text-xs font-bold rounded col-span-2 text-amber-300 border-amber-500/40 hover:bg-amber-500/20">
+                        <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> 자동 궤도 진입 (Auto Orbit)
+                    </button>
+                </div>
+                <!-- Manual Pitch Controls -->
+                <div class="flex gap-2 mt-2 pt-2 border-t border-slate-700/60">
+                    <button id="btnPitchLeft" class="glass-button flex-1 py-2 rounded text-sm text-slate-200 active:bg-sky-600/50">
+                        <i class="fa-solid fa-rotate-left mr-1"></i> A
+                    </button>
+                    <button id="btnPitchRight" class="glass-button flex-1 py-2 rounded text-sm text-slate-200 active:bg-sky-600/50">
+                        D <i class="fa-solid fa-rotate-right ml-1"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Center Bottom: Staging & Flight Actions -->
+            <div class="flex flex-col items-center gap-3">
+                <div id="stageInfoCard" class="glass-panel px-4 py-2 rounded-xl text-center min-w-[180px]">
+                    <div class="text-[10px] text-slate-400 uppercase tracking-widest">현재 단 단계</div>
+                    <div id="stageName" class="text-sm font-bold text-sky-300 font-orbitron">1단 - 메인 부스터</div>
+                </div>
+
+                <div class="flex gap-3 items-center">
+                    <!-- STAGE BUTTON -->
+                    <button id="btnStage" class="px-6 py-3.5 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 active:scale-95 text-white font-extrabold rounded-xl shadow-lg shadow-amber-600/30 border border-amber-400/40 text-sm tracking-wider uppercase font-orbitron transition-all">
+                        <i class="fa-solid fa-scissors mr-1.5"></i> 단 분리 (스페이스바)
+                    </button>
+
+                    <!-- ABORT / ENGINE CUTOFF BUTTON -->
+                    <button id="btnCutoff" class="px-4 py-3.5 bg-rose-950/80 hover:bg-rose-900 border border-rose-600/50 text-rose-300 rounded-xl font-bold text-xs uppercase font-orbitron transition-all">
+                        엔진 정지 (X)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Side: Throttle & Fuel Level -->
+            <div class="glass-panel rounded-xl p-3 flex items-center gap-4 min-w-[220px]">
+                <!-- Fuel Gauges -->
+                <div class="flex flex-col gap-2 flex-1">
+                    <div>
+                        <div class="flex justify-between text-[10px] text-slate-300 font-bold mb-1">
+                            <span>현재 단 연료</span>
+                            <span id="stageFuelPct">100%</span>
+                        </div>
+                        <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-700">
+                            <div id="stageFuelBar" class="bg-gradient-to-r from-sky-500 to-emerald-400 h-full w-full transition-all duration-100"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                            <span>전체 연료</span>
+                            <span id="totalFuelPct">100%</span>
+                        </div>
+                        <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden border border-slate-700/50">
+                            <div id="totalFuelBar" class="bg-indigo-500 h-full w-full transition-all duration-100"></div>
+                        </div>
+                    </div>
+                    <!-- Quick Throttle Preset Buttons -->
+                    <div class="grid grid-cols-3 gap-1 mt-1">
+                        <button id="btnThrot0" class="glass-button text-[10px] py-1 rounded">0%</button>
+                        <button id="btnThrot50" class="glass-button text-[10px] py-1 rounded">50%</button>
+                        <button id="btnThrot100" class="glass-button text-[10px] py-1 rounded">100%</button>
+                    </div>
+                </div>
+
+                <!-- Vertical Throttle Slider -->
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-[10px] font-bold text-slate-400">출력</span>
+                    <div class="relative flex items-center justify-center">
+                        <input type="range" id="throttleSlider" min="0" max="100" value="0" class="vertical-slider accent-sky-400 cursor-pointer">
+                    </div>
+                    <span id="throttleValText" class="text-xs font-mono font-bold text-sky-400">0%</span>
+                </div>
+            </div>
+
+        </footer>
+    </div>
+
+    <!-- Notification Modal for Launch / Crash / Orbit -->
+    <div id="modalOverlay" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="glass-panel p-6 rounded-2xl max-w-md w-full mx-4 border-sky-500/40 text-center flex flex-col items-center">
+            <div id="modalIconContainer" class="w-16 h-16 rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center text-3xl mb-4 border border-sky-500/40">
+                <i class="fa-solid fa-rocket"></i>
+            </div>
+            <h2 id="modalTitle" class="text-2xl font-bold font-orbitron text-white mb-2">미션 완료</h2>
+            <p id="modalDescription" class="text-slate-300 text-sm mb-6 leading-relaxed">지구 주위의 안정적인 궤도 진입에 성공했습니다!</p>
+            <button id="modalBtnClose" class="w-full py-3 bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold rounded-xl font-orbitron tracking-wider transition-all shadow-lg shadow-sky-500/20">
+                비행 계속하기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Global Canvas Setup
+        const canvas = document.getElementById('spaceCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Physics & Planet Constants
+        const G = 6.674e-11;
+        const EARTH_RADIUS = 600000; // 600 km scaled radius
+        const ATMOSPHERE_HEIGHT = 100000; // 100 km atmosphere
+        const SURFACE_GRAVITY = 9.81; // 9.81 m/s^2 standard gravity
+        const GM = SURFACE_GRAVITY * EARTH_RADIUS * EARTH_RADIUS; // Scaled Gravitational parameter
+
+        const MOON_RADIUS = 150000; // 150 km
+        const MOON_ORBIT_RADIUS = 4000000; // 4,000 km
+        const MOON_SURFACE_GRAVITY = 1.62;
+        const MOON_GM = MOON_SURFACE_GRAVITY * MOON_RADIUS * MOON_RADIUS;
+        const MOON_SPEED = Math.sqrt(GM / MOON_ORBIT_RADIUS);
+
+        // Web Audio Synthesizer Sound Manager
+        class SoundController {
+            constructor() {
+                this.ctx = null;
+                this.enabled = false;
+                this.engineGain = null;
+                this.filter = null;
+                this.noiseNode = null;
+                this.initialized = false;
+            }
+
+            init() {
+                if (this.initialized) return;
+                try {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+
+                    // Generate white noise buffer for realistic rocket engine rumble
+                    const bufferSize = this.ctx.sampleRate * 2;
+                    const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                    const output = noiseBuffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        output[i] = Math.random() * 2 - 1;
+                    }
+
+                    this.noiseNode = this.ctx.createBufferSource();
+                    this.noiseNode.buffer = noiseBuffer;
+                    this.noiseNode.loop = true;
+
+                    // Low-pass filter for deep rocket thruster tone
+                    this.filter = this.ctx.createBiquadFilter();
+                    this.filter.type = 'lowpass';
+                    this.filter.frequency.setValueAtTime(120, this.ctx.currentTime);
+
+                    this.engineGain = this.ctx.createGain();
+                    this.engineGain.gain.setValueAtTime(0, this.ctx.currentTime);
+
+                    this.noiseNode.connect(this.filter);
+                    this.filter.connect(this.engineGain);
+                    this.engineGain.connect(this.ctx.destination);
+
+                    this.noiseNode.start(0);
+
+                    this.initialized = true;
+                    this.enabled = true;
+                } catch (e) {
+                    console.warn("Web Audio API unavailable:", e);
+                }
+            }
+
+            setEnginePower(power) {
+                if (!this.initialized || !this.ctx) return;
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+
+                const targetGain = this.enabled ? power * 0.35 : 0;
+                this.engineGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.05);
+                this.filter.frequency.setTargetAtTime(80 + power * 380, this.ctx.currentTime, 0.05);
+            }
+
+            playStagingSound() {
+                if (!this.initialized || !this.enabled || !this.ctx) return;
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+
+                // Stage separation explosive burst effect
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(160, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(30, this.ctx.currentTime + 0.35);
+
+                gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.35);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.35);
+            }
+
+            toggle() {
+                if (!this.initialized) {
+                    this.init();
+                    return this.enabled;
+                }
+                this.enabled = !this.enabled;
+                if (!this.enabled && this.engineGain) {
+                    this.engineGain.gain.setValueAtTime(0, this.ctx.currentTime);
+                }
+                return this.enabled;
+            }
+        }
+
+        const sound = new SoundController();
+
+        // Simulation State
+        const state = {
+            timeWarp: 1,
+            isMapView: false,
+            sasMode: 'OFF', // 'OFF', 'STABILITY', 'PROGRADE', 'RETROGRADE', 'AUTO_ORBIT'
+            camera: {
+                x: 0,
+                y: -EARTH_RADIUS - 50,
+                zoom: 1,
+                targetZoom: 1,
+                userZoomFactor: 1.0
+            },
+            moonAngle: 0
+        };
+
+        // Rocket Definition & Assembly
+        class Rocket {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                // Position relative to Earth Center (0,0)
+                this.x = 0;
+                this.y = -EARTH_RADIUS - 2; // Right on ground surface
+                this.vx = 0;
+                this.vy = 0;
+                this.heading = 0; // Angle in radians (0 = pointing straight UP away from center)
+                this.angularVelocity = 0;
+                this.throttle = 0; // 0 to 1
+                this.crashed = false;
+                this.landed = true;
+
+                // Multi-stage Configuration
+                this.stages = [
+                    {
+                        name: "1단 - 메인 부스터",
+                        dryMass: 7000,
+                        fuelMax: 60000,
+                        fuel: 60000,
+                        thrust: 1850000,
+                        isp: 350,
+                        width: 16,
+                        height: 48,
+                        color: '#cbd5e1'
+                    },
+                    {
+                        name: "2단 - 궤도 추진 로켓",
+                        dryMass: 2500,
+                        fuelMax: 25000,
+                        fuel: 25000,
+                        thrust: 750000,
+                        isp: 410,
+                        width: 12,
+                        height: 32,
+                        color: '#94a3b8'
+                    },
+                    {
+                        name: "3단 - 사령선 캡슐",
+                        dryMass: 1200,
+                        fuelMax: 7000,
+                        fuel: 7000,
+                        thrust: 200000,
+                        isp: 450,
+                        width: 10,
+                        height: 20,
+                        color: '#38bdf8'
+                    }
+                ];
+
+                this.currentStageIndex = 0;
+                this.particles = [];
+                this.stageDebris = [];
+            }
+
+            getCurrentStage() {
+                return this.stages[this.currentStageIndex] || null;
+            }
+
+            getTotalMass() {
+                let total = 0;
+                for (let i = this.currentStageIndex; i < this.stages.length; i++) {
+                    total += this.stages[i].dryMass + this.stages[i].fuel;
+                }
+                return total;
+            }
+
+            getStageFuelPct() {
+                const stage = this.getCurrentStage();
+                if (!stage) return 0;
+                return (stage.fuel / stage.fuelMax) * 100;
+            }
+
+            getTotalFuelPct() {
+                let curFuel = 0, maxFuel = 0;
+                for (let i = this.currentStageIndex; i < this.stages.length; i++) {
+                    curFuel += this.stages[i].fuel;
+                    maxFuel += this.stages[i].fuelMax;
+                }
+                return maxFuel > 0 ? (curFuel / maxFuel) * 100 : 0;
+            }
+
+            stage() {
+                if (this.currentStageIndex < this.stages.length - 1) {
+                    const droppedStage = this.stages[this.currentStageIndex];
+                    
+                    // Create visual debris for detached stage
+                    this.stageDebris.push({
+                        x: this.x,
+                        y: this.y,
+                        vx: this.vx - Math.sin(this.heading) * 3,
+                        vy: this.vy + Math.cos(this.heading) * 3,
+                        heading: this.heading,
+                        angularVel: (Math.random() - 0.5) * 0.1,
+                        width: droppedStage.width,
+                        height: droppedStage.height,
+                        color: droppedStage.color
+                    });
+
+                    this.currentStageIndex++;
+                    sound.playStagingSound();
+                    return true;
+                }
+                return false;
+            }
+
+            update(dt) {
+                if (this.crashed) return;
+
+                const distFromCenter = Math.hypot(this.x, this.y);
+                const altitude = distFromCenter - EARTH_RADIUS;
+
+                // Check Ground Collision
+                if (distFromCenter <= EARTH_RADIUS) {
+                    const speed = Math.hypot(this.vx, this.vy);
+                    if (speed > 15 && !this.landed) {
+                        this.crashed = true;
+                        this.throttle = 0;
+                        triggerModal("미션 실패", "우주선이 고속으로 지구 표면에 충돌했습니다!", "fa-burst", "rose");
+                    } else {
+                        this.landed = true;
+                        this.vx = 0;
+                        this.vy = 0;
+                        // Clamp to surface
+                        const angle = Math.atan2(this.y, this.x);
+                        this.x = Math.cos(angle) * EARTH_RADIUS;
+                        this.y = Math.sin(angle) * EARTH_RADIUS;
+                    }
+                } else {
+                    this.landed = false;
+                }
+
+                // Gravity Calculation (Earth + Moon)
+                const r2 = this.x * this.x + this.y * this.y;
+                const gravAccelMag = GM / r2;
+                let ax = -gravAccelMag * (this.x / distFromCenter);
+                let ay = -gravAccelMag * (this.y / distFromCenter);
+
+                // Moon Gravity
+                const moonX = Math.cos(state.moonAngle) * MOON_ORBIT_RADIUS;
+                const moonY = Math.sin(state.moonAngle) * MOON_ORBIT_RADIUS;
+                const dxMoon = moonX - this.x;
+                const dyMoon = moonY - this.y;
+                const distMoon2 = dxMoon * dxMoon + dyMoon * dyMoon;
+                const moonGravMag = MOON_GM / distMoon2;
+                const distMoon = Math.sqrt(distMoon2);
+                ax += moonGravMag * (dxMoon / distMoon);
+                ay += moonGravMag * (dyMoon / distMoon);
+
+                // Thrust Calculation
+                const currentStage = this.getCurrentStage();
+                let thrustForce = 0;
+
+                // Auto Staging check when fuel runs out
+                if (currentStage && currentStage.fuel <= 0 && this.throttle > 0 && this.currentStageIndex < this.stages.length - 1) {
+                    this.stage();
+                }
+
+                if (currentStage && currentStage.fuel > 0 && this.throttle > 0) {
+                    thrustForce = currentStage.thrust * this.throttle;
+                    
+                    // Fuel consumption
+                    const fuelBurnRate = thrustForce / (currentStage.isp * 9.81);
+                    currentStage.fuel = Math.max(0, currentStage.fuel - fuelBurnRate * dt);
+
+                    // Thrust direction vector
+                    const thrustX = Math.sin(this.heading) * thrustForce;
+                    const thrustY = -Math.cos(this.heading) * thrustForce;
+
+                    const totalMass = this.getTotalMass();
+                    ax += thrustX / totalMass;
+                    ay += thrustY / totalMass;
+
+                    // Generate Exhaust Particles
+                    this.spawnEnginePlume();
+                }
+
+                // Atmospheric Drag Calculation
+                if (altitude < ATMOSPHERE_HEIGHT && altitude > 0) {
+                    const airDensity = Math.exp(-altitude / 35000);
+                    const vMag = Math.hypot(this.vx, this.vy);
+                    const dragForce = 0.5 * airDensity * vMag * vMag * 0.4 * 0.05;
+                    
+                    const totalMass = this.getTotalMass();
+                    ax -= (this.vx / (vMag || 1)) * (dragForce / totalMass);
+                    ay -= (this.vy / (vMag || 1)) * (dragForce / totalMass);
+
+                    // Show atmosphere notice UI
+                    document.getElementById('atmosphereNotice').style.opacity = (vMag > 100) ? '1' : '0';
+                } else {
+                    document.getElementById('atmosphereNotice').style.opacity = '0';
+                }
+
+                // Autopilot / SAS Handling
+                this.updateAutopilot(dt);
+
+                // Apply Angular Velocity & Pitch
+                this.heading += this.angularVelocity * dt;
+                this.angularVelocity *= 0.95;
+
+                // Update Velocity & Position
+                this.vx += ax * dt;
+                this.vy += ay * dt;
+                this.x += this.vx * dt;
+                this.y += this.vy * dt;
+
+                // Update particle effects
+                this.updateParticles(dt);
+                this.updateDebris(dt);
+
+                // Audio updates
+                sound.setEnginePower(currentStage && currentStage.fuel > 0 ? this.throttle : 0);
+            }
+
+            updateAutopilot(dt) {
+                if (state.sasMode === 'OFF') return;
+
+                const vMag = Math.hypot(this.vx, this.vy);
+                const distFromCenter = Math.hypot(this.x, this.y);
+                const altitude = distFromCenter - EARTH_RADIUS;
+                let targetAngle = this.heading;
+
+                if (state.sasMode === 'STABILITY') {
+                    this.angularVelocity *= 0.8;
+                    return;
+                } else if (state.sasMode === 'PROGRADE' && vMag > 5) {
+                    targetAngle = Math.atan2(this.vx, -this.vy);
+                } else if (state.sasMode === 'RETROGRADE' && vMag > 5) {
+                    targetAngle = Math.atan2(-this.vx, this.vy);
+                } else if (state.sasMode === 'AUTO_ORBIT') {
+                    // AI Auto-Orbit Logic (Automatic Throttle & Gravity Turn Pitching)
+                    const orbit = calculateOrbit(this.x, this.y, this.vx, this.vy);
+                    
+                    // Local radial angle pointing outwards from Earth
+                    const localUpAngle = Math.atan2(this.y, this.x) + Math.PI / 2;
+
+                    if (orbit.periapsis > 70000) {
+                        // Phase 3: Orbit achieved! Cut engine.
+                        this.throttle = 0;
+                        targetAngle = Math.atan2(this.vx, -this.vy);
+                    } else if (orbit.apoapsis < 130000) {
+                        // Phase 1: Ascent & Gravity Turn
+                        this.throttle = 1.0;
+                        let pitchOffset = 0;
+                        if (altitude < 2000) {
+                            pitchOffset = 0; // Vertical climb
+                        } else if (altitude < 60000) {
+                            // Smooth gravity turn towards horizontal
+                            pitchOffset = (altitude - 2000) / 58000 * (Math.PI / 2 * 0.92);
+                        } else {
+                            pitchOffset = Math.PI / 2 * 0.92;
+                        }
+                        targetAngle = localUpAngle + pitchOffset;
+                    } else {
+                        // Phase 2: Coasting to Apoapsis & Circularization Burn
+                        targetAngle = Math.atan2(this.vx, -this.vy); // Face Prograde
+                        
+                        // Burn when near Apoapsis
+                        if (altitude > orbit.apoapsis * 0.9) {
+                            this.throttle = 1.0;
+                        } else {
+                            this.throttle = 0.0;
+                        }
+                    }
+
+                    // Sync slider UI with auto throttle
+                    const throttleSlider = document.getElementById('throttleSlider');
+                    const throttleValText = document.getElementById('throttleValText');
+                    if (throttleSlider && throttleValText) {
+                        throttleSlider.value = this.throttle * 100;
+                        throttleValText.innerText = `${Math.round(this.throttle * 100)}%`;
+                    }
+                }
+
+                let diff = targetAngle - this.heading;
+                diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+                this.angularVelocity += diff * 4.0 * dt;
+            }
+
+            spawnEnginePlume() {
+                const stage = this.getCurrentStage();
+                if (!stage) return;
+
+                const nozzleX = this.x - Math.sin(this.heading) * (stage.height / 2);
+                const nozzleY = this.y + Math.cos(this.heading) * (stage.height / 2);
+
+                for (let i = 0; i < 3; i++) {
+                    const spread = (Math.random() - 0.5) * 0.4;
+                    const speed = 120 + Math.random() * 80;
+                    this.particles.push({
+                        x: nozzleX,
+                        y: nozzleY,
+                        vx: this.vx - Math.sin(this.heading + spread) * speed,
+                        vy: this.vy + Math.cos(this.heading + spread) * speed,
+                        life: 1.0,
+                        maxLife: 0.3 + Math.random() * 0.4,
+                        size: 3 + Math.random() * 3
+                    });
+                }
+            }
+
+            updateParticles(dt) {
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.life -= dt / p.maxLife;
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    if (p.life <= 0) this.particles.splice(i, 1);
+                }
+            }
+
+            updateDebris(dt) {
+                for (let deb of this.stageDebris) {
+                    const r2 = deb.x * deb.x + deb.y * deb.y;
+                    const r = Math.sqrt(r2);
+                    const g = GM / r2;
+                    deb.vx -= g * (deb.x / r) * dt;
+                    deb.vy -= g * (deb.y / r) * dt;
+                    deb.x += deb.vx * dt;
+                    deb.y += deb.vy * dt;
+                    deb.heading += deb.angularVel * dt;
+                }
+            }
+        }
+
+        const rocket = new Rocket();
+
+        // Calculate Keplerian Orbital Parameters
+        function calculateOrbit(rX, rY, vX, vY) {
+            const r = Math.hypot(rX, rY);
+            const v2 = vX * vX + vY * vY;
+
+            const energy = (v2 / 2) - (GM / r);
+            const h = rX * vY - rY * vX;
+            const e = Math.sqrt(Math.max(0, 1 + (2 * energy * h * h) / (GM * GM)));
+            const a = -GM / (2 * energy);
+
+            let apoapsis = 0;
+            let periapsis = 0;
+
+            if (e < 1 && energy < 0) {
+                apoapsis = a * (1 + e) - EARTH_RADIUS;
+                periapsis = a * (1 - e) - EARTH_RADIUS;
+            } else {
+                apoapsis = Infinity;
+                periapsis = a * (1 - e) - EARTH_RADIUS;
+            }
+
+            return { energy, eccentricity: e, semiMajorAxis: a, apoapsis, periapsis };
+        }
+
+        // Project orbital trajectory with Midpoint (RK2) Integration & Orbital Node Detection
+        function getPredictedTrajectory(maxSteps = 500) {
+            const points = [];
+            let currX = rocket.x;
+            let currY = rocket.y;
+            let currVx = rocket.vx;
+            let currVy = rocket.vy;
+
+            const r0 = Math.hypot(currX, currY);
+            const v0 = Math.hypot(currVx, currVy);
+            
+            // Return empty trajectory if still resting stationary on launchpad
+            if (v0 < 0.1 && r0 <= EARTH_RADIUS + 5) {
+                return { points: [], apNode: null, peNode: null, impactNode: null };
+            }
+
+            // Adaptive step size calculation based on distance and orbital period
+            const orbitalPeriod = 2 * Math.PI * Math.sqrt(Math.pow(r0, 3) / GM);
+            const dtStep = Math.max(1.5, Math.min(orbitalPeriod / 350, 35));
+
+            let apNode = null;
+            let peNode = null;
+            let impactNode = null;
+
+            let prevR = r0;
+            let prevDr = 0;
+
+            points.push({ x: currX, y: currY, alt: r0 - EARTH_RADIUS });
+
+            const maxSimTime = Math.min(orbitalPeriod * 1.15, 25000);
+            let totalSimTime = 0;
+
+            for (let i = 0; i < maxSteps && totalSimTime < maxSimTime; i++) {
+                const r1 = Math.hypot(currX, currY);
+                
+                // Impact on planetary surface check
+                if (r1 <= EARTH_RADIUS) {
+                    impactNode = { x: currX, y: currY };
+                    break;
+                }
+
+                // Acceleration from Earth Gravity & Atmospheric Drag
+                const alt = r1 - EARTH_RADIUS;
+                const g1 = GM / (r1 * r1);
+                let ax = -g1 * (currX / r1);
+                let ay = -g1 * (currY / r1);
+
+                if (alt < ATMOSPHERE_HEIGHT && alt > 0) {
+                    const airDensity = Math.exp(-alt / 35000);
+                    const vMag = Math.hypot(currVx, currVy);
+                    const drag = 0.5 * airDensity * vMag * vMag * 0.4 * 0.05 / rocket.getTotalMass();
+                    if (vMag > 0) {
+                        ax -= (currVx / vMag) * drag;
+                        ay -= (currVy / vMag) * drag;
+                    }
+                }
+
+                // Midpoint predictor step (RK2 Integration)
+                const midVx = currVx + ax * (dtStep * 0.5);
+                const midVy = currVy + ay * (dtStep * 0.5);
+                const midX = currX + currVx * (dtStep * 0.5);
+                const midY = currY + currVy * (dtStep * 0.5);
+
+                const midR = Math.hypot(midX, midY);
+                const midG = GM / (midR * midR);
+                let midAx = -midG * (midX / midR);
+                let midAy = -midG * (midY / midR);
+
+                if (alt < ATMOSPHERE_HEIGHT && alt > 0) {
+                    const airDensity = Math.exp(-alt / 35000);
+                    const vMag = Math.hypot(midVx, midVy);
+                    const drag = 0.5 * airDensity * vMag * vMag * 0.4 * 0.05 / rocket.getTotalMass();
+                    if (vMag > 0) {
+                        midAx -= (midVx / vMag) * drag;
+                        midAy -= (midVy / vMag) * drag;
+                    }
+                }
+
+                currVx += midAx * dtStep;
+                currVy += midAy * dtStep;
+                currX += midVx * dtStep;
+                currY += midVy * dtStep;
+                totalSimTime += dtStep;
+
+                const currR = Math.hypot(currX, currY);
+                points.push({ x: currX, y: currY, alt: currR - EARTH_RADIUS });
+
+                // Apoapsis & Periapsis Inflection Detection
+                const dr = currR - prevR;
+                if (prevDr > 0 && dr <= 0 && !apNode && alt > 2000) {
+                    apNode = { x: currX, y: currY, alt: currR - EARTH_RADIUS };
+                }
+                if (prevDr < 0 && dr >= 0 && !peNode && alt > 2000) {
+                    peNode = { x: currX, y: currY, alt: currR - EARTH_RADIUS };
+                }
+                prevDr = dr;
+                prevR = currR;
+
+                // Loop closure detection for stable closed orbit
+                if (i > 30 && Math.hypot(currX - rocket.x, currY - rocket.y) < Math.max(3000, r0 * 0.015)) {
+                    points.push({ x: rocket.x, y: rocket.y, alt: r0 - EARTH_RADIUS });
+                    break;
+                }
+            }
+
+            return { points, apNode, peNode, impactNode };
+        }
+
+        // Render Orbital Node Label Badge on Canvas
+        function drawOrbitNode(ctx, x, y, label, alt, color) {
+            ctx.save();
+            ctx.translate(x, y);
+
+            const circleRadius = 5 / state.camera.zoom;
+            ctx.beginPath();
+            ctx.arc(0, 0, circleRadius, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.5 / state.camera.zoom;
+            ctx.stroke();
+
+            // Label text
+            const altText = alt > 100000 ? `${(alt / 1000).toFixed(0)}km` : `${Math.round(alt)}m`;
+            const text = `${label}: ${altText}`;
+            
+            ctx.font = `bold 12px 'Orbitron', 'Noto Sans KR', sans-serif`;
+            ctx.fillStyle = color;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+            
+            // Floating label badge
+            const textWidth = ctx.measureText(text).width;
+            ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+            
+            if (ctx.roundRect) {
+                ctx.beginPath();
+                ctx.roundRect(-textWidth / 2 - 6, -26, textWidth + 12, 20, 6);
+                ctx.fill();
+            } else {
+                ctx.fillRect(-textWidth / 2 - 6, -26, textWidth + 12, 20);
+            }
+            
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(text, 0, -9);
+
+            ctx.restore();
+        }
+
+        // Render Impact Marker X symbol
+        function drawImpactMarker(ctx, x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+
+            const size = 8 / state.camera.zoom;
+            ctx.strokeStyle = "#f43f5e";
+            ctx.lineWidth = 2.5 / state.camera.zoom;
+
+            ctx.beginPath();
+            ctx.moveTo(-size, -size);
+            ctx.lineTo(size, size);
+            ctx.moveTo(size, -size);
+            ctx.lineTo(-size, size);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // Generate Starfield Background
+        const stars = [];
+        for (let i = 0; i < 400; i++) {
+            stars.push({
+                x: (Math.random() - 0.5) * 30000,
+                y: (Math.random() - 0.5) * 30000,
+                size: Math.random() * 1.5 + 0.5,
+                alpha: Math.random() * 0.8 + 0.2
+            });
+        }
+
+        // Render Loop
+        function render() {
+            let baseZoom;
+            if (state.isMapView) {
+                baseZoom = canvas.height / (MOON_ORBIT_RADIUS * 2.4);
+            } else {
+                const speed = Math.hypot(rocket.vx, rocket.vy);
+                baseZoom = Math.max(0.00005, Math.min(1.2, 300 / (Math.hypot(rocket.x, rocket.y) - EARTH_RADIUS + 200 + speed * 2)));
+            }
+            state.camera.targetZoom = Math.max(0.000001, Math.min(200, baseZoom * state.camera.userZoomFactor));
+
+            state.camera.zoom += (state.camera.targetZoom - state.camera.zoom) * 0.1;
+            state.camera.x += (rocket.x - state.camera.x) * 0.1;
+            state.camera.y += (rocket.y - state.camera.y) * 0.1;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.scale(state.camera.zoom, state.camera.zoom);
+            ctx.translate(-state.camera.x, -state.camera.y);
+
+            // 1. Draw Starfield
+            ctx.fillStyle = "#ffffff";
+            for (let s of stars) {
+                ctx.globalAlpha = s.alpha;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size / state.camera.zoom, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1.0;
+
+            // 2. Draw Smooth Orbit Trajectory Line & Orbital Nodes (Ap / Pe)
+            const trajectoryData = getPredictedTrajectory();
+            const trajPoints = trajectoryData.points;
+
+            if (trajPoints.length > 1) {
+                ctx.save();
+                ctx.lineWidth = 2.2 / state.camera.zoom;
+                
+                // Color-coded Trajectory Segments
+                for (let i = 0; i < trajPoints.length - 1; i++) {
+                    const p1 = trajPoints[i];
+                    const p2 = trajPoints[i + 1];
+
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+
+                    if (p1.alt < ATMOSPHERE_HEIGHT) {
+                        ctx.strokeStyle = "rgba(245, 158, 11, 0.85)"; // Atmosphere re-entry segment (Amber)
+                    } else {
+                        ctx.strokeStyle = "rgba(56, 189, 248, 0.85)"; // Vacuum space orbit (Neon Blue)
+                    }
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                // Render Apoapsis (Ap) Node Badge
+                if (trajectoryData.apNode) {
+                    drawOrbitNode(ctx, trajectoryData.apNode.x, trajectoryData.apNode.y, "Ap", trajectoryData.apNode.alt, "#c084fc");
+                }
+
+                // Render Periapsis (Pe) Node Badge
+                if (trajectoryData.peNode) {
+                    drawOrbitNode(ctx, trajectoryData.peNode.x, trajectoryData.peNode.y, "Pe", trajectoryData.peNode.alt, "#f59e0b");
+                }
+
+                // Render Impact Location Marker
+                if (trajectoryData.impactNode) {
+                    drawImpactMarker(ctx, trajectoryData.impactNode.x, trajectoryData.impactNode.y);
+                }
+            }
+
+            // 3. Draw Earth & Atmosphere
+            const atmoGradient = ctx.createRadialGradient(0, 0, EARTH_RADIUS, 0, 0, EARTH_RADIUS + ATMOSPHERE_HEIGHT);
+            atmoGradient.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+            atmoGradient.addColorStop(0.6, 'rgba(14, 165, 233, 0.12)');
+            atmoGradient.addColorStop(1, 'rgba(14, 165, 233, 0)');
+
+            ctx.beginPath();
+            ctx.arc(0, 0, EARTH_RADIUS + ATMOSPHERE_HEIGHT, 0, Math.PI * 2);
+            ctx.fillStyle = atmoGradient;
+            ctx.fill();
+
+            // Earth Planet Body
+            const earthGradient = ctx.createRadialGradient(-EARTH_RADIUS * 0.3, -EARTH_RADIUS * 0.3, 100, 0, 0, EARTH_RADIUS);
+            earthGradient.addColorStop(0, '#1e3a8a');
+            earthGradient.addColorStop(0.7, '#0f172a');
+            earthGradient.addColorStop(1, '#020617');
+
+            ctx.beginPath();
+            ctx.arc(0, 0, EARTH_RADIUS, 0, Math.PI * 2);
+            ctx.fillStyle = earthGradient;
+            ctx.fill();
+
+            // Earth Crust Line
+            ctx.strokeStyle = "#0284c7";
+            ctx.lineWidth = 4 / state.camera.zoom;
+            ctx.stroke();
+
+            // Launch Pad
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(-30, -EARTH_RADIUS - 4, 60, 4);
+
+            // 4. Draw Moon
+            const moonX = Math.cos(state.moonAngle) * MOON_ORBIT_RADIUS;
+            const moonY = Math.sin(state.moonAngle) * MOON_ORBIT_RADIUS;
+            
+            // Moon Orbit Path Ring
+            ctx.beginPath();
+            ctx.arc(0, 0, MOON_ORBIT_RADIUS, 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+            ctx.lineWidth = 1 / state.camera.zoom;
+            ctx.stroke();
+
+            // Moon Body
+            ctx.beginPath();
+            ctx.arc(moonX, moonY, MOON_RADIUS, 0, Math.PI * 2);
+            ctx.fillStyle = "#cbd5e1";
+            ctx.fill();
+
+            // 5. Draw Detached Stage Debris
+            for (let deb of rocket.stageDebris) {
+                ctx.save();
+                ctx.translate(deb.x, deb.y);
+                ctx.rotate(deb.heading);
+                ctx.fillStyle = deb.color;
+                ctx.fillRect(-deb.width / 2, -deb.height / 2, deb.width, deb.height);
+                ctx.restore();
+            }
+
+            // 6. Draw Rocket Engine Plume Particles (World scale)
+            for (let p of rocket.particles) {
+                ctx.beginPath();
+                const currentRadius = p.size * (1 + (1 - p.life) * 0.8);
+                ctx.arc(p.x, p.y, currentRadius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(251, 146, 60, ${p.life})`;
+                ctx.fill();
+            }
+
+            // 7. Draw Rocket Core Structure
+            ctx.save();
+            ctx.translate(rocket.x, rocket.y);
+            ctx.rotate(rocket.heading);
+
+            // Draw current active & upper stages
+            let yOffset = 0;
+            for (let i = rocket.currentStageIndex; i < rocket.stages.length; i++) {
+                const stg = rocket.stages[i];
+
+                // Stage Body
+                ctx.fillStyle = stg.color;
+                ctx.beginPath();
+                if (ctx.roundRect) {
+                    ctx.roundRect(-stg.width / 2, yOffset - stg.height / 2, stg.width, stg.height, 3);
+                } else {
+                    ctx.fillRect(-stg.width / 2, yOffset - stg.height / 2, stg.width, stg.height);
+                }
+                ctx.fill();
+
+                // Engine Nozzle at bottom of lowest active stage
+                if (i === rocket.currentStageIndex) {
+                    ctx.fillStyle = '#475569';
+                    ctx.beginPath();
+                    ctx.moveTo(-stg.width * 0.3, yOffset + stg.height / 2);
+                    ctx.lineTo(stg.width * 0.3, yOffset + stg.height / 2);
+                    ctx.lineTo(stg.width * 0.4, yOffset + stg.height / 2 + 5);
+                    ctx.lineTo(-stg.width * 0.4, yOffset + stg.height / 2 + 5);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                yOffset -= stg.height;
+            }
+
+            // Nose Cone Capsule Tip
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.moveTo(0, yOffset + 10);
+            ctx.lineTo(-6, yOffset + 18);
+            ctx.lineTo(6, yOffset + 18);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+
+            // Map View Rocket Indicator Marker & Direction Pointer
+            if (state.isMapView) {
+                ctx.save();
+                ctx.translate(rocket.x, rocket.y);
+
+                const zoom = state.camera.zoom;
+                const iconRadius = 18 / zoom;
+                const strokeW = 2 / zoom;
+
+                // 1. Outer pulsing radar wave
+                const pulseScale = 1 + (Math.sin(performance.now() * 0.006) * 0.25 + 0.25);
+                ctx.beginPath();
+                ctx.arc(0, 0, iconRadius * pulseScale, 0, Math.PI * 2);
+                ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+                ctx.lineWidth = strokeW;
+                ctx.stroke();
+
+                // 2. Core background disc
+                ctx.beginPath();
+                ctx.arc(0, 0, iconRadius, 0, Math.PI * 2);
+                ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+                ctx.fill();
+                ctx.strokeStyle = "#38bdf8";
+                ctx.lineWidth = strokeW * 1.5;
+                ctx.stroke();
+
+                // 3. Rocket Heading Pointer (Pointing towards rocket.heading)
+                ctx.save();
+                ctx.rotate(rocket.heading);
+
+                ctx.beginPath();
+                const arrowLen = iconRadius * 0.8;
+                ctx.moveTo(0, -arrowLen); // Tip pointing forward
+                ctx.lineTo(-arrowLen * 0.55, arrowLen * 0.65); // Left base
+                ctx.lineTo(0, arrowLen * 0.25); // Inner notch
+                ctx.lineTo(arrowLen * 0.55, arrowLen * 0.65); // Right base
+                ctx.closePath();
+
+                ctx.fillStyle = "#38bdf8";
+                ctx.fill();
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = strokeW * 0.8;
+                ctx.stroke();
+                ctx.restore();
+
+                // 4. Heading Direction Beam Line (Dashed projection ahead)
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(Math.sin(rocket.heading) * (iconRadius * 3.5), -Math.cos(rocket.heading) * (iconRadius * 3.5));
+                ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
+                ctx.lineWidth = strokeW;
+                ctx.setLineDash([5 / zoom, 5 / zoom]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // 5. Velocity Vector Line (Green Prograde Indicator if moving)
+                const vMag = Math.hypot(rocket.vx, rocket.vy);
+                if (vMag > 5) {
+                    const vAngle = Math.atan2(rocket.vy, rocket.vx);
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(Math.cos(vAngle) * (iconRadius * 2.8), Math.sin(vAngle) * (iconRadius * 2.8));
+                    ctx.strokeStyle = "#4ade80";
+                    ctx.lineWidth = strokeW * 1.2;
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            }
+
+            ctx.restore();
+        }
+
+        // Game Loop Updates & Physics Step
+        let lastTime = performance.now();
+
+        function gameLoop(now) {
+            const dt = Math.min((now - lastTime) / 1000, 0.1);
+            lastTime = now;
+
+            const effectiveDt = dt * state.timeWarp;
+            const subSteps = Math.min(Math.ceil(state.timeWarp), 10);
+            const stepDt = effectiveDt / subSteps;
+
+            for (let step = 0; step < subSteps; step++) {
+                state.moonAngle += (MOON_SPEED / MOON_ORBIT_RADIUS) * stepDt;
+                rocket.update(stepDt);
+            }
+
+            updateUI();
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Update HUD Gauges & Telemetry
+        function updateUI() {
+            const dist = Math.hypot(rocket.x, rocket.y);
+            const altitude = Math.max(0, dist - EARTH_RADIUS);
+            const velocity = Math.hypot(rocket.vx, rocket.vy);
+
+            // Altitude display
+            document.getElementById('hudAltitude').innerText = altitude > 100000 
+                ? `${(altitude / 1000).toFixed(1)} km` 
+                : `${Math.round(altitude)} m`;
+
+            // Velocity display
+            document.getElementById('hudVelocity').innerText = velocity > 1000 
+                ? `${(velocity / 1000).toFixed(2)} km/s` 
+                : `${Math.round(velocity)} m/s`;
+
+            // Calculate orbit parameters for HUD
+            const orbit = calculateOrbit(rocket.x, rocket.y, rocket.vx, rocket.vy);
+            
+            if (velocity < 1) {
+                document.getElementById('hudAp').innerText = "--";
+                document.getElementById('hudPe').innerText = "--";
+            } else {
+                document.getElementById('hudAp').innerText = orbit.apoapsis > 0 
+                    ? (orbit.apoapsis > 100000 ? `${(orbit.apoapsis / 1000).toFixed(0)} km` : `${Math.round(orbit.apoapsis)} m`) 
+                    : "--";
+                
+                document.getElementById('hudPe').innerText = orbit.periapsis > -EARTH_RADIUS 
+                    ? (orbit.periapsis > 100000 ? `${(orbit.periapsis / 1000).toFixed(0)} km` : `${Math.round(orbit.periapsis)} m`) 
+                    : "--";
+            }
+
+            // Target Pitch Guidance
+            let recPitchStr = "90° (수직)";
+            if (altitude < 2000) {
+                recPitchStr = "90° (수직 상승)";
+            } else if (altitude < 15000) {
+                recPitchStr = "75°~60° (중력 선회 시작)";
+            } else if (altitude < 40000) {
+                recPitchStr = "45°~30° (가속 수평 유도)";
+            } else if (altitude < 80000) {
+                recPitchStr = "15°~0° (수평 궤도 형성)";
+            } else {
+                recPitchStr = "0° (순방향 수평)";
+            }
+            document.getElementById('hudTargetPitch').innerText = recPitchStr;
+
+            // Flight State Badge
+            const badge = document.getElementById('flightStateBadge');
+            if (rocket.crashed) {
+                badge.innerText = "충돌 파괴";
+                badge.className = "text-xs px-2 py-0.5 rounded bg-rose-500/20 text-rose-400 font-mono border border-rose-500/40";
+            } else if (rocket.landed) {
+                badge.innerText = "발사 대기";
+                badge.className = "text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono border border-emerald-500/40";
+            } else if (orbit.periapsis > 70000) {
+                badge.innerText = "궤도 비행 중";
+                badge.className = "text-xs px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 font-mono border border-sky-500/40";
+            } else {
+                badge.innerText = "비행 추진 중";
+                badge.className = "text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 font-mono border border-amber-500/40";
+            }
+
+            // Active Stage UI update
+            const curStage = rocket.getCurrentStage();
+            if (curStage) {
+                document.getElementById('stageName').innerText = curStage.name;
+                const stagePct = Math.max(0, rocket.getStageFuelPct());
+                document.getElementById('stageFuelPct').innerText = `${Math.round(stagePct)}%`;
+                document.getElementById('stageFuelBar').style.width = `${stagePct}%`;
+            } else {
+                document.getElementById('stageName').innerText = "모든 단 분리 완료";
+                document.getElementById('stageFuelPct').innerText = "0%";
+                document.getElementById('stageFuelBar').style.width = "0%";
+            }
+
+            const totalPct = Math.max(0, rocket.getTotalFuelPct());
+            document.getElementById('totalFuelPct').innerText = `${Math.round(totalPct)}%`;
+            document.getElementById('totalFuelBar').style.width = `${totalPct}%`;
+        }
+
+        // Set Throttle helper
+        function setThrottle(val) {
+            rocket.throttle = Math.max(0, Math.min(1, val));
+            const slider = document.getElementById('throttleSlider');
+            const text = document.getElementById('throttleValText');
+            if (slider) slider.value = rocket.throttle * 100;
+            if (text) text.innerText = `${Math.round(rocket.throttle * 100)}%`;
+        }
+
+        // Throttle Slider Listener
+        const throttleSlider = document.getElementById('throttleSlider');
+        throttleSlider.addEventListener('input', (e) => {
+            setThrottle(e.target.value / 100);
+        });
+
+        // Quick Throttle Buttons
+        document.getElementById('btnThrot0').addEventListener('click', () => setThrottle(0));
+        document.getElementById('btnThrot50').addEventListener('click', () => setThrottle(0.5));
+        document.getElementById('btnThrot100').addEventListener('click', () => setThrottle(1.0));
+
+        // Pitch Steering Buttons
+        let pitchInterval = null;
+        const btnLeft = document.getElementById('btnPitchLeft');
+        const btnRight = document.getElementById('btnPitchRight');
+
+        btnLeft.addEventListener('mousedown', () => { rocket.angularVelocity -= 0.08; });
+        btnRight.addEventListener('mousedown', () => { rocket.angularVelocity += 0.08; });
+        btnLeft.addEventListener('touchstart', (e) => { e.preventDefault(); rocket.angularVelocity -= 0.08; });
+        btnRight.addEventListener('touchstart', (e) => { e.preventDefault(); rocket.angularVelocity += 0.08; });
+
+        // Keyboard Navigation Controls
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+                rocket.angularVelocity -= 0.05;
+            } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+                rocket.angularVelocity += 0.05;
+            } else if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+                setThrottle(Math.min(1, rocket.throttle + 0.05));
+            } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+                setThrottle(Math.max(0, rocket.throttle - 0.05));
+            } else if (e.code === 'Space') {
+                e.preventDefault();
+                rocket.stage();
+            } else if (e.code === 'KeyX') {
+                setThrottle(0);
+            } else if (e.code === 'KeyM') {
+                state.isMapView = !state.isMapView;
+                document.getElementById('mapBtnText').innerText = state.isMapView ? '비행 보기' : '지도 보기';
+            }
+        });
+
+        // Staging & Cutoff Action Buttons
+        document.getElementById('btnStage').addEventListener('click', () => rocket.stage());
+        document.getElementById('btnCutoff').addEventListener('click', () => setThrottle(0));
+
+        // SAS Autopilot Mode Selectors
+        const sasLabels = {
+            'OFF': '끄기',
+            'STABILITY': '자세 유지',
+            'PROGRADE': '순방향',
+            'RETROGRADE': '역방향',
+            'AUTO_ORBIT': '자동 궤도 진입 (Auto)'
+        };
+
+        const sasButtons = {
+            'OFF': document.getElementById('btnSasOff'),
+            'STABILITY': document.getElementById('btnSasStab'),
+            'PROGRADE': document.getElementById('btnSasPrograde'),
+            'RETROGRADE': document.getElementById('btnSasRetrograde'),
+            'AUTO_ORBIT': document.getElementById('btnSasAuto')
+        };
+
+        Object.keys(sasButtons).forEach(mode => {
+            if (sasButtons[mode]) {
+                sasButtons[mode].addEventListener('click', () => {
+                    state.sasMode = mode;
+                    document.getElementById('sasStatusText').innerText = sasLabels[mode];
+                    Object.values(sasButtons).forEach(btn => btn && btn.classList.remove('active'));
+                    sasButtons[mode].classList.add('active');
+                });
+            }
+        });
+
+        // Time Warp Controls
+        const warpLevels = [1, 2, 5, 10, 50, 100];
+        let warpIdx = 0;
+        const warpLabel = document.getElementById('warpLabel');
+
+        document.getElementById('btnWarpUp').addEventListener('click', () => {
+            if (warpIdx < warpLevels.length - 1) {
+                warpIdx++;
+                state.timeWarp = warpLevels[warpIdx];
+                warpLabel.innerText = `${state.timeWarp}x`;
+            }
+        });
+
+        document.getElementById('btnWarpDown').addEventListener('click', () => {
+            if (warpIdx > 0) {
+                warpIdx--;
+                state.timeWarp = warpLevels[warpIdx];
+                warpLabel.innerText = `${state.timeWarp}x`;
+            }
+        });
+
+        // Map View Toggle
+        document.getElementById('btnToggleMap').addEventListener('click', () => {
+            state.isMapView = !state.isMapView;
+            document.getElementById('mapBtnText').innerText = state.isMapView ? '비행 보기' : '지도 보기';
+        });
+
+        // Reset Mission
+        document.getElementById('btnReset').addEventListener('click', () => {
+            rocket.reset();
+            setThrottle(0);
+            state.timeWarp = 1;
+            warpIdx = 0;
+            warpLabel.innerText = '1x';
+            state.camera.userZoomFactor = 1.0;
+        });
+
+        // Mouse Wheel Zoom Listener
+        window.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const zoomSpeed = 0.12;
+            if (e.deltaY < 0) {
+                state.camera.userZoomFactor *= (1 + zoomSpeed);
+            } else {
+                state.camera.userZoomFactor /= (1 + zoomSpeed);
+            }
+            state.camera.userZoomFactor = Math.max(0.05, Math.min(50, state.camera.userZoomFactor));
+        }, { passive: false });
+
+        // Audio Toggle
+        document.getElementById('btnToggleAudio').addEventListener('click', () => {
+            const isEnabled = sound.toggle();
+            const icon = document.getElementById('audioIcon');
+            if (isEnabled) {
+                icon.className = 'fa-solid fa-volume-high text-sm text-sky-400';
+            } else {
+                icon.className = 'fa-solid fa-volume-xmark text-sm text-slate-400';
+            }
+        });
+
+        // Modal Handler
+        function triggerModal(title, desc, icon, color = "sky") {
+            const overlay = document.getElementById('modalOverlay');
+            document.getElementById('modalTitle').innerText = title;
+            document.getElementById('modalDescription').innerText = desc;
+            
+            const iconContainer = document.getElementById('modalIconContainer');
+            iconContainer.innerHTML = `<i class="fa-solid ${icon}"></i>`;
+            iconContainer.className = `w-16 h-16 rounded-full bg-${color}-500/20 text-${color}-400 flex items-center justify-center text-3xl mb-4 border border-${color}-500/40`;
+
+            overlay.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        document.getElementById('modalBtnClose').addEventListener('click', () => {
+            document.getElementById('modalOverlay').classList.add('opacity-0', 'pointer-events-none');
+        });
+
+        // Start Physics Engine Simulation Loop
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>

@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>수박게임 (Watermelon Game)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Matter.js Physics Engine -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts (Noto Sans KR) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            font-family: 'Fredoka', 'Noto Sans KR', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            background: linear-gradient(135deg, #fff5eb 0%, #fef3c7 50%, #fed7aa 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism Cards */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            border: 2px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 10px 25px -5px rgba(251, 146, 60, 0.15),
+                        0 8px 10px -6px rgba(251, 146, 60, 0.1);
+        }
+
+        /* Canvas Game Container Frame */
+        #game-frame {
+            box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.05),
+                        0 20px 30px -10px rgba(180, 83, 9, 0.2);
+            position: relative;
+        }
+
+        /* Canvas Styling */
+        canvas {
+            display: block;
+            border-radius: 0 0 1.5rem 1.5rem;
+        }
+
+        /* Custom Scrollbar for Fruit Evolution Chart */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Animated Floating Score Popup */
+        @keyframes floatUpFade {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(0.8); }
+            50% { transform: translate(-50%, -25px) scale(1.2); }
+            100% { opacity: 0; transform: translate(-50%, -50px) scale(1); }
+        }
+
+        .score-popup {
+            position: absolute;
+            pointer-events: none;
+            animation: floatUpFade 0.8s ease-out forwards;
+            font-weight: 800;
+            color: #ea580c;
+            text-shadow: 0 2px 4px rgba(255, 255, 255, 0.8), 0 0 10px rgba(251, 146, 60, 0.4);
+            z-index: 40;
+        }
+
+        /* Shaking Animation when huge watermelon merges */
+        @keyframes containerShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-6px) translateY(2px); }
+            40% { transform: translateX(6px) translateY(-2px); }
+            60% { transform: translateX(-4px); }
+            80% { transform: translateX(4px); }
+        }
+
+        .shake {
+            animation: containerShake 0.4s ease-in-out;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-2 sm:p-4 min-h-screen">
+
+    <!-- Header Controls & Title Banner -->
+    <header class="w-full max-w-md flex justify-between items-center mb-2 px-2">
+        <div class="flex items-center gap-2">
+            <span class="text-3xl sm:text-4xl">🍉</span>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-amber-900 leading-none">수박게임</h1>
+                <p class="text-xs text-amber-700 font-medium">Watermelon Merge Game</p>
+            </div>
+        </div>
+
+        <div class="flex gap-2">
+            <!-- Mute / Unmute Button -->
+            <button id="sound-btn" class="w-10 h-10 rounded-full glass-panel flex items-center justify-center text-amber-800 hover:bg-amber-100 transition active:scale-95">
+                <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+            </button>
+            <!-- Restart Button -->
+            <button id="restart-btn" class="w-10 h-10 rounded-full glass-panel flex items-center justify-center text-amber-800 hover:bg-amber-100 transition active:scale-95">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <!-- Evolution Guide Info Modal Button -->
+            <button id="info-btn" class="w-10 h-10 rounded-full glass-panel flex items-center justify-center text-amber-800 hover:bg-amber-100 transition active:scale-95">
+                <i class="fa-solid fa-circle-info"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Game Workspace -->
+    <main class="w-full max-w-md flex flex-col items-center gap-2">
+        
+        <!-- Scoreboard & Next Fruit Bar -->
+        <div class="w-full glass-panel rounded-2xl p-3 flex justify-between items-center">
+            <!-- Score Display -->
+            <div class="flex gap-4">
+                <div class="flex flex-col">
+                    <span class="text-[10px] sm:text-xs text-amber-700 font-bold uppercase tracking-wider">SCORE</span>
+                    <span id="current-score" class="text-xl sm:text-2xl font-black text-amber-900 leading-none">0</span>
+                </div>
+                <div class="flex flex-col border-l border-amber-200 pl-4">
+                    <span class="text-[10px] sm:text-xs text-amber-700 font-bold uppercase tracking-wider">BEST</span>
+                    <span id="best-score" class="text-xl sm:text-2xl font-black text-amber-700 leading-none">0</span>
+                </div>
+            </div>
+
+            <!-- Next Fruit Preview Box -->
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-amber-800">NEXT</span>
+                <div class="w-12 h-12 rounded-xl bg-amber-50/80 border border-amber-200/60 flex items-center justify-center relative overflow-hidden">
+                    <canvas id="next-canvas" width="48" height="48"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Frame Container -->
+        <div id="game-frame" class="w-full glass-panel rounded-3xl overflow-hidden border-2 border-amber-200 relative bg-amber-50/40">
+            <!-- Danger Line Overlay Canvas / Game Canvas -->
+            <div id="canvas-container" class="relative w-full flex justify-center items-center">
+                <canvas id="game-canvas"></canvas>
+            </div>
+        </div>
+
+        <!-- Fruit Hierarchy Evolution Bar -->
+        <div class="w-full glass-panel rounded-2xl p-2 sm:p-3 overflow-x-auto no-scrollbar">
+            <div class="flex items-center justify-between min-w-[360px] px-1 gap-1" id="evolution-chain">
+                <!-- Dynamically populated fruit evolution icons -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Game Over Modal -->
+    <div id="gameover-modal" class="fixed inset-0 bg-black/40 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden opacity-0 transition-opacity duration-300">
+        <div class="glass-panel bg-white/95 rounded-3xl p-6 max-w-xs w-full text-center flex flex-col items-center gap-4 transform scale-90 transition-transform duration-300" id="gameover-box">
+            <div class="w-16 h-16 rounded-full bg-orange-100 text-orange-500 flex items-center justify-center text-3xl mb-1">
+                💥
+            </div>
+            <div>
+                <h2 class="text-2xl font-black text-amber-950">게임 오버!</h2>
+                <p class="text-sm text-amber-700 mt-1">과일이 넘쳐버렸어요!</p>
+            </div>
+
+            <div class="w-full bg-amber-50 rounded-2xl p-4 border border-amber-200/80 flex justify-around">
+                <div>
+                    <div class="text-xs text-amber-600 font-bold">최종 점수</div>
+                    <div id="final-score" class="text-2xl font-black text-amber-900">0</div>
+                </div>
+                <div class="border-r border-amber-200"></div>
+                <div>
+                    <div class="text-xs text-amber-600 font-bold">최고 기록</div>
+                    <div id="final-best" class="text-2xl font-black text-amber-600">0</div>
+                </div>
+            </div>
+
+            <button id="modal-restart-btn" class="w-full py-3.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-extrabold rounded-2xl shadow-lg shadow-orange-500/30 transition active:scale-95 text-base flex items-center justify-center gap-2">
+                <i class="fa-solid fa-rotate-right"></i> 다시 도전하기
+            </button>
+        </div>
+    </div>
+
+    <!-- Info / Evolution Modal -->
+    <div id="info-modal" class="fixed inset-0 bg-black/40 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+        <div class="glass-panel bg-white/95 rounded-3xl p-6 max-w-sm w-full flex flex-col gap-4">
+            <div class="flex justify-between items-center">
+                <h3 class="text-xl font-black text-amber-950 flex items-center gap-2">
+                    <i class="fa-solid fa-gamepad text-amber-500"></i> 게임 방법
+                </h3>
+                <button id="close-info-btn" class="text-amber-800 hover:text-amber-950 text-xl">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <ul class="text-sm text-amber-900 space-y-2">
+                <li class="flex items-start gap-2">
+                    <span class="bg-amber-100 text-amber-700 font-bold rounded-full w-5 h-5 flex items-center justify-center text-xs shrink-0 mt-0.5">1</span>
+                    <span>화면을 터치하거나 마우스를 움직여 과일 위치를 정하고 손을 떼서 과일을 떨어뜨립니다.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="bg-amber-100 text-amber-700 font-bold rounded-full w-5 h-5 flex items-center justify-center text-xs shrink-0 mt-0.5">2</span>
+                    <span>같은 모양의 과일 두 개가 만나면 한 단계 더 큰 과일로 합성됩니다.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="bg-amber-100 text-amber-700 font-bold rounded-full w-5 h-5 flex items-center justify-center text-xs shrink-0 mt-0.5">3</span>
+                    <span>가장 큰 <strong>수박(🍉)</strong>을 만드는 것이 최종 목표입니다!</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="bg-red-100 text-red-700 font-bold rounded-full w-5 h-5 flex items-center justify-center text-xs shrink-0 mt-0.5">!</span>
+                    <span>과일이 상단 점선 경계선을 넘어가면 게임 오버가 됩니다.</span>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Sound Synthesizer using Web Audio API (No external sound files required)
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+            }
+
+            playPop(level = 0) {
+                if (this.muted) return;
+                this.init();
+                
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                // Pitch increases with fruit level
+                const baseFreq = 300 + (level * 65);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.8, now + 0.08);
+
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.08);
+            }
+
+            playDrop() {
+                if (this.muted) return;
+                this.init();
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(110, now + 0.1);
+
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.1);
+            }
+
+            playGameOver() {
+                if (this.muted) return;
+                this.init();
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.linearRampToValueAtTime(100, now + 0.5);
+
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.5);
+            }
+        }
+
+        const sound = new SoundEngine();
+
+        // Fruit Definitions (11 levels with unique expressive styles)
+        const FRUITS = [
+            { name: '체리', radius: 16, color: '#ff4d4d', darkColor: '#cc0000', score: 2, emoji: '🍒', expression: 'wink' },
+            { name: '딸기', radius: 23, color: '#ff3366', darkColor: '#cc0033', score: 4, emoji: '🍓', expression: 'cute' },
+            { name: '포도', radius: 31, color: '#9b51e0', darkColor: '#6b21a8', score: 8, emoji: '🍇', expression: 'happy' },
+            { name: '한라봉', radius: 39, color: '#ff9f1a', darkColor: '#d67c00', score: 16, emoji: '🍊', expression: 'surprised' },
+            { name: '감', radius: 48, color: '#ff7d00', darkColor: '#c2410c', score: 32, emoji: '🍊', expression: 'sleepy' },
+            { name: '사과', radius: 58, color: '#ef4444', darkColor: '#991b1b', score: 64, emoji: '🍎', expression: 'smile' },
+            { name: '청사과', radius: 70, color: '#10b981', darkColor: '#047857', score: 128, emoji: '🍏', expression: 'cool' },
+            { name: '복숭아', radius: 83, color: '#f472b6', darkColor: '#db2777', score: 256, emoji: '🍑', expression: 'blush' },
+            { name: '파인애플', radius: 98, color: '#facc15', darkColor: '#ca8a04', score: 512, emoji: '🍍', expression: 'excited' },
+            { name: '멜론', radius: 115, color: '#34d399', darkColor: '#059669', score: 1024, emoji: '🍈', expression: 'dizzy' },
+            { name: '수박', radius: 135, color: '#22c55e', darkColor: '#15803d', score: 2048, emoji: '🍉', expression: 'king' }
+        ];
+
+        // Game Constants & Dimensions
+        const GAME_WIDTH = 400;
+        const GAME_HEIGHT = 580;
+        const DANGER_Y = 90; // Y line threshold for game over
+
+        // Matter.js Module Aliases
+        const { Engine, Render, Runner, Bodies, Body, Composite, Events, Vector } = Matter;
+
+        let engine, world, runner;
+        let canvas, ctx;
+        let nextCanvas, nextCtx;
+
+        let currentFruitIndex = 0;
+        let nextFruitIndex = 0;
+        let canDrop = true;
+        let dropX = GAME_WIDTH / 2;
+
+        let score = 0;
+        let bestScore = parseInt(localStorage.getItem('suika_best_score') || '0');
+        let isGameOver = false;
+        let dangerTimer = null;
+        let dangerStartTime = null;
+
+        let particles = [];
+
+        // Initialize Game Environment
+        window.addEventListener('load', () => {
+            initGame();
+            setupControls();
+            renderEvolutionGuide();
+        });
+
+        function initGame() {
+            // Display best score
+            document.getElementById('best-score').textContent = bestScore;
+
+            // Setup Main Game Canvas
+            canvas = document.getElementById('game-canvas');
+            canvas.width = GAME_WIDTH;
+            canvas.height = GAME_HEIGHT;
+            ctx = canvas.getContext('2d');
+
+            // Setup Next Fruit Preview Canvas
+            nextCanvas = document.getElementById('next-canvas');
+            nextCtx = nextCanvas.getContext('2d');
+
+            // Setup Matter Engine
+            engine = Engine.create({
+                gravity: { x: 0, y: 1.2 }
+            });
+            world = engine.world;
+
+            // Create Wall & Ground Bodies
+            const wallOptions = { isStatic: true, friction: 0.2, restitution: 0.2 };
+            const ground = Bodies.rectangle(GAME_WIDTH / 2, GAME_HEIGHT + 25, GAME_WIDTH * 2, 60, wallOptions);
+            const leftWall = Bodies.rectangle(-25, GAME_HEIGHT / 2, 60, GAME_HEIGHT * 2, wallOptions);
+            const rightWall = Bodies.rectangle(GAME_WIDTH + 25, GAME_HEIGHT / 2, 60, GAME_HEIGHT * 2, wallOptions);
+
+            Composite.add(world, [ground, leftWall, rightWall]);
+
+            // Set Initial Next & Current Fruits
+            nextFruitIndex = getRandomSpawnFruit();
+            prepareNextFruit();
+
+            // Collision Event Listener
+            Events.on(engine, 'collisionStart', handleCollision);
+
+            // Start Physics Engine Runner
+            runner = Runner.create();
+            Runner.run(runner, engine);
+
+            // Start Custom Rendering Loop
+            requestAnimationFrame(gameLoop);
+        }
+
+        function getRandomSpawnFruit() {
+            // Drops only fruit levels 0 to 4 (Cherry to Orange)
+            return Math.floor(Math.random() * 5);
+        }
+
+        function prepareNextFruit() {
+            currentFruitIndex = nextFruitIndex;
+            nextFruitIndex = getRandomSpawnFruit();
+            drawNextFruitPreview();
+            canDrop = true;
+        }
+
+        function drawNextFruitPreview() {
+            nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+            const fruit = FRUITS[nextFruitIndex];
+            
+            // Draw scaled preview
+            nextCtx.save();
+            nextCtx.translate(nextCanvas.width / 2, nextCanvas.height / 2);
+            const scale = Math.min(18 / fruit.radius, 1);
+            nextCtx.scale(scale, scale);
+            drawFruitFace(nextCtx, 0, 0, fruit);
+            nextCtx.restore();
+        }
+
+        function dropFruit() {
+            if (!canDrop || isGameOver) return;
+
+            canDrop = false;
+            sound.playDrop();
+
+            const fruitInfo = FRUITS[currentFruitIndex];
+            const clampedX = Math.max(fruitInfo.radius + 10, Math.min(GAME_WIDTH - fruitInfo.radius - 10, dropX));
+
+            // Create fruit physics body
+            const fruitBody = Bodies.circle(clampedX, 45, fruitInfo.radius, {
+                restitution: 0.2,
+                friction: 0.1,
+                density: 0.001,
+                label: 'fruit',
+                fruitLevel: currentFruitIndex
+            });
+
+            Composite.add(world, fruitBody);
+
+            // Cooldown before next drop
+            setTimeout(() => {
+                if (!isGameOver) {
+                    prepareNextFruit();
+                }
+            }, 600);
+        }
+
+        function handleCollision(event) {
+            if (isGameOver) return;
+
+            const pairs = event.pairs;
+            for (let i = 0; i < pairs.length; i++) {
+                const { bodyA, bodyB } = pairs[i];
+
+                if (bodyA.label === 'fruit' && bodyB.label === 'fruit') {
+                    if (bodyA.fruitLevel === bodyB.fruitLevel && !bodyA.isMerging && !bodyB.isMerging) {
+                        const level = bodyA.fruitLevel;
+                        
+                        // Prevent multi-merging in single frame
+                        bodyA.isMerging = true;
+                        bodyB.isMerging = true;
+
+                        const midX = (bodyA.position.x + bodyB.position.x) / 2;
+                        const midY = (bodyA.position.y + bodyB.position.y) / 2;
+
+                        // Remove merged bodies
+                        Composite.remove(world, bodyA);
+                        Composite.remove(world, bodyB);
+
+                        // If not max level, spawn next level fruit
+                        if (level < FRUITS.length - 1) {
+                            const newLevel = level + 1;
+                            const newFruitInfo = FRUITS[newLevel];
+
+                            const mergedBody = Bodies.circle(midX, midY, newFruitInfo.radius, {
+                                restitution: 0.25,
+                                friction: 0.1,
+                                label: 'fruit',
+                                fruitLevel: newLevel
+                            });
+
+                            Composite.add(world, mergedBody);
+
+                            // Score calculation
+                            const addedScore = newFruitInfo.score;
+                            addScore(addedScore, midX, midY);
+
+                            // Sound & Particle Effects
+                            sound.playPop(newLevel);
+                            createJuiceParticles(midX, midY, newFruitInfo.color);
+
+                            // Camera / Container Shake effect for big watermelon merges
+                            if (newLevel >= 8) {
+                                triggerContainerShake();
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        function addScore(points, x, y) {
+            score += points;
+            document.getElementById('current-score').textContent = score;
+
+            if (score > bestScore) {
+                bestScore = score;
+                document.getElementById('best-score').textContent = bestScore;
+                localStorage.setItem('suika_best_score', bestScore);
+            }
+
+            // Create floating score popup
+            showScorePopup(points, x, y);
+        }
+
+        function showScorePopup(points, x, y) {
+            const container = document.getElementById('canvas-container');
+            const popup = document.createElement('div');
+            popup.className = 'score-popup text-xl sm:text-2xl';
+            popup.textContent = `+${points}`;
+            
+            // Adjust position relative to canvas
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = rect.width / GAME_WIDTH;
+            const scaleY = rect.height / GAME_HEIGHT;
+
+            popup.style.left = `${x * scaleX}px`;
+            popup.style.top = `${y * scaleY}px`;
+
+            container.appendChild(popup);
+            setTimeout(() => popup.remove(), 800);
+        }
+
+        function triggerContainerShake() {
+            const frame = document.getElementById('game-frame');
+            frame.classList.remove('shake');
+            void frame.offsetWidth; // Force reflow
+            frame.classList.add('shake');
+        }
+
+        function createJuiceParticles(x, y, color) {
+            for (let i = 0; i < 16; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 6 + 2;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    radius: Math.random() * 5 + 3,
+                    color: color,
+                    alpha: 1,
+                    life: 1
+                });
+            }
+        }
+
+        function updateAndDrawParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.15; // Particle gravity
+                p.alpha -= 0.03;
+
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // Custom Distinctive Fruit Rendering with Unique Characteristics
+        function drawFruitFace(context, x, y, fruit) {
+            const r = fruit.radius;
+
+            context.save();
+
+            // 1. Unique Shapes & Body Textures per Fruit
+            if (fruit.name === '딸기') {
+                // Heart / Cone-like Strawberry Shape
+                context.beginPath();
+                context.moveTo(x, y + r);
+                context.bezierCurveTo(x - r * 1.3, y + r * 0.3, x - r * 1.1, y - r * 0.8, x, y - r * 0.7);
+                context.bezierCurveTo(x + r * 1.1, y - r * 0.8, x + r * 1.3, y + r * 0.3, x, y + r);
+                const grad = context.createRadialGradient(x - r*0.2, y - r*0.2, r*0.1, x, y, r);
+                grad.addColorStop(0, '#ff4d6d');
+                grad.addColorStop(1, '#c9184a');
+                context.fillStyle = grad;
+                context.fill();
+                
+                // Yellow Strawberry Seeds
+                context.fillStyle = '#ffea00';
+                const seedPositions = [
+                    {dx: -r*0.4, dy: -r*0.1}, {dx: 0, dy: -r*0.3}, {dx: r*0.4, dy: -r*0.1},
+                    {dx: -r*0.5, dy: r*0.3}, {dx: 0, dy: r*0.2}, {dx: r*0.5, dy: r*0.3},
+                    {dx: -r*0.2, dy: r*0.6}, {dx: r*0.2, dy: r*0.6}
+                ];
+                seedPositions.forEach(p => {
+                    context.beginPath();
+                    context.ellipse(x + p.dx, y + p.dy, 1.5, 2.5, 0.2, 0, Math.PI * 2);
+                    context.fill();
+                });
+            } else if (fruit.name === '파인애플') {
+                // Oval Shape with Diamond Pine Textures
+                context.beginPath();
+                context.ellipse(x, y + r*0.1, r*0.9, r*1.05, 0, 0, Math.PI * 2);
+                const grad = context.createRadialGradient(x - r*0.3, y - r*0.3, r*0.1, x, y, r);
+                grad.addColorStop(0, '#ffe066');
+                grad.addColorStop(1, '#d97706');
+                context.fillStyle = grad;
+                context.fill();
+
+                // Pineapple Cross Texture Grid
+                context.strokeStyle = 'rgba(180, 83, 9, 0.35)';
+                context.lineWidth = 2;
+                context.beginPath();
+                for (let i = -r*0.8; i <= r*0.8; i += r*0.4) {
+                    context.moveTo(x + i, y - r*0.7);
+                    context.lineTo(x + i + r*0.6, y + r*0.8);
+                    context.moveTo(x - i, y - r*0.7);
+                    context.lineTo(x - i - r*0.6, y + r*0.8);
+                }
+                context.stroke();
+            } else if (fruit.name === '포도') {
+                // Grape Cluster (Overlapping Small Spheres)
+                const circles = [
+                    {dx: 0, dy: r*0.5, rad: r*0.45},
+                    {dx: -r*0.4, dy: r*0.2, rad: r*0.48}, {dx: r*0.4, dy: r*0.2, rad: r*0.48},
+                    {dx: -r*0.5, dy: -r*0.2, rad: r*0.5}, {dx: 0, dy: -r*0.1, rad: r*0.52}, {dx: r*0.5, dy: -r*0.2, rad: r*0.5},
+                    {dx: -r*0.25, dy: -r*0.5, rad: r*0.45}, {dx: r*0.25, dy: -r*0.5, rad: r*0.45}
+                ];
+                circles.forEach(c => {
+                    context.beginPath();
+                    context.arc(x + c.dx, y + c.dy, c.rad, 0, Math.PI * 2);
+                    const grad = context.createRadialGradient(x + c.dx - c.rad*0.3, y + c.dy - c.rad*0.3, c.rad*0.1, x + c.dx, y + c.dy, c.rad);
+                    grad.addColorStop(0, '#c084fc');
+                    grad.addColorStop(1, '#6b21a8');
+                    context.fillStyle = grad;
+                    context.fill();
+                });
+            } else if (fruit.name === '한라봉') {
+                // Round Body with Distinct Hallabong Top Bump
+                context.beginPath();
+                context.arc(x, y + r*0.1, r * 0.95, 0, Math.PI * 2);
+                const grad = context.createRadialGradient(x - r*0.3, y - r*0.3, r*0.1, x, y, r);
+                grad.addColorStop(0, '#ffb703');
+                grad.addColorStop(1, '#fb8500');
+                context.fillStyle = grad;
+                context.fill();
+
+                // Top Knot / Bump
+                context.beginPath();
+                context.ellipse(x, y - r * 0.82, r * 0.35, r * 0.25, 0, 0, Math.PI * 2);
+                context.fillStyle = '#f77f00';
+                context.fill();
+            } else if (fruit.name === '멜론') {
+                // Base Circle with Wavy Net Grid
+                context.beginPath();
+                context.arc(x, y, r, 0, Math.PI * 2);
+                const grad = context.createRadialGradient(x - r*0.3, y - r*0.3, r*0.1, x, y, r);
+                grad.addColorStop(0, '#6ee7b7');
+                grad.addColorStop(1, '#047857');
+                context.fillStyle = grad;
+                context.fill();
+
+                // White/Light-Green Melon Net Pattern
+                context.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                context.lineWidth = Math.max(2, r * 0.04);
+                context.beginPath();
+                for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 3) {
+                    context.moveTo(x + Math.cos(angle) * r * 0.3, y + Math.sin(angle) * r * 0.3);
+                    context.quadraticCurveTo(x + Math.cos(angle + 0.5) * r * 0.7, y + Math.sin(angle + 0.5) * r * 0.7, x + Math.cos(angle) * r * 0.95, y + Math.sin(angle) * r * 0.95);
+                }
+                context.stroke();
+            } else {
+                // Standard Round Fruits (Cherry, Persimmon, Apple, Green Apple, Peach, Watermelon)
+                context.beginPath();
+                context.arc(x, y, r, 0, Math.PI * 2);
+                const grad = context.createRadialGradient(x - r*0.3, y - r*0.3, r*0.1, x, y, r);
+                grad.addColorStop(0, fruit.color);
+                grad.addColorStop(1, fruit.darkColor);
+                context.fillStyle = grad;
+                context.fill();
+            }
+
+            // Outline Border
+            if (fruit.name !== '포도') {
+                context.strokeStyle = 'rgba(0,0,0,0.08)';
+                context.lineWidth = 2;
+                context.stroke();
+            }
+
+            // 2. Fruit Tops (Stems, Leaves, Crowns, Spikes)
+            if (fruit.name === '체리') {
+                // Twin Stem with Leaf
+                context.strokeStyle = '#65a30d';
+                context.lineWidth = 2.5;
+                context.beginPath();
+                context.moveTo(x, y - r * 0.8);
+                context.quadraticCurveTo(x + r*0.4, y - r*1.6, x + r*0.6, y - r*1.8);
+                context.stroke();
+
+                // Leaf
+                context.fillStyle = '#84cc16';
+                context.beginPath();
+                context.ellipse(x + r*0.3, y - r*1.4, r*0.4, r*0.2, -0.5, 0, Math.PI * 2);
+                context.fill();
+            } else if (fruit.name === '딸기' || fruit.name === '한라봉') {
+                // Green Crown Leaf Cap
+                context.fillStyle = '#4d7c0f';
+                context.beginPath();
+                const leafY = fruit.name === '한라봉' ? y - r * 0.95 : y - r * 0.65;
+                for (let i = 0; i < 5; i++) {
+                    const angle = (i * Math.PI * 2) / 5 - Math.PI / 2;
+                    const lx = x + Math.cos(angle) * (r * 0.45);
+                    const ly = leafY + Math.sin(angle) * (r * 0.25);
+                    if (i === 0) context.moveTo(lx, ly);
+                    else context.lineTo(lx, ly);
+                }
+                context.closePath();
+                context.fill();
+            } else if (fruit.name === '사과' || fruit.name === '청사과' || fruit.name === '감') {
+                // Top Stem + Leaf
+                context.strokeStyle = '#78350f';
+                context.lineWidth = Math.max(2, r * 0.08);
+                context.beginPath();
+                context.moveTo(x, y - r * 0.8);
+                context.quadraticCurveTo(x - r*0.1, y - r*1.2, x - r*0.2, y - r*1.3);
+                context.stroke();
+
+                // Leaf
+                context.fillStyle = '#65a30d';
+                context.beginPath();
+                context.ellipse(x + r*0.25, y - r*1.05, r*0.3, r*0.15, 0.4, 0, Math.PI * 2);
+                context.fill();
+            } else if (fruit.name === '복숭아') {
+                // Peach Heart Indentation Top & Fluffy Cheek Detail
+                context.strokeStyle = '#db2777';
+                context.lineWidth = 2.5;
+                context.beginPath();
+                context.moveTo(x, y - r * 0.95);
+                context.quadraticCurveTo(x, y, x, y + r * 0.85);
+                context.stroke();
+
+                // Leaf on Peach
+                context.fillStyle = '#10b981';
+                context.beginPath();
+                context.ellipse(x - r*0.3, y - r*0.85, r*0.35, r*0.18, -0.6, 0, Math.PI * 2);
+                context.fill();
+            } else if (fruit.name === '파인애플') {
+                // Spiky Pineapple Leaf Crown
+                context.fillStyle = '#15803d';
+                const spikes = [-0.4, -0.2, 0, 0.2, 0.4];
+                spikes.forEach(s => {
+                    context.beginPath();
+                    context.moveTo(x + s * r, y - r * 0.9);
+                    context.lineTo(x + s * r * 1.5, y - r * 1.6);
+                    context.lineTo(x + (s + 0.1) * r, y - r * 0.9);
+                    context.fill();
+                });
+            } else if (fruit.name === '수박') {
+                // Dark Wavy Stripes
+                context.strokeStyle = '#052e16';
+                context.lineWidth = Math.max(3, r * 0.08);
+                for (let i = -2; i <= 2; i++) {
+                    context.beginPath();
+                    context.arc(x + i*r*0.32, y, r * 0.88, Math.PI * 0.25, Math.PI * 0.75);
+                    context.stroke();
+                }
+
+                // Crown for Watermelon (The King Fruit)
+                context.fillStyle = '#facc15';
+                context.strokeStyle = '#ca8a04';
+                context.lineWidth = 1.5;
+                context.beginPath();
+                context.moveTo(x - r*0.3, y - r*0.85);
+                context.lineTo(x - r*0.35, y - r*1.2);
+                context.lineTo(x - r*0.15, y - r*1.0);
+                context.lineTo(x, y - r*1.25);
+                context.lineTo(x + r*0.15, y - r*1.0);
+                context.lineTo(x + r*0.35, y - r*1.2);
+                context.lineTo(x + r*0.3, y - r*0.85);
+                context.closePath();
+                context.fill();
+                context.stroke();
+            }
+
+            // 3. Rich Expressive Facial Details
+            const eyeOffset = r * 0.3;
+            const eyeY = y - r * 0.02;
+
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = Math.max(1.8, r * 0.06);
+
+            switch (fruit.expression) {
+                case 'wink': // 체리
+                    // Left Eye Winking (Arc)
+                    ctx.beginPath();
+                    ctx.arc(x - eyeOffset, eyeY, r*0.08, Math.PI, 0);
+                    ctx.stroke();
+                    // Right Eye Open
+                    ctx.beginPath();
+                    ctx.arc(x + eyeOffset, eyeY, r*0.08, 0, Math.PI * 2);
+                    ctx.fill();
+                    // Cute Smile
+                    ctx.beginPath();
+                    ctx.arc(x, eyeY + r*0.15, r*0.15, 0.1 * Math.PI, 0.9 * Math.PI);
+                    ctx.stroke();
+                    break;
+
+                case 'cute': // 딸기
+                    // Big Sparkly Eyes
+                    [x - eyeOffset, x + eyeOffset].forEach(ex => {
+                        ctx.beginPath();
+                        ctx.arc(ex, eyeY, r*0.12, 0, Math.PI * 2);
+                        ctx.fill();
+                        // White reflection
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath();
+                        ctx.arc(ex - 1.5, eyeY - 1.5, r*0.04, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#1e293b';
+                    });
+                    // Rosy Cheeks
+                    ctx.fillStyle = 'rgba(244, 114, 182, 0.6)';
+                    ctx.beginPath();
+                    ctx.arc(x - eyeOffset - 2, eyeY + r*0.15, r*0.1, 0, Math.PI * 2);
+                    ctx.arc(x + eyeOffset + 2, eyeY + r*0.15, r*0.1, 0, Math.PI * 2);
+                    ctx.fill();
+                    // Open Mouth
+                    ctx.fillStyle = '#e11d48';
+                    ctx.beginPath();
+                    ctx.arc(x, eyeY + r*0.18, r*0.12, 0, Math.PI);
+                    ctx.fill();
+                    break;
+
+                case 'happy': // 포도
+                    // Happy ^ ^ Eyes
+                    ctx.beginPath();
+                    ctx.arc(x - eyeOffset, eyeY, r*0.12, Math.PI * 1.1, Math.PI * 1.9);
+                    ctx.arc(x + eyeOffset, eyeY, r*0.12, Math.PI * 1.1, Math.PI * 1.9);
+                    ctx.stroke();
+                    // Cat Smile
+                    ctx.beginPath();
+                    ctx.arc(x, eyeY + r*0.12, r*0.15, 0.1 * Math.PI, 0.9 * Math.PI);
+                    ctx.stroke();
+                    break;
+
+                case 'surprised': // 한라봉
+                    // Surprised Oval Eyes & 'O' Mouth
+                    ctx.beginPath();
+                    ctx.arc(x - eyeOffset, eyeY, r*0.09, 0, Math.PI * 2);
+                    ctx.arc(x + eyeOffset, eyeY, r*0.09, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(x, eyeY + r*0.2, r*0.1, 0, Math.PI * 2);
+                    ctx.stroke();
+                    break;
+
+                case 'sleepy': // 감
+                    // - - Closed Chill Eyes
+                    ctx.beginPath();
+                    ctx.moveTo(x - eyeOffset - r*0.08, eyeY);
+                    ctx.lineTo(x - eyeOffset + r*0.08, eyeY);
+                    ctx.moveTo(x + eyeOffset - r*0.08, eyeY);
+                    ctx.lineTo(x + eyeOffset + r*0.08, eyeY);
+                    ctx.stroke();
+                    // Gentle Curve Mouth
+                    ctx.beginPath();
+                    ctx.arc(x, eyeY + r*0.1, r*0.1, 0.1 * Math.PI, 0.9 * Math.PI);
+                    ctx.stroke();
+                    break;
+
+                case 'cool': // 청사과
+                    // Sunglasses!
+                    ctx.fillStyle = '#0f172a';
+                    ctx.beginPath();
+                    ctx.roundRect(x - eyeOffset - r*0.12, eyeY - r*0.08, r*0.24, r*0.18, 3);
+                    ctx.roundRect(x + eyeOffset - r*0.12, eyeY - r*0.08, r*0.24, r*0.18, 3);
+                    ctx.fill();
+                    // Glasses Bridge
+                    ctx.beginPath();
+                    ctx.moveTo(x - eyeOffset + r*0.1, eyeY);
+                    ctx.lineTo(x + eyeOffset - r*0.1, eyeY);
+                    ctx.stroke();
+                    // Smirk Mouth
+                    ctx.beginPath();
+                    ctx.arc(x + r*0.05, eyeY + r*0.18, r*0.12, 0.1 * Math.PI, 0.7 * Math.PI);
+                    ctx.stroke();
+                    break;
+
+                case 'blush': // 복숭아
+                    // Soft Squint Eyes
+                    ctx.beginPath();
+                    ctx.arc(x - eyeOffset, eyeY, r*0.08, Math.PI, 0);
+                    ctx.arc(x + eyeOffset, eyeY, r*0.08, Math.PI, 0);
+                    ctx.stroke();
+                    // Big Shy Blush
+                    ctx.fillStyle = 'rgba(244, 63, 94, 0.55)';
+                    ctx.beginPath();
+                    ctx.arc(x - eyeOffset - r*0.05, eyeY + r*0.15, r*0.18, 0, Math.PI * 2);
+                    ctx.arc(x + eyeOffset + r*0.05, eyeY + r*0.15, r*0.18, 0, Math.PI * 2);
+                    ctx.fill();
+                    // Cute Small Mouth
+                    ctx.fillStyle = '#1e293b';
+                    ctx.beginPath();
+                    ctx.arc(x, eyeY + r*0.18, r*0.06, 0, Math.PI * 2);
+                    ctx.fill();
+                    break;
+
+                case 'excited': // 파인애플
+                    // Starry / Excited Eyes
+                    [x - eyeOffset, x + eyeOffset].forEach(ex => {
+                        ctx.beginPath();
+                        ctx.arc(ex, eyeY, r*0.1, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                    // Big Laugh Mouth
+                    ctx.fillStyle = '#991b1b';
+                    ctx.beginPath();
+                    ctx.arc(x, eyeY + r*0.15, r*0.2, 0, Math.PI);
+                    ctx.fill();
+                    break;
+
+                case 'dizzy': // 멜론
+                    // @ @ Spiral / Dizzy Eyes
+                    [x - eyeOffset, x + eyeOffset].forEach(ex => {
+                        ctx.beginPath();
+                        ctx.arc(ex, eyeY, r*0.08, 0, Math.PI * 2);
+                        ctx.stroke();
+                    });
+                    // Wavy Mouth
+                    ctx.beginPath();
+                    ctx.moveTo(x - r*0.15, eyeY + r*0.2);
+                    ctx.quadraticCurveTo(x - r*0.05, eyeY + r*0.1, x, eyeY + r*0.2);
+                    ctx.quadraticCurveTo(x + r*0.05, eyeY + r*0.3, x + r*0.15, eyeY + r*0.2);
+                    ctx.stroke();
+                    break;
+
+                case 'king': // 수박
+                    // Confident Crowned King Face with Sparkle Eyes
+                    [x - eyeOffset, x + eyeOffset].forEach(ex => {
+                        ctx.beginPath();
+                        ctx.arc(ex, eyeY, r*0.09, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath();
+                        ctx.arc(ex - 2, eyeY - 2, r*0.03, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#1e293b';
+                    });
+                    // Big Proud Smile
+                    ctx.beginPath();
+                    ctx.arc(x, eyeY + r*0.1, r*0.22, 0.1 * Math.PI, 0.9 * Math.PI);
+                    ctx.stroke();
+                    break;
+
+                default: // 사과 (기본 웃음)
+                    ctx.beginPath();
+                    ctx.arc(x - eyeOffset, eyeY, r*0.08, 0, Math.PI * 2);
+                    ctx.arc(x + eyeOffset, eyeY, r*0.08, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(x, eyeY + r*0.12, r*0.15, 0.1 * Math.PI, 0.9 * Math.PI);
+                    ctx.stroke();
+            }
+
+            context.restore();
+        }
+
+        function gameLoop() {
+            // Clear Canvas
+            ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+            // Draw Danger Line
+            ctx.save();
+            ctx.setLineDash([8, 6]);
+            ctx.strokeStyle = dangerStartTime ? '#ef4444' : 'rgba(239, 68, 68, 0.4)';
+            ctx.lineWidth = dangerStartTime ? 3 : 2;
+            ctx.beginPath();
+            ctx.moveTo(0, DANGER_Y);
+            ctx.lineTo(GAME_WIDTH, DANGER_Y);
+            ctx.stroke();
+            ctx.restore();
+
+            // Draw Aiming Guide Line and Dropping Fruit Preview
+            if (canDrop && !isGameOver) {
+                const fruitInfo = FRUITS[currentFruitIndex];
+                const clampedX = Math.max(fruitInfo.radius + 10, Math.min(GAME_WIDTH - fruitInfo.radius - 10, dropX));
+
+                // Vertical Guide Line
+                ctx.save();
+                ctx.strokeStyle = 'rgba(251, 146, 60, 0.3)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(clampedX, 45);
+                ctx.lineTo(clampedX, GAME_HEIGHT);
+                ctx.stroke();
+                ctx.restore();
+
+                // Translucent Ready Fruit
+                ctx.save();
+                ctx.globalAlpha = 0.85;
+                drawFruitFace(ctx, clampedX, 45, fruitInfo);
+                ctx.restore();
+            }
+
+            // Render Physics Fruit Bodies
+            const bodies = Composite.allBodies(world);
+            let isFruitOverLine = false;
+
+            bodies.forEach(body => {
+                if (body.label === 'fruit') {
+                    const fruitInfo = FRUITS[body.fruitLevel];
+                    ctx.save();
+                    ctx.translate(body.position.x, body.position.y);
+                    ctx.rotate(body.angle);
+                    drawFruitFace(ctx, 0, 0, fruitInfo);
+                    ctx.restore();
+
+                    // Check Danger Line Trigger (Fruit resting near top)
+                    if (body.position.y - fruitInfo.radius < DANGER_Y && body.velocity.y > -0.2) {
+                        isFruitOverLine = true;
+                    }
+                }
+            });
+
+            // Update Juice Particles
+            updateAndDrawParticles();
+
+            // Game Over Danger Line Timer Check
+            if (isFruitOverLine && !isGameOver) {
+                if (!dangerStartTime) {
+                    dangerStartTime = Date.now();
+                } else if (Date.now() - dangerStartTime > 2200) {
+                    triggerGameOver();
+                }
+            } else if (!isFruitOverLine) {
+                dangerStartTime = null;
+            }
+
+            if (!isGameOver) {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function triggerGameOver() {
+            isGameOver = true;
+            sound.playGameOver();
+
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-best').textContent = bestScore;
+
+            const modal = document.getElementById('gameover-modal');
+            const box = document.getElementById('gameover-box');
+
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                box.classList.remove('scale-90');
+                box.classList.add('scale-100');
+            }, 10);
+        }
+
+        function restartGame() {
+            // Hide Game Over Modal
+            const modal = document.getElementById('gameover-modal');
+            const box = document.getElementById('gameover-box');
+
+            box.classList.remove('scale-100');
+            box.classList.add('scale-90');
+            modal.classList.add('opacity-0');
+
+            setTimeout(() => {
+                modal.classList.add('hidden');
+
+                // Clear all fruits from world
+                const bodies = Composite.allBodies(world);
+                bodies.forEach(body => {
+                    if (body.label === 'fruit') {
+                        Composite.remove(world, body);
+                    }
+                });
+
+                // Reset state
+                score = 0;
+                document.getElementById('current-score').textContent = 0;
+                isGameOver = false;
+                dangerStartTime = null;
+
+                nextFruitIndex = getRandomSpawnFruit();
+                prepareNextFruit();
+
+                // Restart animation loop
+                requestAnimationFrame(gameLoop);
+            }, 300);
+        }
+
+        function setupControls() {
+            // Pointer & Touch Controls
+            const handleMove = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                dropX = (clientX - rect.left) * (GAME_WIDTH / rect.width);
+            };
+
+            canvas.addEventListener('mousemove', handleMove);
+            canvas.addEventListener('touchmove', handleMove, { passive: true });
+
+            canvas.addEventListener('mouseup', dropFruit);
+            canvas.addEventListener('touchend', dropFruit);
+
+            // UI Button Listeners
+            document.getElementById('restart-btn').addEventListener('click', restartGame);
+            document.getElementById('modal-restart-btn').addEventListener('click', restartGame);
+
+            // Mute / Unmute Button
+            const soundBtn = document.getElementById('sound-btn');
+            const soundIcon = document.getElementById('sound-icon');
+            soundBtn.addEventListener('click', () => {
+                sound.muted = !sound.muted;
+                if (sound.muted) {
+                    soundIcon.className = 'fa-solid fa-volume-xmark text-red-500';
+                } else {
+                    soundIcon.className = 'fa-solid fa-volume-high text-amber-800';
+                }
+            });
+
+            // Info Modal Listeners
+            const infoModal = document.getElementById('info-modal');
+            document.getElementById('info-btn').addEventListener('click', () => {
+                infoModal.classList.remove('hidden');
+            });
+            document.getElementById('close-info-btn').addEventListener('click', () => {
+                infoModal.classList.add('hidden');
+            });
+            infoModal.addEventListener('click', (e) => {
+                if (e.target === infoModal) infoModal.classList.add('hidden');
+            });
+        }
+
+        function renderEvolutionGuide() {
+            const container = document.getElementById('evolution-chain');
+            container.innerHTML = '';
+
+            FRUITS.forEach((fruit, idx) => {
+                const item = document.createElement('div');
+                item.className = 'flex flex-col items-center shrink-0';
+                item.innerHTML = `
+                    <div class="text-base sm:text-lg hover:scale-125 transition transform cursor-default" title="${fruit.name}">
+                        ${fruit.emoji}
+                    </div>
+                    <span class="text-[9px] text-amber-800 font-bold mt-0.5">${idx + 1}</span>
+                `;
+                container.appendChild(item);
+
+                if (idx < FRUITS.length - 1) {
+                    const arrow = document.createElement('span');
+                    arrow.className = 'text-[9px] text-amber-400 font-bold px-0.5';
+                    arrow.textContent = '>';
+                    container.appendChild(arrow);
+                }
+            });
+        }
+    </script>
+</body>
+</html>

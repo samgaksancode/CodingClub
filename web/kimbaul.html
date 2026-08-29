@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D 섬 생존 게임: 3일간의 사투</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            user-select: none;
+            font-family: 'Inter', sans-serif;
+            background-color: #000;
+        }
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 16px;
+            height: 16px;
+            pointer-events: none;
+            z-index: 20;
+        }
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.9);
+            box-shadow: 0 0 4px rgba(0,0,0,0.8);
+        }
+        #crosshair::before { left: 7px; top: 0; width: 2px; height: 16px; }
+        #crosshair::after { top: 7px; left: 0; width: 16px; height: 2px; }
+        .hit-flash {
+            animation: hitAnim 0.3s ease-out;
+        }
+        @keyframes hitAnim {
+            0% { background-color: rgba(255, 0, 0, 0.4); }
+            100% { background-color: rgba(255, 0, 0, 0); }
+        }
+        .heal-flash {
+            animation: healAnim 0.4s ease-out;
+        }
+        @keyframes healAnim {
+            0% { background-color: rgba(0, 255, 100, 0.3); }
+            100% { background-color: rgba(0, 255, 100, 0); }
+        }
+    </style>
+</head>
+<body class="relative text-white">
+
+    <!-- Canvas container for ThreeJS -->
+    <div id="canvas-container" class="w-full h-full absolute inset-0"></div>
+
+    <!-- Damage / Heal Screen Overlay -->
+    <div id="screen-overlay" class="w-full h-full absolute inset-0 pointer-events-none z-10"></div>
+
+    <!-- Crosshair -->
+    <div id="crosshair"></div>
+
+    <!-- Main In-Game HUD -->
+    <div id="hud" class="absolute inset-0 pointer-events-none z-20 flex flex-col justify-between p-4 hidden">
+        <!-- Top Row: Health, Ammo, Day Progress -->
+        <div class="flex justify-between items-start">
+            <!-- Left Stats: HP & Inventory -->
+            <div class="bg-black/70 backdrop-blur-md p-4 rounded-xl border border-white/10 shadow-lg space-y-3 min-w-[280px]">
+                <!-- Health Hearts -->
+                <div>
+                    <div class="text-xs font-bold text-gray-400 mb-1 uppercase tracking-wider">체력 (Health - 10 Hearts)</div>
+                    <div id="hearts-container" class="flex flex-wrap gap-1 text-xl text-red-500 max-w-[240px]">
+                        <!-- Hearts injected dynamically -->
+                    </div>
+                </div>
+
+                <!-- Active Weapon Ammo/Status -->
+                <div class="border-t border-white/10 pt-2 flex justify-between items-center">
+                    <div>
+                        <div id="hud-weapon-name" class="text-sm font-bold text-amber-400">연발 소총 (AR-15)</div>
+                        <div id="hud-ammo-text" class="text-xl font-extrabold text-white">180 / <span class="text-gray-400 text-sm">360</span></div>
+                    </div>
+                    <div id="hud-weapon-icon" class="text-3xl text-gray-300">
+                        <i class="fa-solid fa-gun"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Center Objective Banner -->
+            <div class="bg-black/70 backdrop-blur-md px-6 py-3 rounded-xl border border-white/10 text-center shadow-lg">
+                <div id="day-title" class="text-xl font-black tracking-widest text-amber-400 uppercase">DAY 1</div>
+                <div id="day-timer" class="text-2xl font-mono font-bold text-white">05:00</div>
+                <div id="objective-text" class="text-xs text-gray-300 mt-1">산꼭대기 헬기 착륙장까지 3일간 생존하세요!</div>
+            </div>
+
+            <!-- Right Radar / Heli Distance Pointer -->
+            <div class="bg-black/70 backdrop-blur-md p-4 rounded-xl border border-white/10 shadow-lg text-right min-w-[180px]">
+                <div class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">산꼭대기 헬기장</div>
+                <div id="heli-distance" class="text-xl font-extrabold text-emerald-400">850m</div>
+                <div id="heli-status" class="text-xs text-amber-400 mt-1 font-semibold">3일차 생존 시 도착</div>
+            </div>
+        </div>
+
+        <!-- Notification Banner -->
+        <div id="toast-message" class="self-center bg-amber-500/90 text-black font-extrabold text-sm px-6 py-2 rounded-full shadow-2xl transition-opacity duration-300 opacity-0 transform translate-y-2">
+            알림 메시지
+        </div>
+
+        <!-- Bottom Row: Weapon Quickbar & Controls indicator -->
+        <div class="flex justify-between items-end">
+            <div class="bg-black/70 backdrop-blur-md px-3 py-2 rounded-lg text-xs text-gray-300 space-y-1">
+                <div><span class="bg-white/20 px-1 rounded font-bold text-white">W,A,S,D</span> 이동</div>
+                <div><span class="bg-white/20 px-1 rounded font-bold text-white">SPACE</span> 대시 (이동 속도 증가)</div>
+                <div><span class="bg-white/20 px-1 rounded font-bold text-white">1, 2, 3</span> 무기 교체</div>
+                <div><span class="bg-white/20 px-1 rounded font-bold text-white">좌클릭</span> 공격 및 사격</div>
+                <div><span class="bg-white/20 px-1 rounded font-bold text-white">마우스</span> 부드러운 시점 전환</div>
+            </div>
+
+            <!-- Weapon Quickbar Selector -->
+            <div class="flex space-x-3">
+                <div id="slot-1" class="w-16 h-16 rounded-xl border-2 border-amber-400 bg-amber-500/20 flex flex-col items-center justify-center p-1 transition">
+                    <span class="text-xs font-bold text-amber-400 self-start">1</span>
+                    <i class="fa-solid fa-gun text-lg"></i>
+                    <span class="text-[10px] font-semibold mt-1">소총</span>
+                </div>
+                <div id="slot-2" class="w-16 h-16 rounded-xl border border-white/20 bg-black/40 flex flex-col items-center justify-center p-1 transition">
+                    <span class="text-xs font-bold text-gray-400 self-start">2</span>
+                    <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+                    <span class="text-[10px] font-semibold mt-1">카타나</span>
+                </div>
+                <div id="slot-3" class="w-16 h-16 rounded-xl border border-white/20 bg-black/40 flex flex-col items-center justify-center p-1 transition">
+                    <span class="text-xs font-bold text-gray-400 self-start">3</span>
+                    <i class="fa-solid fa-bomb text-lg"></i>
+                    <span class="text-[10px] font-semibold mt-1">수류탄</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Start Screen Overlay -->
+    <div id="start-screen" class="absolute inset-0 bg-black/85 backdrop-blur-md z-30 flex flex-col justify-center items-center p-6">
+        <div class="max-w-xl w-full bg-gray-900/90 border border-amber-500/30 rounded-2xl p-8 shadow-2xl text-center">
+            <h1 class="text-4xl font-black text-amber-400 tracking-wider mb-2">3D 괴물섬 생존기</h1>
+            <p class="text-gray-300 text-sm mb-6">위험천만한 무인도에서 3일간 살아남고 산꼭대기 탈출 헬기에 탑승하세요!</p>
+
+            <div class="grid grid-cols-2 gap-4 text-left text-xs bg-black/50 p-4 rounded-xl border border-white/10 mb-6">
+                <div>
+                    <h3 class="font-bold text-amber-400 mb-2">조작법 (Controls)</h3>
+                    <p class="mb-1"><strong class="text-white">W A S D:</strong> 캐릭터 이동</p>
+                    <p class="mb-1"><strong class="text-white">Space:</strong> 대시 (이동속도 증가)</p>
+                    <p class="mb-1"><strong class="text-white">마우스 이동:</strong> 화면 부드러운 시점 전환</p>
+                    <p class="mb-1"><strong class="text-white">마우스 좌클릭:</strong> 공격 / 총 사격</p>
+                    <p><strong class="text-white">숫자키 1, 2, 3:</strong> 무기 교체</p>
+                </div>
+                <div>
+                    <h3 class="font-bold text-red-400 mb-2">출현 괴물 (Monsters)</h3>
+                    <p class="mb-1">🧟 <strong>좀비 / 🐀 괴물쥐 / 🐍 뱀</strong> (피해 0.5 하트)</p>
+                    <p class="mb-1">🐅 <strong>호랑이 / 🦖 공룡</strong> (피해 0.5 하트)</p>
+                    <p class="mb-2">🐉 <strong>용 (Boss)</strong> (강력함! 피해 2 하트)</p>
+                    <p class="text-emerald-400 font-semibold">💊 섬 곳곳의 체력 물약과 총알을 파밍하세요!</p>
+                </div>
+            </div>
+
+            <button id="start-btn" class="w-full py-4 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-black font-black text-xl rounded-xl shadow-lg transform transition active:scale-95">
+                생존 게임 시작하기 (Click to Play)
+            </button>
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over-screen" class="absolute inset-0 bg-black/90 backdrop-blur-md z-30 flex flex-col justify-center items-center p-6 hidden">
+        <div class="max-w-md w-full bg-red-950/40 border border-red-500/50 rounded-2xl p-8 shadow-2xl text-center space-y-4">
+            <div class="text-6xl text-red-500"><i class="fa-solid fa-skull-crossbones"></i></div>
+            <h2 class="text-3xl font-black text-red-500 tracking-wider">당신은 사망했습니다</h2>
+            <p id="game-over-reason" class="text-gray-300 text-sm">괴물들의 공격을 견디지 못하고 사망했습니다.</p>
+            <div id="final-stats" class="bg-black/60 p-4 rounded-xl text-left text-xs space-y-2 text-gray-300 border border-white/10">
+                <div>생존 시간: <span id="stat-time" class="font-bold text-white">00:00</span></div>
+                <div>처치한 괴물 수: <span id="stat-kills" class="font-bold text-amber-400">0</span>마리</div>
+            </div>
+            <button id="restart-btn" class="w-full py-3 bg-red-600 hover:bg-red-500 text-white font-bold text-lg rounded-xl shadow-lg transition">
+                다시 도전하기
+            </button>
+        </div>
+    </div>
+
+    <!-- Victory Screen -->
+    <div id="victory-screen" class="absolute inset-0 bg-black/90 backdrop-blur-md z-30 flex flex-col justify-center items-center p-6 hidden">
+        <div class="max-w-md w-full bg-emerald-950/40 border border-emerald-500/50 rounded-2xl p-8 shadow-2xl text-center space-y-4">
+            <div class="text-6xl text-emerald-400"><i class="fa-solid fa-helicopter"></i></div>
+            <h2 class="text-3xl font-black text-emerald-400 tracking-wider">탈출 성공! VICTORY!</h2>
+            <p class="text-gray-200 text-sm">3일간의 지옥 같은 생존 끝에 산꼭대기 헬기 탈출에 성공하셨습니다!</p>
+            <div id="victory-stats" class="bg-black/60 p-4 rounded-xl text-left text-xs space-y-2 text-gray-300 border border-white/10">
+                <div>최종 생존 일수: <span class="font-bold text-emerald-400">3 Days (완료)</span></div>
+                <div>처치한 괴물 수: <span id="victory-kills" class="font-bold text-amber-400">0</span>마리</div>
+            </div>
+            <button id="victory-restart-btn" class="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-lg rounded-xl shadow-lg transition">
+                다시 플레이하기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* Web Audio API Sound Synthesizer */
+        class AudioSynth {
+            constructor() {
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            playGunshot() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.15;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(1000, now);
+                filter.Q.setValueAtTime(3, now);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+            playKatanaSwing() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(150, now + 0.15);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+            playExplosion() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(120, now);
+                osc.frequency.exponentialRampToValueAtTime(30, now + 0.6);
+                gain.gain.setValueAtTime(0.6, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.6);
+            }
+            playPickup() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.setValueAtTime(659.25, now + 0.08);
+                osc.frequency.setValueAtTime(783.99, now + 0.16);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+            playHurt() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(50, now + 0.2);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+        }
+
+        const soundSynth = new AudioSynth();
+
+        const GAME = {
+            active: false,
+            timeElapsed: 0,
+            dayLength: 300, // 5분 = 1일
+            currentDay: 1,
+            totalKills: 0,
+            
+            // Player stats (체력 대폭 강화: 20 HP = 10 하트)
+            hp: 20, 
+            maxHp: 20,
+            speed: 13,
+            sprintMultiplier: 1.85,
+            
+            // Weapons
+            activeWeapon: 1,
+            ammoRifle: 240,
+            maxAmmoRifle: 480,
+            grenades: 8,
+            
+            // Fire rates & cooldowns
+            lastFireTime: 0,
+            rifleFireInterval: 110, // ms
+            katanaInterval: 350, // ms
+            grenadeInterval: 700, // ms
+            
+            // Helicopter state
+            heliSpawned: false,
+            heliPos: new THREE.Vector3(0, 115, 0)
+        };
+
+        // Inputs
+        const keys = { w: false, a: false, s: false, d: false, space: false };
+        let isMouseDown = false;
+
+        // Three.js Core Globals
+        let scene, camera, renderer, clock;
+        let terrainMesh, sunLight, ambientLight;
+        const enemies = [];
+        const items = [];
+        const projectiles = [];
+        const particles = [];
+        let weaponGroup, rifleMesh, katanaMesh, grenadeMesh;
+        let helicopterMesh, rotorMesh;
+
+        // Player Physical Movement Vector
+        const playerPos = new THREE.Vector3(0, 5, 250);
+        let pitch = 0, yaw = 0;
+        let targetPitch = 0, targetYaw = 0; // Smooth camera rotations
+
+        function getTerrainHeight(x, z) {
+            const distFromCenter = Math.sqrt(x * x + z * z);
+            const maxRadius = 380;
+            if (distFromCenter > maxRadius) return -10;
+
+            let h = 0;
+            if (distFromCenter < 120) {
+                h += Math.cos((distFromCenter / 120) * (Math.PI / 2)) * 110;
+            }
+
+            h += Math.sin(x * 0.03) * Math.cos(z * 0.03) * 12;
+            h += Math.sin(x * 0.08) * Math.sin(z * 0.08) * 4;
+
+            if (distFromCenter > 300) {
+                const factor = 1 - (distFromCenter - 300) / 80;
+                h *= Math.max(0, factor);
+            }
+            return h;
+        }
+
+        function createIslandScene() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb);
+            scene.fog = new THREE.FogExp2(0x87ceeb, 0.002);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            clock = new THREE.Clock();
+
+            // Lighting
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.45);
+            scene.add(ambientLight);
+
+            sunLight = new THREE.DirectionalLight(0xffffff, 1.1);
+            sunLight.position.set(150, 200, 100);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 0.5;
+            sunLight.shadow.camera.far = 800;
+            const d = 300;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            scene.add(sunLight);
+
+            // Terrain Mesh Generation
+            const geoSize = 800;
+            const segments = 160;
+            const terrainGeo = new THREE.PlaneGeometry(geoSize, geoSize, segments, segments);
+            terrainGeo.rotateX(-Math.PI / 2);
+
+            const posAttr = terrainGeo.attributes.position;
+            const colors = [];
+
+            for (let i = 0; i < posAttr.count; i++) {
+                const x = posAttr.getX(i);
+                const z = posAttr.getZ(i);
+                const y = getTerrainHeight(x, z);
+                posAttr.setY(i, y);
+
+                if (y < 2) {
+                    colors.push(0.85, 0.75, 0.5); // Sand beach
+                } else if (y < 65) {
+                    colors.push(0.15 + Math.random() * 0.05, 0.45 + Math.random() * 0.1, 0.15); // Grass
+                } else if (y < 95) {
+                    colors.push(0.4, 0.4, 0.42); // Mountain Rock
+                } else {
+                    colors.push(0.9, 0.9, 0.95); // Snow Summit
+                }
+            }
+            terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            terrainGeo.computeVertexNormals();
+
+            const terrainMat = new THREE.MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.8,
+                metalness: 0.1
+            });
+            terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+            terrainMesh.receiveShadow = true;
+            scene.add(terrainMesh);
+
+            // Ocean Water Plane
+            const oceanGeo = new THREE.PlaneGeometry(2000, 2000);
+            const oceanMat = new THREE.MeshStandardMaterial({
+                color: 0x005588,
+                roughness: 0.1,
+                metalness: 0.8,
+                transparent: true,
+                opacity: 0.8
+            });
+            const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+            ocean.rotation.x = -Math.PI / 2;
+            ocean.position.y = 0;
+            scene.add(ocean);
+
+            createFoliage();
+            createHelicopterAndPad();
+            createPlayerWeaponRig();
+        }
+
+        function createFoliage() {
+            const treeGeo = new THREE.ConeGeometry(3, 10, 5);
+            const trunkGeo = new THREE.CylinderGeometry(0.6, 0.8, 4, 5);
+            const treeMat = new THREE.MeshStandardMaterial({ color: 0x1e4620, roughness: 0.9 });
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a2e18 });
+
+            for (let i = 0; i < 350; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const r = 130 + Math.random() * 160;
+                const x = Math.cos(angle) * r;
+                const z = Math.sin(angle) * r;
+                const y = getTerrainHeight(x, z);
+
+                if (y > 2 && y < 65) {
+                    const group = new THREE.Group();
+                    const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+                    trunk.position.y = 2;
+                    trunk.castShadow = true;
+
+                    const foliage = new THREE.Mesh(treeGeo, treeMat);
+                    foliage.position.y = 7;
+                    foliage.castShadow = true;
+
+                    group.add(trunk, foliage);
+                    group.position.set(x, y, z);
+                    const scale = 0.8 + Math.random() * 0.8;
+                    group.scale.set(scale, scale, scale);
+                    scene.add(group);
+                }
+            }
+        }
+
+        function createHelicopterAndPad() {
+            const padGeo = new THREE.CylinderGeometry(12, 12, 1, 16);
+            const padMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.5 });
+            const pad = new THREE.Mesh(padGeo, padMat);
+            pad.position.copy(GAME.heliPos);
+            pad.position.y -= 0.5;
+            scene.add(pad);
+
+            const hMat = new THREE.MeshBasicMaterial({ color: 0xffcc00 });
+            const hBar1 = new THREE.Mesh(new THREE.BoxGeometry(1, 0.1, 8), hMat);
+            const hBar2 = new THREE.Mesh(new THREE.BoxGeometry(1, 0.1, 8), hMat);
+            const hBar3 = new THREE.Mesh(new THREE.BoxGeometry(5, 0.1, 1), hMat);
+            hBar1.position.set(-2, GAME.heliPos.y + 0.1, 0);
+            hBar2.position.set(2, GAME.heliPos.y + 0.1, 0);
+            hBar3.position.set(0, GAME.heliPos.y + 0.1, 0);
+            scene.add(hBar1, hBar2, hBar3);
+
+            helicopterMesh = new THREE.Group();
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2e3b2b, metalness: 0.5, roughness: 0.4 });
+            const glassMat = new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.9, roughness: 0.1 });
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(4, 3.5, 8), bodyMat);
+            body.position.y = 2.5;
+
+            const cockpit = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.5, 3), glassMat);
+            cockpit.position.set(0, 2.8, -3);
+
+            const tail = new THREE.Mesh(new THREE.BoxGeometry(1, 1.2, 8), bodyMat);
+            tail.position.set(0, 3, 7);
+
+            rotorMesh = new THREE.Mesh(new THREE.BoxGeometry(16, 0.1, 0.8), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+            rotorMesh.position.set(0, 4.8, 0);
+
+            helicopterMesh.add(body, cockpit, tail, rotorMesh);
+            helicopterMesh.position.copy(GAME.heliPos);
+            helicopterMesh.visible = false;
+            scene.add(helicopterMesh);
+        }
+
+        function createPlayerWeaponRig() {
+            weaponGroup = new THREE.Group();
+
+            // Automatic Rifle
+            rifleMesh = new THREE.Group();
+            const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.8, roughness: 0.3 });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.9), darkMetal);
+            const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.6), darkMetal);
+            barrel.rotation.x = Math.PI / 2;
+            barrel.position.set(0, 0.04, -0.6);
+            const mag = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.12), new THREE.MeshStandardMaterial({ color: 0x333333 }));
+            mag.position.set(0, -0.15, -0.1);
+            rifleMesh.add(body, barrel, mag);
+            rifleMesh.position.set(0.28, -0.25, -0.5);
+
+            // Katana
+            katanaMesh = new THREE.Group();
+            const bladeMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee, metalness: 0.95, roughness: 0.1 });
+            const handleMat = new THREE.MeshStandardMaterial({ color: 0xaa0000 });
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.3, 0.08), bladeMat);
+            blade.position.set(0, 0.5, -0.2);
+            blade.rotation.x = -Math.PI / 4;
+            const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35), handleMat);
+            handle.position.set(0, -0.2, 0.1);
+            katanaMesh.add(blade, handle);
+            katanaMesh.position.set(0.3, -0.3, -0.4);
+            katanaMesh.visible = false;
+
+            // Grenade
+            grenadeMesh = new THREE.Group();
+            const gBody = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), new THREE.MeshStandardMaterial({ color: 0x224422, roughness: 0.6 }));
+            const gPin = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.08), new THREE.MeshStandardMaterial({ color: 0xaaaaaa, metalness: 0.9 }));
+            gPin.position.y = 0.11;
+            grenadeMesh.add(gBody, gPin);
+            grenadeMesh.position.set(0.25, -0.22, -0.4);
+            grenadeMesh.visible = false;
+
+            weaponGroup.add(rifleMesh, katanaMesh, grenadeMesh);
+            camera.add(weaponGroup);
+            scene.add(camera);
+        }
+
+        function createMonsterMesh(type) {
+            const group = new THREE.Group();
+            
+            if (type === 'zombie') {
+                const skinMat = new THREE.MeshStandardMaterial({ color: 0x3a603a });
+                const clothMat = new THREE.MeshStandardMaterial({ color: 0x222233 });
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), skinMat);
+                head.position.y = 2.2;
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1.4, 0.6), clothMat);
+                body.position.y = 1.1;
+                const armL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.1, 0.3), skinMat);
+                armL.position.set(-0.7, 1.3, -0.4);
+                armL.rotation.x = -Math.PI / 2;
+                const armR = armL.clone();
+                armR.position.x = 0.7;
+                group.add(head, body, armL, armR);
+            } 
+            else if (type === 'rat') {
+                const ratMat = new THREE.MeshStandardMaterial({ color: 0x443344 });
+                const body = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 8), ratMat);
+                body.scale.set(1, 0.7, 1.6);
+                body.position.y = 0.4;
+                const head = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.8, 8), ratMat);
+                head.rotation.x = -Math.PI / 2;
+                head.position.set(0, 0.4, -0.9);
+                group.add(body, head);
+            } 
+            else if (type === 'snake') {
+                const snakeMat = new THREE.MeshStandardMaterial({ color: 0x118822 });
+                for (let i = 0; i < 5; i++) {
+                    const seg = new THREE.Mesh(new THREE.SphereGeometry(0.35 - i * 0.04, 8, 8), snakeMat);
+                    seg.position.set(Math.sin(i * 0.8) * 0.3, 0.25, i * 0.5);
+                    group.add(seg);
+                }
+            } 
+            else if (type === 'tiger') {
+                const tigerMat = new THREE.MeshStandardMaterial({ color: 0xdd7711 });
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 2.2), tigerMat);
+                body.position.y = 1.0;
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.9), tigerMat);
+                head.position.set(0, 1.4, -1.2);
+                group.add(body, head);
+            } 
+            else if (type === 'dino') {
+                const dinoMat = new THREE.MeshStandardMaterial({ color: 0x885522 });
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 2.5), dinoMat);
+                body.position.y = 2.0;
+                const head = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.8), dinoMat);
+                head.position.set(0, 3.2, -1.2);
+                const tail = new THREE.Mesh(new THREE.ConeGeometry(0.6, 3, 6), dinoMat);
+                tail.rotation.x = Math.PI / 3;
+                tail.position.set(0, 1.8, 2);
+                group.add(body, head, tail);
+            } 
+            else if (type === 'dragon') {
+                const dragonMat = new THREE.MeshStandardMaterial({ color: 0x990000, roughness: 0.3 });
+                const wingMat = new THREE.MeshStandardMaterial({ color: 0x440000, side: THREE.DoubleSide });
+                
+                const body = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.5, 4.5), dragonMat);
+                body.position.y = 3.5;
+                const head = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.5, 2.5), dragonMat);
+                head.position.set(0, 4.8, -2.8);
+
+                const wingL = new THREE.Mesh(new THREE.PlaneGeometry(6, 4), wingMat);
+                wingL.position.set(-3.5, 4.5, 0);
+                wingL.rotation.y = Math.PI / 4;
+
+                const wingR = wingL.clone();
+                wingR.position.x = 3.5;
+                wingR.rotation.y = -Math.PI / 4;
+
+                group.add(body, head, wingL, wingR);
+            }
+
+            group.traverse(child => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                }
+            });
+
+            return group;
+        }
+
+        function spawnEnemy(typeOverride) {
+            const types = ['zombie', 'rat', 'snake', 'tiger', 'dino', 'dragon'];
+            const type = typeOverride || types[Math.floor(Math.random() * (types.length - (GAME.currentDay === 1 ? 1 : 0)))];
+
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 50 + Math.random() * 70;
+            const x = playerPos.x + Math.cos(angle) * dist;
+            const z = playerPos.z + Math.sin(angle) * dist;
+            const y = getTerrainHeight(x, z);
+
+            if (y < 1) return;
+
+            const mesh = createMonsterMesh(type);
+            mesh.position.set(x, y, z);
+            scene.add(mesh);
+
+            let hp = 4;
+            let speed = 7;
+            let damage = 1; // 0.5 하트 (1 HP)
+
+            if (type === 'rat') { hp = 2; speed = 10; }
+            else if (type === 'snake') { hp = 2; speed = 8.5; }
+            else if (type === 'tiger') { hp = 6; speed = 11.5; }
+            else if (type === 'dino') { hp = 10; speed = 9.5; }
+            else if (type === 'dragon') { hp = 25; speed = 8; damage = 4; } // 2 하트 (4 HP)
+
+            enemies.push({
+                type,
+                mesh,
+                hp,
+                maxHp: hp,
+                speed,
+                damage,
+                lastAttackTime: 0
+            });
+        }
+
+        function spawnPickupItem(x, z, forcedType) {
+            const types = ['potion', 'ammo', 'grenade'];
+            const type = forcedType || types[Math.floor(Math.random() * types.length)];
+            const y = getTerrainHeight(x, z) + 0.8;
+
+            const group = new THREE.Group();
+            let mat;
+
+            if (type === 'potion') {
+                mat = new THREE.MeshStandardMaterial({ color: 0xff0044, emissive: 0x660011 });
+                const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 0.9, 8), mat);
+                group.add(bottle);
+            } else if (type === 'ammo') {
+                mat = new THREE.MeshStandardMaterial({ color: 0xffcc00, emissive: 0x443300 });
+                const box = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.5), mat);
+                group.add(box);
+            } else {
+                mat = new THREE.MeshStandardMaterial({ color: 0x22ff44, emissive: 0x004411 });
+                const gBox = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8), mat);
+                group.add(gBox);
+            }
+
+            group.position.set(x, y, z);
+            scene.add(group);
+
+            items.push({ type, mesh: group, pos: new THREE.Vector3(x, y, z) });
+        }
+
+        function populateIslandItems() {
+            for (let i = 0; i < 50; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const r = 30 + Math.random() * 270;
+                const x = Math.cos(angle) * r;
+                const z = Math.sin(angle) * r;
+                spawnPickupItem(x, z);
+            }
+        }
+
+        function setupInputListeners() {
+            document.addEventListener('keydown', (e) => {
+                if (!GAME.active) return;
+                const code = e.code;
+                if (code === 'KeyW') keys.w = true;
+                if (code === 'KeyS') keys.s = true;
+                if (code === 'KeyA') keys.a = true;
+                if (code === 'KeyD') keys.d = true;
+                if (code === 'Space') keys.space = true;
+
+                if (code === 'Digit1') switchWeapon(1);
+                if (code === 'Digit2') switchWeapon(2);
+                if (code === 'Digit3') switchWeapon(3);
+            });
+
+            document.addEventListener('keyup', (e) => {
+                const code = e.code;
+                if (code === 'KeyW') keys.w = false;
+                if (code === 'KeyS') keys.s = false;
+                if (code === 'KeyA') keys.a = false;
+                if (code === 'KeyD') keys.d = false;
+                if (code === 'Space') keys.space = false;
+            });
+
+            document.addEventListener('mousedown', (e) => {
+                if (!GAME.active) return;
+                if (e.button === 0) {
+                    isMouseDown = true;
+                    handleWeaponAttack();
+                }
+            });
+
+            document.addEventListener('mouseup', (e) => {
+                if (e.button === 0) isMouseDown = false;
+            });
+
+            // 개선된 부드러운 마우스 시점 조작 (Smooth Mouse Rotation Control)
+            document.addEventListener('mousemove', (e) => {
+                if (!GAME.active || document.pointerLockElement !== document.body) return;
+                const sensitivity = 0.0018; // 최적화된 마우스 감도
+                targetYaw -= e.movementX * sensitivity;
+                targetPitch -= e.movementY * sensitivity;
+
+                // 상하 시점 제한 (Comfortable Pitch Clamp)
+                targetPitch = Math.max(-Math.PI / 2.3, Math.min(Math.PI / 2.3, targetPitch));
+            });
+
+            document.getElementById('start-btn').addEventListener('click', () => {
+                soundSynth.init();
+                document.body.requestPointerLock();
+                startGame();
+            });
+
+            document.getElementById('restart-btn').addEventListener('click', () => {
+                document.body.requestPointerLock();
+                restartGame();
+            });
+
+            document.getElementById('victory-restart-btn').addEventListener('click', () => {
+                document.body.requestPointerLock();
+                restartGame();
+            });
+        }
+
+        function switchWeapon(index) {
+            GAME.activeWeapon = index;
+            rifleMesh.visible = (index === 1);
+            katanaMesh.visible = (index === 2);
+            grenadeMesh.visible = (index === 3);
+
+            for (let i = 1; i <= 3; i++) {
+                const slot = document.getElementById(`slot-${i}`);
+                if (i === index) {
+                    slot.className = "w-16 h-16 rounded-xl border-2 border-amber-400 bg-amber-500/20 flex flex-col items-center justify-center p-1 transition";
+                } else {
+                    slot.className = "w-16 h-16 rounded-xl border border-white/20 bg-black/40 flex flex-col items-center justify-center p-1 transition";
+                }
+            }
+            updateHUD();
+        }
+
+        function handleWeaponAttack() {
+            const now = performance.now();
+
+            // 1. 소총 공격 (Rifle Attack - 데미지 상향)
+            if (GAME.activeWeapon === 1) {
+                if (now - GAME.lastFireTime < GAME.rifleFireInterval) return;
+                if (GAME.ammoRifle <= 0) {
+                    showToast("총알이 부족합니다! 탄약을 파밍하세요.");
+                    return;
+                }
+                GAME.lastFireTime = now;
+                GAME.ammoRifle--;
+                soundSynth.playGunshot();
+
+                rifleMesh.position.z = -0.4;
+                setTimeout(() => rifleMesh.position.z = -0.5, 50);
+
+                createMuzzleFlash();
+
+                const raycaster = new THREE.Raycaster();
+                raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+                const intersects = raycaster.intersectObjects(enemies.map(e => e.mesh), true);
+
+                if (intersects.length > 0) {
+                    const hitObj = intersects[0].object;
+                    const enemy = enemies.find(e => e.mesh === hitObj.parent || e.mesh === hitObj);
+                    if (enemy) {
+                        damageEnemy(enemy, 3.5); // 강력해진 사격 데미지
+                    }
+                }
+                updateHUD();
+            }
+            // 2. 카타나 공격 (Katana Attack - 근접 데미지 및 범위 강화)
+            else if (GAME.activeWeapon === 2) {
+                if (now - GAME.lastFireTime < GAME.katanaInterval) return;
+                GAME.lastFireTime = now;
+                soundSynth.playKatanaSwing();
+
+                katanaMesh.rotation.z = -1.2;
+                setTimeout(() => katanaMesh.rotation.z = 0, 200);
+
+                const attackRange = 5.5; // 사거리 증가
+                const pDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+
+                enemies.forEach(enemy => {
+                    const dist = playerPos.distanceTo(enemy.mesh.position);
+                    if (dist < attackRange) {
+                        const toEnemy = enemy.mesh.position.clone().sub(playerPos).normalize();
+                        if (pDir.dot(toEnemy) > 0.3) {
+                            damageEnemy(enemy, 7.5); // 검술 타격 데미지 강화
+                        }
+                    }
+                });
+            }
+            // 3. 수류탄 던지기 (Grenade Attack)
+            else if (GAME.activeWeapon === 3) {
+                if (now - GAME.lastFireTime < GAME.grenadeInterval) return;
+                if (GAME.grenades <= 0) {
+                    showToast("수류탄이 없습니다!");
+                    return;
+                }
+                GAME.lastFireTime = now;
+                GAME.grenades--;
+
+                const grenadeDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+                const gMesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.2, 8, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x113311 })
+                );
+                gMesh.position.copy(playerPos).add(new THREE.Vector3(0, 1, 0));
+                scene.add(gMesh);
+
+                projectiles.push({
+                    mesh: gMesh,
+                    vel: grenadeDir.multiplyScalar(24).add(new THREE.Vector3(0, 7, 0)),
+                    timer: 1.6
+                });
+
+                updateHUD();
+            }
+        }
+
+        function createMuzzleFlash() {
+            const flash = new THREE.PointLight(0xffaa00, 3, 10);
+            flash.position.copy(weaponGroup.position).add(new THREE.Vector3(0.2, -0.2, -1));
+            camera.add(flash);
+            setTimeout(() => camera.remove(flash), 40);
+        }
+
+        function damageEnemy(enemy, amount) {
+            enemy.hp -= amount;
+            createHitParticles(enemy.mesh.position);
+
+            if (enemy.hp <= 0) {
+                scene.remove(enemy.mesh);
+                const idx = enemies.indexOf(enemy);
+                if (idx > -1) enemies.splice(idx, 1);
+                GAME.totalKills++;
+
+                if (Math.random() < 0.5) {
+                    spawnPickupItem(enemy.mesh.position.x, enemy.mesh.position.z);
+                }
+            }
+        }
+
+        function createHitParticles(pos) {
+            for (let i = 0; i < 6; i++) {
+                const p = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.12, 0.12, 0.12),
+                    new THREE.MeshBasicMaterial({ color: 0xff0000 })
+                );
+                p.position.copy(pos);
+                scene.add(p);
+                particles.push({
+                    mesh: p,
+                    vel: new THREE.Vector3((Math.random() - 0.5) * 6, Math.random() * 5, (Math.random() - 0.5) * 6),
+                    life: 0.4
+                });
+            }
+        }
+
+        function explodeGrenade(pos) {
+            soundSynth.playExplosion();
+
+            const expMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(5, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0xff4400, transparent: true, opacity: 0.85 })
+            );
+            expMesh.position.copy(pos);
+            scene.add(expMesh);
+
+            setTimeout(() => scene.remove(expMesh), 250);
+
+            const radius = 14;
+            enemies.forEach(enemy => {
+                const dist = pos.distanceTo(enemy.mesh.position);
+                if (dist < radius) {
+                    const dmg = (1 - dist / radius) * 25;
+                    damageEnemy(enemy, dmg);
+                }
+            });
+        }
+
+        function updatePlayerMovement(delta) {
+            // Smooth Camera Angle Interpolation (부드러운 시점 보정)
+            yaw += (targetYaw - yaw) * 0.35;
+            pitch += (targetPitch - pitch) * 0.35;
+
+            let currentSpeed = GAME.speed;
+            if (keys.space) currentSpeed *= GAME.sprintMultiplier;
+
+            const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+            const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+
+            const moveDir = new THREE.Vector3();
+            if (keys.w) moveDir.add(forward);
+            if (keys.s) moveDir.sub(forward);
+            if (keys.d) moveDir.add(right);
+            if (keys.a) moveDir.sub(right);
+
+            if (moveDir.lengthSq() > 0) {
+                moveDir.normalize();
+                playerPos.addScaledVector(moveDir, currentSpeed * delta);
+            }
+
+            const terrainY = getTerrainHeight(playerPos.x, playerPos.z);
+            playerPos.y = Math.max(terrainY + 1.8, 1.8);
+
+            camera.position.copy(playerPos);
+            camera.rotation.set(0, 0, 0);
+            camera.rotation.y = yaw;
+            camera.rotation.x = pitch;
+
+            if (isMouseDown && GAME.activeWeapon === 1) {
+                handleWeaponAttack();
+            }
+
+            if (GAME.heliSpawned) {
+                const distToHeli = playerPos.distanceTo(GAME.heliPos);
+                if (distToHeli < 8) {
+                    triggerVictory();
+                }
+            }
+        }
+
+        function updateEnemies(delta) {
+            const now = performance.now();
+
+            if (enemies.length < 25 + GAME.currentDay * 5) {
+                if (Math.random() < 0.08) spawnEnemy();
+            }
+
+            enemies.forEach(enemy => {
+                const ePos = enemy.mesh.position;
+                const distToPlayer = ePos.distanceTo(playerPos);
+
+                if (distToPlayer > 1.2) {
+                    const dir = playerPos.clone().sub(ePos).normalize();
+                    ePos.addScaledVector(dir, enemy.speed * delta);
+                    ePos.y = getTerrainHeight(ePos.x, ePos.z);
+                    enemy.mesh.lookAt(playerPos.x, ePos.y, playerPos.z);
+                }
+
+                if (distToPlayer < 2.2) {
+                    if (now - enemy.lastAttackTime > 1000) {
+                        enemy.lastAttackTime = now;
+                        playerTakeDamage(enemy.damage);
+                    }
+                }
+            });
+        }
+
+        function playerTakeDamage(amount) {
+            GAME.hp -= amount;
+            soundSynth.playHurt();
+
+            const overlay = document.getElementById('screen-overlay');
+            overlay.classList.add('hit-flash');
+            setTimeout(() => overlay.classList.remove('hit-flash'), 300);
+
+            updateHUD();
+
+            if (GAME.hp <= 0) {
+                triggerGameOver("괴물들의 공격에 체력을 모두 잃었습니다.");
+            }
+        }
+
+        function updateItems() {
+            items.forEach((item, idx) => {
+                item.mesh.rotation.y += 0.03;
+
+                const dist = playerPos.distanceTo(item.pos);
+                if (dist < 2.5) {
+                    soundSynth.playPickup();
+
+                    if (item.type === 'potion') {
+                        GAME.hp = Math.min(GAME.maxHp, GAME.hp + 5); // 2.5 하트 회복 (5 HP)
+                        showToast("💊 체력 물약 획득! (체력 큰 폭 회복)");
+                        const overlay = document.getElementById('screen-overlay');
+                        overlay.classList.add('heal-flash');
+                        setTimeout(() => overlay.classList.remove('heal-flash'), 400);
+                    } else if (item.type === 'ammo') {
+                        GAME.ammoRifle = Math.min(GAME.maxAmmoRifle, GAME.ammoRifle + 120);
+                        showToast("🔫 소총 총알 +120 획득!");
+                    } else if (item.type === 'grenade') {
+                        GAME.grenades += 4;
+                        showToast("💣 수류탄 +4 획득!");
+                    }
+
+                    scene.remove(item.mesh);
+                    items.splice(idx, 1);
+                    updateHUD();
+                }
+            });
+        }
+
+        function updateProjectiles(delta) {
+            projectiles.forEach((p, idx) => {
+                p.vel.y -= 18 * delta;
+                p.mesh.position.addScaledVector(p.vel, delta);
+
+                const groundY = getTerrainHeight(p.mesh.position.x, p.mesh.position.z);
+                p.timer -= delta;
+
+                if (p.mesh.position.y <= groundY || p.timer <= 0) {
+                    explodeGrenade(p.mesh.position);
+                    scene.remove(p.mesh);
+                    projectiles.splice(idx, 1);
+                }
+            });
+
+            particles.forEach((pt, idx) => {
+                pt.life -= delta;
+                pt.mesh.position.addScaledVector(pt.vel, delta);
+                if (pt.life <= 0) {
+                    scene.remove(pt.mesh);
+                    particles.splice(idx, 1);
+                }
+            });
+        }
+
+        function updateTimeAndEnvironment(delta) {
+            GAME.timeElapsed += delta;
+
+            const daySeconds = GAME.timeElapsed % GAME.dayLength;
+            const newDay = Math.min(3, Math.floor(GAME.timeElapsed / GAME.dayLength) + 1);
+
+            if (newDay !== GAME.currentDay) {
+                GAME.currentDay = newDay;
+                showToast(`🌅 DAY ${GAME.currentDay} 시작! 괴물들이 출몰합니다.`);
+            }
+
+            const dayProgress = daySeconds / GAME.dayLength;
+            const sunAngle = dayProgress * Math.PI * 2;
+            sunLight.position.x = Math.cos(sunAngle) * 300;
+            sunLight.position.y = Math.sin(sunAngle) * 300;
+
+            if (sunLight.position.y < 0) {
+                ambientLight.intensity = 0.12;
+                scene.background.setHex(0x050515);
+                scene.fog.color.setHex(0x050515);
+            } else {
+                ambientLight.intensity = 0.45;
+                scene.background.setHex(0x87ceeb);
+                scene.fog.color.setHex(0x87ceeb);
+            }
+
+            if (GAME.timeElapsed >= GAME.dayLength * 3 && !GAME.heliSpawned) {
+                GAME.heliSpawned = true;
+                helicopterMesh.visible = true;
+                showToast("🚁 3일 생존 완료! 산꼭대기에 탈출 헬기가 도착했습니다!");
+            }
+
+            if (GAME.heliSpawned && rotorMesh) {
+                rotorMesh.rotation.y += 0.4;
+            }
+
+            const distToHeli = Math.round(playerPos.distanceTo(GAME.heliPos));
+            document.getElementById('heli-distance').innerText = `${distToHeli}m`;
+
+            if (GAME.heliSpawned) {
+                document.getElementById('heli-status').innerText = "🚁 헬기 착륙 완료! 탑승하세요!";
+                document.getElementById('heli-status').className = "text-xs text-emerald-400 font-bold animate-pulse";
+            } else {
+                const totalLeft = Math.max(0, Math.ceil(GAME.dayLength * 3 - GAME.timeElapsed));
+                const mins = Math.floor(totalLeft / 60);
+                const secs = totalLeft % 60;
+                document.getElementById('heli-status').innerText = `탈출까지 ${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            }
+
+            const currentDayTimeLeft = Math.max(0, Math.ceil(GAME.dayLength - daySeconds));
+            const dMins = Math.floor(currentDayTimeLeft / 60);
+            const dSecs = currentDayTimeLeft % 60;
+            document.getElementById('day-timer').innerText = `${dMins < 10 ? '0' : ''}${dMins}:${dSecs < 10 ? '0' : ''}${dSecs}`;
+            document.getElementById('day-title').innerText = `DAY ${GAME.currentDay}`;
+        }
+
+        function updateHUD() {
+            // 하트 UI 렌더링 (10 Hearts Max = 20 HP)
+            const heartsContainer = document.getElementById('hearts-container');
+            heartsContainer.innerHTML = '';
+
+            for (let i = 0; i < 10; i++) {
+                const heartHp = GAME.hp - i * 2;
+                if (heartHp >= 2) {
+                    heartsContainer.innerHTML += '<i class="fa-solid fa-heart"></i>';
+                } else if (heartHp === 1) {
+                    heartsContainer.innerHTML += '<i class="fa-solid fa-heart-crack text-red-400"></i>';
+                } else {
+                    heartsContainer.innerHTML += '<i class="fa-regular fa-heart text-gray-600"></i>';
+                }
+            }
+
+            if (GAME.activeWeapon === 1) {
+                document.getElementById('hud-weapon-name').innerText = "연발 소총 (AR-15)";
+                document.getElementById('hud-ammo-text').innerHTML = `${GAME.ammoRifle} / <span class="text-gray-400 text-sm">${GAME.maxAmmoRifle}</span>`;
+                document.getElementById('hud-weapon-icon').innerHTML = '<i class="fa-solid fa-gun"></i>';
+            } else if (GAME.activeWeapon === 2) {
+                document.getElementById('hud-weapon-name').innerText = "명검 카타나";
+                document.getElementById('hud-ammo-text').innerText = "무제한 (Melee)";
+                document.getElementById('hud-weapon-icon').innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i>';
+            } else if (GAME.activeWeapon === 3) {
+                document.getElementById('hud-weapon-name').innerText = "고성능 수류탄";
+                document.getElementById('hud-ammo-text').innerText = `${GAME.grenades} 개 보유`;
+                document.getElementById('hud-weapon-icon').innerHTML = '<i class="fa-solid fa-bomb"></i>';
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-message');
+            toast.innerText = msg;
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+            }, 3000);
+        }
+
+        function startGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+
+            GAME.active = true;
+            GAME.timeElapsed = 0;
+            GAME.hp = 20; // 10 하트 체력 설정
+            GAME.currentDay = 1;
+            GAME.ammoRifle = 240;
+            GAME.grenades = 8;
+            GAME.totalKills = 0;
+            GAME.heliSpawned = false;
+
+            playerPos.set(0, 5, 250);
+            pitch = 0; yaw = 0;
+            targetPitch = 0; targetYaw = 0;
+
+            updateHUD();
+            populateIslandItems();
+        }
+
+        function triggerGameOver(reason) {
+            GAME.active = false;
+            document.exitPointerLock();
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('game-over-screen').classList.remove('hidden');
+            document.getElementById('game-over-reason').innerText = reason;
+
+            const mins = Math.floor(GAME.timeElapsed / 60);
+            const secs = Math.floor(GAME.timeElapsed % 60);
+            document.getElementById('stat-time').innerText = `${mins}분 ${secs}초`;
+            document.getElementById('stat-kills').innerText = GAME.totalKills;
+        }
+
+        function triggerVictory() {
+            GAME.active = false;
+            document.exitPointerLock();
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('victory-screen').classList.remove('hidden');
+            document.getElementById('victory-kills').innerText = GAME.totalKills;
+        }
+
+        function restartGame() {
+            enemies.forEach(e => scene.remove(e.mesh));
+            enemies.length = 0;
+
+            items.forEach(i => scene.remove(i.mesh));
+            items.length = 0;
+
+            document.getElementById('game-over-screen').classList.add('hidden');
+            document.getElementById('victory-screen').classList.add('hidden');
+            startGame();
+        }
+
+        /* Main Game Loop */
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = Math.min(clock.getDelta(), 0.1);
+
+            if (GAME.active) {
+                updatePlayerMovement(delta);
+                updateEnemies(delta);
+                updateItems();
+                updateProjectiles(delta);
+                updateTimeAndEnvironment(delta);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            if (camera && renderer) {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updatePointerMatrix ? camera.updatePointerMatrix() : camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        });
+
+        window.onload = () => {
+            createIslandScene();
+            setupInputListeners();
+            animate();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+(function () {
+  "use strict";
+
+  var TYPE_LABEL = { web: "WEB", wasm: "PYTHON", py: "PYTHON" };
+  var programs = window.PROGRAMS || [];
+
+  var gridEl = document.getElementById("grid");
+  var searchEl = document.getElementById("search");
+  var countEl = document.getElementById("count");
+  var filterEls = Array.prototype.slice.call(
+    document.querySelectorAll(".filter-btn")
+  );
+
+  var state = { filter: "all", query: "" };
+
+  function matches(p) {
+    // 타입 필터: web / python(=wasm|py) / all
+    if (state.filter === "web" && p.type !== "web") return false;
+    if (state.filter === "python" && p.type === "web") return false;
+
+    if (state.query) {
+      var hay = (
+        p.title + " " + p.student + " " + p.desc + " " + (p.tags || []).join(" ")
+      ).toLowerCase();
+      if (hay.indexOf(state.query) === -1) return false;
+    }
+    return true;
+  }
+
+  function cardHTML(p) {
+    var isRun = p.type === "web" || p.type === "wasm";
+    var primary = isRun
+      ? '<a class="btn primary" href="view.html?app=' +
+        encodeURIComponent(p.slug) +
+        '">실행하기</a>'
+      : '<a class="btn primary" href="code.html?file=' +
+        encodeURIComponent(p.slug) +
+        '">코드 보기</a>';
+
+    var secondary = "";
+    if (p.type === "wasm") {
+      secondary =
+        '<a class="btn" href="code.html?file=' +
+        encodeURIComponent(p.slug) +
+        '">코드 보기</a>';
+    }
+
+    var tags = (p.tags || [])
+      .map(function (t) {
+        return '<span class="tag">' + escapeHTML(t) + "</span>";
+      })
+      .join("");
+
+    return (
+      '<article class="card">' +
+      '<div class="card-top">' +
+      '<span class="badge ' +
+      p.type +
+      '">' +
+      (TYPE_LABEL[p.type] || p.type.toUpperCase()) +
+      "</span>" +
+      "</div>" +
+      "<h2>" +
+      escapeHTML(p.title) +
+      "</h2>" +
+      '<div class="student">' +
+      escapeHTML(p.student) +
+      "</div>" +
+      '<p class="desc">' +
+      escapeHTML(p.desc || "") +
+      "</p>" +
+      '<div class="tags">' +
+      tags +
+      "</div>" +
+      '<div class="card-actions">' +
+      primary +
+      secondary +
+      "</div>" +
+      "</article>"
+    );
+  }
+
+  function escapeHTML(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[c];
+    });
+  }
+
+  function render() {
+    var list = programs.filter(matches);
+    countEl.textContent = list.length + " / " + programs.length + "개";
+
+    if (!list.length) {
+      gridEl.innerHTML = '<div class="empty">조건에 맞는 프로그램이 없습니다.</div>';
+      return;
+    }
+    gridEl.innerHTML = list.map(cardHTML).join("");
+  }
+
+  filterEls.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      filterEls.forEach(function (b) {
+        b.classList.remove("active");
+      });
+      btn.classList.add("active");
+      state.filter = btn.dataset.filter;
+      render();
+    });
+  });
+
+  searchEl.addEventListener("input", function () {
+    state.query = searchEl.value.trim().toLowerCase();
+    render();
+  });
+
+  render();
+})();

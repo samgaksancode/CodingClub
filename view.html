@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>실행 - 코딩동아리 포털</title>
+  <style>
+    :root {
+      --bg: #0f1116;
+      --bar: #1a1d26;
+      --border: #2b2f3c;
+      --text: #e6e8ee;
+      --text-dim: #9aa0ae;
+      --accent: #5b8cff;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont,
+        "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      flex: 0 0 auto;
+    }
+    .bar a, .bar button {
+      font: inherit;
+      color: var(--text);
+      background: #14171f;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .bar a:hover, .bar button:hover { border-color: var(--accent); }
+    .title {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-dim);
+      font-size: 0.9rem;
+    }
+    .title b { color: var(--text); }
+    .frame-wrap { flex: 1; position: relative; }
+    iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #fff;
+    }
+    .loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-dim);
+      background: var(--bg);
+      font-size: 0.95rem;
+    }
+    .missing { padding: 40px; text-align: center; color: var(--text-dim); }
+    .missing a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <a href="index.html">← 목록으로</a>
+    <span class="title" id="title"></span>
+    <button id="fs">⛶ 전체화면</button>
+    <a id="newtab" href="#" target="_blank" rel="noopener">↗ 새 탭</a>
+  </div>
+  <div class="frame-wrap" id="wrap"></div>
+
+  <script src="data/programs.js"></script>
+  <script>
+    (function () {
+      var params = new URLSearchParams(location.search);
+      var slug = params.get("app");
+      var prog = (window.PROGRAMS || []).find(function (p) {
+        return p.slug === slug;
+      });
+
+      var wrap = document.getElementById("wrap");
+      var titleEl = document.getElementById("title");
+
+      if (!prog || (prog.type !== "web" && prog.type !== "wasm")) {
+        titleEl.textContent = "";
+        wrap.innerHTML =
+          '<div class="missing">프로그램을 찾을 수 없습니다.<br>' +
+          '<a href="index.html">목록으로 돌아가기</a></div>';
+        document.getElementById("fs").style.display = "none";
+        document.getElementById("newtab").style.display = "none";
+        return;
+      }
+
+      document.title = prog.title + " - 코딩동아리 포털";
+      titleEl.innerHTML = "<b>" + escapeHTML(prog.title) + "</b> · " +
+        escapeHTML(prog.student);
+      document.getElementById("newtab").href = prog.path;
+
+      var loading = document.createElement("div");
+      loading.className = "loading";
+      loading.textContent =
+        prog.type === "wasm"
+          ? "파이썬 실행 환경을 불러오는 중입니다… (처음엔 10~30초 걸릴 수 있어요)"
+          : "불러오는 중…";
+      wrap.appendChild(loading);
+
+      var frame = document.createElement("iframe");
+      frame.src = prog.path;
+      frame.setAttribute(
+        "allow",
+        "fullscreen; autoplay; gamepad; accelerometer; gyroscope; clipboard-write"
+      );
+      frame.addEventListener("load", function () {
+        loading.remove();
+      });
+      wrap.appendChild(frame);
+
+      document.getElementById("fs").addEventListener("click", function () {
+        var el = frame;
+        if (el.requestFullscreen) el.requestFullscreen();
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      });
+
+      function escapeHTML(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return {
+            "&": "&amp;", "<": "&lt;", ">": "&gt;",
+            '"': "&quot;", "'": "&#39;"
+          }[c];
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

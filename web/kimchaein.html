@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="ko" class="h-full bg-slate-950 text-slate-100">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Data CEO: Rhythm Data Matrix</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Pretendard:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            orbitron: ['Orbitron', 'sans-serif'],
+            sans: ['Pretendard', 'sans-serif']
+          },
+          colors: {
+            cyber: {
+              blue: '#00f0ff',
+              purple: '#7000ff',
+              pink: '#ff007f',
+              green: '#00ff66',
+              yellow: '#ffcc00',
+              dark: '#0a0d14',
+              panel: '#121824'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom Scrollbars and visual glow utility classes */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #090d16; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+    
+    .glow-blue { box-shadow: 0 0 15px rgba(0, 240, 255, 0.4); }
+    .glow-pink { box-shadow: 0 0 15px rgba(255, 0, 127, 0.4); }
+    .glow-purple { box-shadow: 0 0 15px rgba(112, 0, 255, 0.4); }
+    .glow-green { box-shadow: 0 0 15px rgba(0, 255, 102, 0.4); }
+    .text-glow-blue { text-shadow: 0 0 8px rgba(0, 240, 255, 0.6); }
+    .text-glow-pink { text-shadow: 0 0 8px rgba(255, 0, 127, 0.6); }
+
+    .lane-key {
+      transition: all 0.05s ease;
+    }
+    .lane-key.active {
+      transform: translateY(2px) scale(0.96);
+      filter: brightness(1.4);
+    }
+  </style>
+</head>
+<body class="h-full flex flex-col font-sans select-none overflow-hidden bg-slate-950 text-slate-100">
+
+  <!-- Top CEO Bar -->
+  <header class="h-16 border-b border-slate-800 bg-slate-900/80 backdrop-blur-md px-4 flex items-center justify-between z-20 flex-shrink-0">
+    <div class="flex items-center space-x-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 flex items-center justify-center font-orbitron font-black text-xl text-white shadow-lg shadow-cyan-500/20">
+        D
+      </div>
+      <div>
+        <h1 class="font-orbitron font-bold text-lg tracking-wider bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-500 bg-clip-text text-transparent">
+          DATA CEO <span class="text-xs text-cyan-400/80 font-normal font-sans ml-1">v2.5 Matrix</span>
+        </h1>
+        <p class="text-xs text-slate-400 flex items-center gap-2">
+          <span>기업 평판: <strong id="company-rank" class="text-yellow-400 font-semibold">C Class Startup</strong></span>
+          <span class="text-slate-600">•</span>
+          <span>점유율: <strong id="market-share" class="text-cyan-400">0.01%</strong></span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Key Metrics Display -->
+    <div class="flex items-center space-x-6 text-sm">
+      <!-- Capital / Money -->
+      <div class="bg-slate-800/80 border border-slate-700/60 rounded-lg px-3 py-1.5 flex items-center space-x-2">
+        <span class="text-emerald-400 font-bold">₩</span>
+        <div>
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider leading-none">자산 보유금</div>
+          <div id="stat-money" class="font-orbitron font-bold text-emerald-400 text-base leading-tight">₩ 1,000,000</div>
+        </div>
+      </div>
+
+      <!-- Data TeraBytes -->
+      <div class="bg-slate-800/80 border border-slate-700/60 rounded-lg px-3 py-1.5 flex items-center space-x-2">
+        <span class="text-cyan-400 font-bold">TB</span>
+        <div>
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider leading-none">정제된 데이터</div>
+          <div id="stat-data" class="font-orbitron font-bold text-cyan-400 text-base leading-tight">0 TB</div>
+        </div>
+      </div>
+
+      <!-- Server Load & Heat -->
+      <div class="hidden md:flex bg-slate-800/80 border border-slate-700/60 rounded-lg px-3 py-1.5 items-center space-x-2">
+        <span class="text-rose-400 font-bold">🔥</span>
+        <div class="w-24">
+          <div class="flex justify-between text-[10px] text-slate-400 leading-none mb-1">
+            <span>서버 부하</span>
+            <span id="stat-heat-val" class="text-rose-400 font-bold">10%</span>
+          </div>
+          <div class="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
+            <div id="stat-heat-bar" class="bg-rose-500 h-full w-[10%]" style="transition: width 0.3s ease;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sound Toggle & Audio Control -->
+      <button id="btn-toggle-audio" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition" title="사운드 설정">
+        <svg id="icon-sound-on" class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.707 12 4.414 12 5.414v13.172c0 1-1.077 1.707-1.707 1.707L5.586 15z"></path></svg>
+        <svg id="icon-sound-off" class="w-5 h-5 text-slate-500 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.707 12 4.414 12 5.414v13.172c0 1-1.077 1.707-1.707 1.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Grid Container -->
+  <main class="flex-1 flex overflow-hidden relative">
+    
+    <!-- LEFT PANEL: CEO Management Deck (Upgrades, Staff, Contracts, Auto Revenues) -->
+    <aside class="w-full lg:w-[480px] xl:w-[520px] bg-slate-900 border-r border-slate-800 flex flex-col h-full z-10">
+      
+      <!-- Management Tabs Navigation -->
+      <div class="flex border-b border-slate-800 bg-slate-950/60 p-1.5 space-x-1">
+        <button data-tab="tab-contracts" class="tab-btn active flex-1 py-2 text-xs font-bold rounded-lg transition bg-cyan-950/80 text-cyan-300 border border-cyan-500/30 flex justify-center items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+          데이터 계약
+        </button>
+        <button data-tab="tab-upgrades" class="tab-btn flex-1 py-2 text-xs font-bold rounded-lg transition text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 flex justify-center items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+          서버 / 인프라
+        </button>
+        <button data-tab="tab-staff" class="tab-btn flex-1 py-2 text-xs font-bold rounded-lg transition text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 flex justify-center items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+          연구진 / 직원
+        </button>
+      </div>
+
+      <!-- Tab Content Area -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+        
+        <!-- TAB 1: DATA CONTRACTS (Track / Rhythm Selection) -->
+        <div id="tab-contracts" class="tab-content space-y-3">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-bold text-slate-300 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+              분석 가능 프로젝트 (리듬 스트림)
+            </h2>
+            <span class="text-xs text-slate-500">원하는 계약을 클릭해 분석 개시</span>
+          </div>
+
+          <!-- Contract Cards Container -->
+          <div id="contracts-list" class="space-y-3">
+            <!-- Dynamically injected via JS -->
+          </div>
+        </div>
+
+        <!-- TAB 2: SERVER & INFRASTRUCTURE UPGRADES -->
+        <div id="tab-upgrades" class="tab-content hidden space-y-3">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-bold text-slate-300">서버 & 클라우드 업그레이드</h2>
+            <span class="text-xs text-slate-500">처리 효율 및 자동 수익 증대</span>
+          </div>
+
+          <div id="upgrades-list" class="space-y-3">
+            <!-- Dynamically injected via JS -->
+          </div>
+        </div>
+
+        <!-- TAB 3: STAFF & RESEARCHERS -->
+        <div id="tab-staff" class="tab-content hidden space-y-3">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-bold text-slate-300">전문 데이터 인력 채용</h2>
+            <span class="text-xs text-slate-500">노트 판정 완화 & 패시브 스킬 지원</span>
+          </div>
+
+          <div id="staff-list" class="space-y-3">
+            <!-- Dynamically injected via JS -->
+          </div>
+        </div>
+
+      </div>
+
+      <!-- CEO Active Skills Bar -->
+      <div class="p-3 border-t border-slate-800 bg-slate-950/90 flex-shrink-0">
+        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 flex justify-between">
+          <span>⚡ CEO 전용 스킬 (키보드 1, 2, 3)</span>
+          <span class="text-cyan-400 font-normal">쿨다운 관리 필요</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="skill-1" class="skill-btn bg-slate-800 hover:bg-cyan-950/80 border border-slate-700 hover:border-cyan-500/50 rounded-lg p-2 text-left transition disabled:opacity-40 relative overflow-hidden group">
+            <div class="text-[10px] text-cyan-400 font-mono font-bold">SKILL 01 [Key 1]</div>
+            <div class="text-xs font-bold text-slate-200 group-hover:text-cyan-300">오버클럭 펄스</div>
+            <div class="text-[10px] text-slate-400 truncate">6초간 콤보 2배 & 판정 완화</div>
+            <div class="skill-cooldown absolute inset-0 bg-slate-950/80 flex items-center justify-center font-mono text-xs text-slate-300 font-bold hidden">15s</div>
+          </button>
+
+          <button id="skill-2" class="skill-btn bg-slate-800 hover:bg-purple-950/80 border border-slate-700 hover:border-purple-500/50 rounded-lg p-2 text-left transition disabled:opacity-40 relative overflow-hidden group">
+            <div class="text-[10px] text-purple-400 font-mono font-bold">SKILL 02 [Key 2]</div>
+            <div class="text-xs font-bold text-slate-200 group-hover:text-purple-300">자동 필터 매크로</div>
+            <div class="text-[10px] text-slate-400 truncate">4초간 노트를 자동으로 완벽 처리</div>
+            <div class="skill-cooldown absolute inset-0 bg-slate-950/80 flex items-center justify-center font-mono text-xs text-slate-300 font-bold hidden">20s</div>
+          </button>
+
+          <button id="skill-3" class="skill-btn bg-slate-800 hover:bg-rose-950/80 border border-slate-700 hover:border-rose-500/50 rounded-lg p-2 text-left transition disabled:opacity-40 relative overflow-hidden group">
+            <div class="text-[10px] text-rose-400 font-mono font-bold">SKILL 03 [Key 3]</div>
+            <div class="text-xs font-bold text-slate-200 group-hover:text-rose-300">긴급 냉각 시스템</div>
+            <div class="text-[10px] text-slate-400 truncate">서버 열기 0%로 초기화 및 보너스</div>
+            <div class="skill-cooldown absolute inset-0 bg-slate-950/80 flex items-center justify-center font-mono text-xs text-slate-300 font-bold hidden">25s</div>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT PANEL: Interactive Rhythm Game Matrix Arena -->
+    <section class="flex-1 bg-slate-950 flex flex-col relative overflow-hidden justify-center items-center">
+      
+      <!-- Ambient Background Cyber Grid -->
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(112,0,255,0.08)_0,transparent_70%)] pointer-events-none"></div>
+      
+      <!-- Top Rhythm Gameplay Status Overlay (Visible when active) -->
+      <div id="gameplay-header" class="absolute top-4 left-6 right-6 flex items-center justify-between z-10 pointer-events-none opacity-0 transition-opacity duration-300">
+        <div class="bg-slate-900/90 backdrop-blur border border-slate-800 rounded-xl px-4 py-2 flex items-center space-x-4 shadow-xl">
+          <div>
+            <div id="playing-track-title" class="font-orbitron font-bold text-cyan-400 text-sm">소셜 미디어 빅데이터</div>
+            <div id="playing-track-bpm" class="text-xs text-slate-400 font-mono">BPM: 120 | 난이도: EASY</div>
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-6">
+          <!-- Accuracy / Score -->
+          <div class="text-right">
+            <div class="text-[10px] text-slate-400 uppercase tracking-widest font-mono">정제 정확도 (ACCURACY)</div>
+            <div id="hud-accuracy" class="font-orbitron font-black text-2xl text-emerald-400 text-glow-blue">100.0%</div>
+          </div>
+          <!-- Revenue Earned in current run -->
+          <div class="text-right">
+            <div class="text-[10px] text-slate-400 uppercase tracking-widest font-mono">실시간 창출 수익</div>
+            <div id="hud-revenue" class="font-orbitron font-black text-2xl text-yellow-400">+ ₩ 0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Combo Indicator Floating Effect -->
+      <div id="hud-combo-container" class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none z-10 opacity-0 transition-all duration-150">
+        <div id="hud-combo-count" class="font-orbitron font-black text-6xl text-transparent bg-clip-text bg-gradient-to-b from-cyan-300 to-indigo-500 drop-shadow-[0_0_20px_rgba(0,240,255,0.6)]">0</div>
+        <div class="font-orbitron text-xs font-bold tracking-[0.3em] text-cyan-400 uppercase mt-1">DATA COMBO</div>
+        <div id="hud-judgment" class="font-orbitron font-extrabold text-xl text-yellow-300 mt-2 tracking-widest animate-bounce">PERFECT</div>
+      </div>
+
+      <!-- START GAME / CONTRACT Idle Banner (When no song is active) -->
+      <div id="idle-screen" class="z-10 text-center max-w-md p-8 rounded-2xl bg-slate-900/90 border border-slate-800 backdrop-blur-md shadow-2xl">
+        <div class="w-16 h-16 rounded-2xl bg-cyan-950 border border-cyan-500/40 flex items-center justify-center mx-auto mb-4 text-cyan-400 text-2xl shadow-lg shadow-cyan-500/20">
+          ⚡
+        </div>
+        <h3 class="font-orbitron font-bold text-xl text-slate-100 mb-2">데이터 스트림 분석 대기 중</h3>
+        <p class="text-slate-400 text-sm mb-6">
+          좌측 <strong>데이터 계약</strong> 탭에서 클라이언트 프로젝트를 선택하거나,<br>
+          아래의 [즉시 분석 개시] 버튼을 눌러 리듬 매트릭스를 시작하세요!
+        </p>
+        <button id="btn-quick-start" class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-cyan-500 via-indigo-600 to-purple-600 font-orbitron font-bold text-white shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40 hover:scale-[1.02] active:scale-[0.98] transition">
+          🚀 첫번째 데이터 분석 시작 (BPM 120)
+        </button>
+        <div class="mt-4 text-xs text-slate-500 font-mono">
+          키보드 조작: [ D ] [ F ] [ J ] [ K ] / 터치 화면 지원
+        </div>
+      </div>
+
+      <!-- RHYTHM CANVAS -->
+      <canvas id="rhythm-canvas" class="w-full h-full absolute inset-0 block"></canvas>
+
+      <!-- Touch Overlay Controls for Mobile / Tablets -->
+      <div id="touch-controls" class="absolute bottom-4 left-4 right-4 h-24 grid grid-cols-4 gap-2 z-20 md:hidden opacity-80">
+        <button data-lane="0" class="lane-touch-btn bg-cyan-950/60 border border-cyan-500/40 rounded-xl flex items-center justify-center font-orbitron font-bold text-cyan-400 text-xl active:bg-cyan-500/40">D</button>
+        <button data-lane="1" class="lane-touch-btn bg-indigo-950/60 border border-indigo-500/40 rounded-xl flex items-center justify-center font-orbitron font-bold text-indigo-400 text-xl active:bg-indigo-500/40">F</button>
+        <button data-lane="2" class="lane-touch-btn bg-purple-950/60 border border-purple-500/40 rounded-xl flex items-center justify-center font-orbitron font-bold text-purple-400 text-xl active:bg-purple-500/40">J</button>
+        <button data-lane="3" class="lane-touch-btn bg-pink-950/60 border border-pink-500/40 rounded-xl flex items-center justify-center font-orbitron font-bold text-pink-400 text-xl active:bg-pink-500/40">K</button>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Toast Notification System -->
+  <div id="toast-container" class="fixed top-20 right-6 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+  <!-- Results Summary Modal -->
+  <div id="modal-result" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl relative overflow-hidden">
+      <div class="absolute -top-12 -right-12 w-32 h-32 bg-cyan-500/10 rounded-full blur-2xl"></div>
+      
+      <div class="text-center mb-6">
+        <div class="inline-block px-3 py-1 rounded-full bg-cyan-950 border border-cyan-500/40 text-cyan-400 text-xs font-mono mb-2">DATA ANALYSIS COMPLETE</div>
+        <h2 id="result-title" class="font-orbitron font-black text-2xl text-slate-100">분석 보고서 완성!</h2>
+        <p id="result-subtitle" class="text-xs text-slate-400 mt-1">소셜 미디어 빅데이터 정제 완료</p>
+      </div>
+
+      <div class="space-y-3 bg-slate-950/60 p-4 rounded-xl border border-slate-800/80 mb-6 font-mono text-sm">
+        <div class="flex justify-between items-center">
+          <span class="text-slate-400">총 정제 수익:</span>
+          <span id="result-revenue" class="font-bold text-emerald-400 text-base">₩ 0</span>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-slate-400">수집된 데이터량:</span>
+          <span id="result-data" class="font-bold text-cyan-400">0 TB</span>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-slate-400">최고 연속 콤보:</span>
+          <span id="result-maxcombo" class="font-bold text-yellow-400">0 COMBO</span>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-slate-400">최종 데이터 정확도:</span>
+          <span id="result-accuracy" class="font-bold text-purple-400">0.0%</span>
+        </div>
+        <div class="border-t border-slate-800 pt-2 flex justify-between items-center text-xs">
+          <span class="text-slate-500">PERFECT / GREAT / MISS</span>
+          <span id="result-breakdown" class="text-slate-300">0 / 0 / 0</span>
+        </div>
+      </div>
+
+      <button id="btn-close-result" class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold font-orbitron transition">
+        수익 수령 & HQ 복귀
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* ===================================================================
+     * 1. GAME DATA STATE & CONFIGURATION
+     * =================================================================== */
+    const state = {
+      money: 1000000,
+      dataTB: 0,
+      marketShare: 0.01,
+      rankIndex: 0,
+      serverHeat: 10, // 0 to 100%
+      heatDissipationRate: 0.5,
+      autoIncomePerSec: 0,
+      audioMuted: false,
+
+      // Active Track Session
+      isPlaying: false,
+      currentTrack: null,
+      score: 0,
+      revenueEarned: 0,
+      combo: 0,
+      maxCombo: 0,
+      perfectCount: 0,
+      greatCount: 0,
+      missCount: 0,
+
+      // CEO Skills State
+      skills: {
+        skill1: { name: '오버클럭 펄스', cooldown: 0, maxCooldown: 15, active: false, duration: 0 },
+        skill2: { name: '자동 필터 매크로', cooldown: 0, maxCooldown: 20, active: false, duration: 0 },
+        skill3: { name: '긴급 냉각 시스템', cooldown: 0, maxCooldown: 25, active: false, duration: 0 }
+      },
+
+      // Multipliers & Upgrades Owned
+      multipliers: {
+        perfectMultiplier: 1.0,
+        judgeTolerance: 1.0, // multiplier for hit timing window
+        autoHitRate: 0 // percentage auto perfect
+      }
+    };
+
+    const RANKS = [
+      { name: 'C Class Startup', minShare: 0 },
+      { name: 'B Class Data Lab', minShare: 0.1 },
+      { name: 'A Class AI Tech Hub', minShare: 1.0 },
+      { name: 'S Class Data Enterprise', minShare: 5.0 },
+      { name: 'SS Class Global Data Matrix', minShare: 20.0 }
+    ];
+
+    /* Track Definitions (Rhythm Contracts) */
+    const CONTRACTS = [
+      {
+        id: 'track-1',
+        title: '소셜 미디어 트렌드',
+        client: '글로벌 마케팅사',
+        bpm: 120,
+        lanes: 4,
+        difficulty: 'EASY',
+        rewardPerNote: 15000,
+        dataPerNote: 0.2,
+        unlockCost: 0,
+        color: '#00f0ff',
+        bgHue: 190
+      },
+      {
+        id: 'track-2',
+        title: '금융 고주파 HFT 매매',
+        client: '월스트리트 퀀트',
+        bpm: 145,
+        lanes: 4,
+        difficulty: 'NORMAL',
+        rewardPerNote: 45000,
+        dataPerNote: 0.8,
+        unlockCost: 500000,
+        color: '#7000ff',
+        bgHue: 270
+      },
+      {
+        id: 'track-3',
+        title: '자율주행 비전 딥러닝',
+        client: '테슬라 자율주행팀',
+        bpm: 170,
+        lanes: 4,
+        difficulty: 'HARD',
+        rewardPerNote: 120000,
+        dataPerNote: 2.5,
+        unlockCost: 2500000,
+        color: '#ff007f',
+        bgHue: 330
+      },
+      {
+        id: 'track-4',
+        title: 'AGI 신경망 온톨로지',
+        client: 'OpenAGI 연구소',
+        bpm: 195,
+        lanes: 4,
+        difficulty: 'EXPERT',
+        rewardPerNote: 380000,
+        dataPerNote: 8.0,
+        unlockCost: 10000000,
+        color: '#00ff66',
+        bgHue: 140
+      }
+    ];
+
+    /* Upgrades Definitions */
+    const UPGRADES = [
+      {
+        id: 'upg-server-1',
+        title: 'NVMe 텐서 아키텍처',
+        desc: '서버 입출력 속도를 대폭 높여 리듬 분석 수익 25% 증가',
+        cost: 200000,
+        level: 0,
+        maxLevel: 5,
+        effect: () => { state.multipliers.perfectMultiplier += 0.25; }
+      },
+      {
+        id: 'upg-cooling-1',
+        title: '액체 질소 냉각 시스템',
+        desc: '서버 과열 상승률을 30% 감소시킵니다.',
+        cost: 450000,
+        level: 0,
+        maxLevel: 3,
+        effect: () => { state.heatDissipationRate += 0.4; }
+      },
+      {
+        id: 'upg-auto-1',
+        title: '클라우드 크롤링 자동 봇',
+        desc: '게임 미플레이 시에도 초당 초소형 데이터 자동 수집 (+₩25,000/초)',
+        cost: 1000000,
+        level: 0,
+        maxLevel: 10,
+        effect: () => { state.autoIncomePerSec += 25000; }
+      }
+    ];
+
+    /* Staff Definitions */
+    const STAFF = [
+      {
+        id: 'staff-analyst',
+        title: '수석 데이터 분석가',
+        role: '판정 완화',
+        desc: '노트 입력 판정 타이밍 윈도우를 20% 늘려 Perfect를 쉽게 유도합니다.',
+        cost: 300000,
+        hired: false,
+        effect: () => { state.multipliers.judgeTolerance += 0.2; }
+      },
+      {
+        id: 'staff-engineer',
+        title: '퀀트 에러 제어 엔지니어',
+        role: '자동 보정',
+        desc: 'MISS 판정이 발생할 때 15% 확률로 PERFECT 보정 처리를 합니다.',
+        cost: 1500000,
+        hired: false,
+        effect: () => { state.multipliers.autoHitRate += 0.15; }
+      },
+      {
+        id: 'staff-ai',
+        title: 'AGI 연구 총괄이사',
+        role: '수익 펌핑',
+        desc: '모든 데이터 분석 프로젝트 수익을 2배로 증폭시킵니다.',
+        cost: 8000000,
+        hired: false,
+        effect: () => { state.multipliers.perfectMultiplier *= 2.0; }
+      }
+    ];
+
+    /* ===================================================================
+     * 2. PROCEDURAL WEB AUDIO SYNTHESIZER
+     * =================================================================== */
+    class AudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.isInit = false;
+        this.bpm = 120;
+        this.nextBeatTime = 0;
+        this.currentStep = 0;
+        this.timerId = null;
+      }
+
+      init() {
+        if (this.isInit) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+        this.isInit = true;
+      }
+
+      playHitSound(type) {
+        if (state.audioMuted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        if (type === 'PERFECT') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now); // A5
+          osc.frequency.exponentialRampToValueAtTime(1760, now + 0.08);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } else if (type === 'GREAT') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(587.33, now); // D5
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.start(now);
+          osc.stop(now + 0.07);
+        } else if (type === 'MISS') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(130, now);
+          osc.frequency.linearRampToValueAtTime(70, now + 0.12);
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        } else if (type === 'SKILL') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.exponentialRampToValueAtTime(1320, now + 0.25);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        }
+      }
+
+      // Procedural Beat Loop Synth during gameplay
+      startRhythmLoop(bpm) {
+        this.init();
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+        this.bpm = bpm;
+        this.currentStep = 0;
+        this.nextBeatTime = this.ctx.currentTime;
+        this.scheduler();
+      }
+
+      stopRhythmLoop() {
+        if (this.timerId) clearTimeout(this.timerId);
+      }
+
+      scheduler() {
+        while (this.nextBeatTime < this.ctx.currentTime + 0.1) {
+          this.playSynthesizedBeatStep(this.currentStep, this.nextBeatTime);
+          const secondsPerBeat = 60.0 / this.bpm / 4; // 16th notes
+          this.nextBeatTime += secondsPerBeat;
+          this.currentStep = (this.currentStep + 1) % 16;
+        }
+        if (state.isPlaying) {
+          this.timerId = setTimeout(() => this.scheduler(), 25);
+        }
+      }
+
+      playSynthesizedBeatStep(step, time) {
+        if (state.audioMuted || !this.ctx) return;
+
+        // Kick drum on beats 0, 4, 8, 12
+        if (step % 4 === 0) {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.frequency.setValueAtTime(140, time);
+          osc.frequency.exponentialRampToValueAtTime(38, time + 0.08);
+          gain.gain.setValueAtTime(0.3, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + 0.08);
+          osc.start(time);
+          osc.stop(time + 0.08);
+        }
+
+        // Snare on 4, 12
+        if (step === 4 || step === 12) {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.frequency.setValueAtTime(220, time);
+          gain.gain.setValueAtTime(0.15, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + 0.1);
+          osc.start(time);
+          osc.stop(time + 0.1);
+        }
+
+        // Bass Synth Arp line
+        if (step % 2 === 0) {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          const freqs = [110, 130.81, 146.83, 164.81];
+          const freq = freqs[(step / 2) % freqs.length];
+          osc.frequency.setValueAtTime(freq, time);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          gain.gain.setValueAtTime(0.05, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + 0.09);
+          osc.start(time);
+          osc.stop(time + 0.09);
+        }
+      }
+    }
+
+    const audio = new AudioEngine();
+
+    /* ===================================================================
+     * 3. RHYTHM CANVAS ENGINE & BEATMAP GENERATION
+     * =================================================================== */
+    const canvas = document.getElementById('rhythm-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let notes = [];
+    let particles = [];
+    let keysPressed = [false, false, false, false];
+    let laneKeyCodes = ['KeyD', 'KeyF', 'KeyJ', 'KeyK'];
+    let noteSpeed = 850; // pixels per second
+    let hitLineY = 0;
+    let songStartTime = 0;
+    let songDuration = 30000; // 30 seconds per data analysis run
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      hitLineY = canvas.height - 120;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Procedurally generate a challenging beatmap tailored to BPM
+    function generateBeatmap(contract) {
+      notes = [];
+      const bpm = contract.bpm;
+      const beatInterval = 60000 / bpm; // ms per beat
+      const totalBeats = Math.floor(songDuration / beatInterval);
+
+      for (let i = 4; i < totalBeats - 4; i++) {
+        const time = i * beatInterval;
+        
+        // Pick lane pattern based on difficulty
+        const rand = Math.random();
+        let lane = Math.floor(Math.random() * 4);
+
+        if (contract.difficulty === 'EASY' && rand < 0.6) {
+          notes.push({ lane, time, hit: false, missed: false });
+        } else if (contract.difficulty === 'NORMAL' && rand < 0.75) {
+          notes.push({ lane, time, hit: false, missed: false });
+          // occasional double note
+          if (rand > 0.65) {
+            notes.push({ lane: (lane + 2) % 4, time, hit: false, missed: false });
+          }
+        } else if (contract.difficulty === 'HARD' || contract.difficulty === 'EXPERT') {
+          notes.push({ lane, time, hit: false, missed: false });
+          if (rand > 0.45) {
+            notes.push({ lane: (lane + 1) % 4, time, hit: false, missed: false });
+          }
+          if (contract.difficulty === 'EXPERT' && rand > 0.75) {
+            notes.push({ lane: (lane + 2) % 4, time: time + beatInterval * 0.5, hit: false, missed: false });
+          }
+        }
+      }
+
+      // Sort notes chronologically
+      notes.sort((a, b) => a.time - b.time);
+    }
+
+    function createHitParticles(x, y, color) {
+      for (let i = 0; i < 12; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 6 + 2;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 2,
+          color,
+          life: 1.0,
+          decay: Math.random() * 0.05 + 0.03
+        });
+      }
+    }
+
+    /* Primary Rhythm Loop */
+    let lastFrameTime = performance.now();
+
+    function gameLoop(now) {
+      const dt = (now - lastFrameTime) / 1000;
+      lastFrameTime = now;
+
+      // Update canvas logic
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (state.isPlaying) {
+        const elapsed = performance.now() - songStartTime;
+
+        // Render Track Lanes & Visual FX
+        drawRhythmTrack(elapsed);
+
+        // Update active Skill Timers
+        updateSkills(dt);
+
+        // Check for end of song
+        if (elapsed > songDuration) {
+          finishDataRun();
+        }
+      } else {
+        // Draw background decorative visualization when idle
+        drawIdleCanvas();
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    function drawRhythmTrack(elapsed) {
+      const laneWidth = Math.min(100, (canvas.width - 40) / 4);
+      const startX = (canvas.width - laneWidth * 4) / 2;
+      const laneColors = ['#00f0ff', '#6366f1', '#a855f7', '#ec4899'];
+
+      // Draw Lanes Background & Glow
+      for (let i = 0; i < 4; i++) {
+        const lx = startX + i * laneWidth;
+        
+        // Lane strip gradient
+        const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, 'rgba(15, 23, 42, 0.2)');
+        grad.addColorStop(1, keysPressed[i] ? `${laneColors[i]}33` : 'rgba(15, 23, 42, 0.6)');
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(lx, 0, laneWidth, canvas.height);
+
+        // Lane Separator Lines
+        ctx.strokeStyle = 'rgba(51, 65, 85, 0.5)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(lx, 0);
+        ctx.lineTo(lx, canvas.height);
+        ctx.stroke();
+
+        // Key Designation Label at bottom
+        ctx.fillStyle = keysPressed[i] ? laneColors[i] : '#94a3b8';
+        ctx.font = 'bold 16px Orbitron';
+        ctx.textAlign = 'center';
+        ctx.fillText(['D', 'F', 'J', 'K'][i], lx + laneWidth / 2, hitLineY + 65);
+      }
+
+      // Draw Hit Target Line
+      ctx.shadowBlur = 15;
+      ctx.shadowColor = '#00f0ff';
+      ctx.strokeStyle = '#00f0ff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(startX, hitLineY);
+      ctx.lineTo(startX + laneWidth * 4, hitLineY);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Draw Notes
+      notes.forEach(note => {
+        if (note.hit || note.missed) return;
+
+        // Calculate note Y position based on time
+        const timeDiff = note.time - elapsed;
+        const noteY = hitLineY - (timeDiff / 1000) * noteSpeed;
+
+        // Auto Skill 2 Filter active -> auto hit note when close
+        if (state.skills.skill2.active && timeDiff <= 20 && noteY >= hitLineY - 30) {
+          registerHit(note, 'PERFECT', startX + note.lane * laneWidth + laneWidth / 2);
+          return;
+        }
+
+        // Missed judgment check
+        if (noteY > hitLineY + 80) {
+          note.missed = true;
+          // Check staff passive auto-hit chance
+          if (Math.random() < state.multipliers.autoHitRate) {
+            registerHit(note, 'PERFECT', startX + note.lane * laneWidth + laneWidth / 2);
+          } else {
+            registerMiss();
+          }
+          return;
+        }
+
+        // Render visible note block
+        if (noteY > -50 && noteY < canvas.height + 50) {
+          const nx = startX + note.lane * laneWidth + 8;
+          const nw = laneWidth - 16;
+          const nh = 22;
+
+          ctx.save();
+          ctx.shadowBlur = 10;
+          ctx.shadowColor = laneColors[note.lane];
+          ctx.fillStyle = laneColors[note.lane];
+
+          // Rounded Note Box
+          ctx.beginPath();
+          ctx.roundRect(nx, noteY - nh / 2, nw, nh, 6);
+          ctx.fill();
+
+          // Data stream note inner highlight
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.roundRect(nx + 4, noteY - 3, nw - 8, 6, 3);
+          ctx.fill();
+
+          ctx.restore();
+        }
+      });
+
+      // Update and Draw Hit Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= p.decay;
+
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.life;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1.0;
+      }
+    }
+
+    function drawIdleCanvas() {
+      // Idle grid animation
+      const time = performance.now() * 0.001;
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.4)';
+      ctx.lineWidth = 1;
+      const step = 40;
+
+      for (let x = 0; x < canvas.width; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+
+      for (let y = (time * 30) % step; y < canvas.height; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+    }
+
+    /* Input Handling & Timing Judgment */
+    function handleLaneInput(laneIndex) {
+      if (!state.isPlaying) return;
+
+      const elapsed = performance.now() - songStartTime;
+      const laneWidth = Math.min(100, (canvas.width - 40) / 4);
+      const startX = (canvas.width - laneWidth * 4) / 2;
+      const targetX = startX + laneIndex * laneWidth + laneWidth / 2;
+
+      // Find nearest unhit note in this lane
+      let candidate = null;
+      let minDiff = Infinity;
+
+      notes.forEach(note => {
+        if (note.lane === laneIndex && !note.hit && !note.missed) {
+          const diff = Math.abs(note.time - elapsed);
+          if (diff < minDiff) {
+            minDiff = diff;
+            candidate = note;
+          }
+        }
+      });
+
+      // Judgment Window Adjustments
+      const tolerance = state.multipliers.judgeTolerance;
+      const perfWin = 55 * tolerance;
+      const greatWin = 110 * tolerance;
+
+      if (candidate && minDiff <= greatWin) {
+        if (minDiff <= perfWin) {
+          registerHit(candidate, 'PERFECT', targetX);
+        } else {
+          registerHit(candidate, 'GREAT', targetX);
+        }
+      }
+    }
+
+    function registerHit(note, judgment, hitX) {
+      note.hit = true;
+      audio.playHitSound(judgment);
+
+      const color = judgment === 'PERFECT' ? '#00f0ff' : '#a855f7';
+      createHitParticles(hitX, hitLineY, color);
+
+      state.combo++;
+      if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+
+      if (judgment === 'PERFECT') state.perfectCount++;
+      else state.greatCount++;
+
+      // Heat generation & Money Reward
+      const comboMult = 1 + Math.floor(state.combo / 10) * 0.1;
+      const skillMult = state.skills.skill1.active ? 2.0 : 1.0;
+      const noteRevenue = Math.floor(state.currentTrack.rewardPerNote * comboMult * skillMult * state.multipliers.perfectMultiplier);
+      const noteData = state.currentTrack.dataPerNote * skillMult;
+
+      state.revenueEarned += noteRevenue;
+      state.dataTB += noteData;
+
+      // Heating server slightly on fast notes
+      state.serverHeat = Math.min(100, state.serverHeat + 0.3);
+
+      showJudgmentUI(judgment, state.combo);
+      updateHUD();
+    }
+
+    function registerMiss() {
+      audio.playHitSound('MISS');
+      state.combo = 0;
+      state.missCount++;
+      state.serverHeat = Math.min(100, state.serverHeat + 4.0); // Penalty heat
+      showJudgmentUI('MISS', 0);
+      updateHUD();
+    }
+
+    /* UI Judgment Display */
+    function showJudgmentUI(text, combo) {
+      const container = document.getElementById('hud-combo-container');
+      const textElem = document.getElementById('hud-judgment');
+      const countElem = document.getElementById('hud-combo-count');
+
+      container.classList.remove('opacity-0');
+      countElem.textContent = combo;
+      textElem.textContent = text;
+
+      if (text === 'PERFECT') textElem.className = 'font-orbitron font-extrabold text-2xl text-cyan-400 text-glow-blue';
+      else if (text === 'GREAT') textElem.className = 'font-orbitron font-extrabold text-2xl text-purple-400';
+      else textElem.className = 'font-orbitron font-extrabold text-2xl text-rose-500 animate-pulse';
+    }
+
+    /* ===================================================================
+     * 4. CEO MANAGEMENT ENGINE & SKILLS
+     * =================================================================== */
+    function updateHUD() {
+      // Top Bar Stats
+      document.getElementById('stat-money').textContent = `₩ ${Math.floor(state.money).toLocaleString()}`;
+      document.getElementById('stat-data').textContent = `${state.dataTB.toFixed(1)} TB`;
+      document.getElementById('stat-heat-val').textContent = `${Math.floor(state.serverHeat)}%`;
+      document.getElementById('stat-heat-bar').style.width = `${Math.floor(state.serverHeat)}%`;
+
+      // Market Rank check
+      updateMarketRank();
+
+      // Gameplay overlay
+      if (state.isPlaying) {
+        const total = state.perfectCount + state.greatCount + state.missCount;
+        const accuracy = total > 0 ? (((state.perfectCount + state.greatCount * 0.7) / total) * 100).toFixed(1) : '100.0';
+        document.getElementById('hud-accuracy').textContent = `${accuracy}%`;
+        document.getElementById('hud-revenue').textContent = `+ ₩ ${state.revenueEarned.toLocaleString()}`;
+      }
+    }
+
+    function updateMarketRank() {
+      const share = Math.min(100, (state.dataTB / 500) * 100);
+      state.marketShare = share;
+      document.getElementById('market-share').textContent = `${share.toFixed(2)}%`;
+
+      for (let i = RANKS.length - 1; i >= 0; i--) {
+        if (share >= RANKS[i].minShare) {
+          state.rankIndex = i;
+          document.getElementById('company-rank').textContent = RANKS[i].name;
+          break;
+        }
+      }
+    }
+
+    /* CEO Active Skill Activation */
+    function activateSkill(skillKey) {
+      const skill = state.skills[skillKey];
+      if (!skill || skill.cooldown > 0 || !state.isPlaying) return;
+
+      audio.playHitSound('SKILL');
+      skill.cooldown = skill.maxCooldown;
+      skill.active = true;
+
+      if (skillKey === 'skill1') skill.duration = 6;
+      if (skillKey === 'skill2') skill.duration = 4;
+      if (skillKey === 'skill3') {
+        state.serverHeat = 0;
+        showToast('🔥 서버가 완전히 냉각되었습니다!', 'cyan');
+      }
+
+      showToast(`⚡ [${skill.name}] 스킬이 가동되었습니다!`, 'purple');
+    }
+
+    function updateSkills(dt) {
+      Object.keys(state.skills).forEach((key, idx) => {
+        const skill = state.skills[key];
+        const btn = document.getElementById(`skill-${idx + 1}`);
+        const cdOverlay = btn.querySelector('.skill-cooldown');
+
+        // Cooldown timer
+        if (skill.cooldown > 0) {
+          skill.cooldown -= dt;
+          cdOverlay.classList.remove('hidden');
+          cdOverlay.textContent = `${Math.ceil(skill.cooldown)}s`;
+          btn.disabled = true;
+        } else {
+          cdOverlay.classList.add('hidden');
+          btn.disabled = false;
+        }
+
+        // Active duration timer
+        if (skill.active) {
+          skill.duration -= dt;
+          if (skill.duration <= 0) {
+            skill.active = false;
+          }
+        }
+      });
+    }
+
+    /* Auto Income and Heat Dissipation Passive Ticks */
+    setInterval(() => {
+      // Auto income from cloud crawlers
+      if (state.autoIncomePerSec > 0) {
+        state.money += state.autoIncomePerSec / 2;
+        state.dataTB += (state.autoIncomePerSec / 1000000);
+      }
+
+      // Server cooling down passively
+      if (state.serverHeat > 0) {
+        state.serverHeat = Math.max(0, state.serverHeat - state.heatDissipationRate);
+      }
+
+      // Heat Overload Penalty check
+      if (state.serverHeat >= 95) {
+        showToast('⚠️ 경고: 서버 과열 한도 초과! 시스템 처리 속도 감소!', 'rose');
+      }
+
+      updateHUD();
+      renderDynamicUI();
+    }, 500);
+
+    /* ===================================================================
+     * 5. GAME SESSION FLOW (START & FINISH)
+     * =================================================================== */
+    function startDataContract(contractId) {
+      const contract = CONTRACTS.find(c => c.id === contractId);
+      if (!contract) return;
+
+      if (state.money < contract.unlockCost) {
+        showToast('자금이 부족하여 이 계약을 수주할 수 없습니다!', 'rose');
+        return;
+      }
+
+      state.currentTrack = contract;
+      state.isPlaying = true;
+      state.score = 0;
+      state.revenueEarned = 0;
+      state.combo = 0;
+      state.maxCombo = 0;
+      state.perfectCount = 0;
+      state.greatCount = 0;
+      state.missCount = 0;
+
+      // Hide Idle Screen & Show HUD
+      document.getElementById('idle-screen').classList.add('hidden');
+      document.getElementById('gameplay-header').classList.remove('opacity-0');
+
+      // Set Track HUD
+      document.getElementById('playing-track-title').textContent = contract.title;
+      document.getElementById('playing-track-bpm').textContent = `BPM: ${contract.bpm} | 난이도: ${contract.difficulty}`;
+
+      // Start Synthesizer Beat and generate Notes
+      generateBeatmap(contract);
+      songStartTime = performance.now();
+      audio.startRhythmLoop(contract.bpm);
+
+      showToast(`🚀 [${contract.title}] 프로젝트가 가동되었습니다.`, 'cyan');
+    }
+
+    function finishDataRun() {
+      state.isPlaying = false;
+      audio.stopRhythmLoop();
+
+      // Add earned revenue to CEO balance
+      state.money += state.revenueEarned;
+
+      // Show Results Modal
+      document.getElementById('gameplay-header').classList.add('opacity-0');
+      document.getElementById('hud-combo-container').classList.add('opacity-0');
+      document.getElementById('idle-screen').classList.remove('hidden');
+
+      const total = state.perfectCount + state.greatCount + state.missCount;
+      const accuracy = total > 0 ? (((state.perfectCount + state.greatCount * 0.7) / total) * 100).toFixed(1) : '100.0';
+
+      document.getElementById('result-title').textContent = '데이터 분석 보고서 확정';
+      document.getElementById('result-subtitle').textContent = state.currentTrack.title;
+      document.getElementById('result-revenue').textContent = `+ ₩ ${state.revenueEarned.toLocaleString()}`;
+      document.getElementById('result-data').textContent = `${(state.perfectCount * state.currentTrack.dataPerNote).toFixed(1)} TB`;
+      document.getElementById('result-maxcombo').textContent = `${state.maxCombo} COMBO`;
+      document.getElementById('result-accuracy').textContent = `${accuracy}%`;
+      document.getElementById('result-breakdown').textContent = `${state.perfectCount} / ${state.greatCount} / ${state.missCount}`;
+
+      document.getElementById('modal-result').classList.remove('hidden');
+      updateHUD();
+    }
+
+    /* ===================================================================
+     * 6. UI RENDERERS & EVENT BINDINGS
+     * =================================================================== */
+    function renderDynamicUI() {
+      // Render Contracts List
+      const contractsContainer = document.getElementById('contracts-list');
+      contractsContainer.innerHTML = CONTRACTS.map(c => {
+        const locked = state.money < c.unlockCost && c.unlockCost > 0;
+        return `
+          <div class="bg-slate-800/60 border border-slate-700/70 hover:border-cyan-500/60 rounded-xl p-3.5 transition flex flex-col justify-between space-y-3">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-900 text-cyan-400 border border-cyan-500/30">${c.difficulty}</span>
+                  <h3 class="font-bold text-slate-200 text-sm">${c.title}</h3>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">발주처: ${c.client} | BPM ${c.bpm}</p>
+              </div>
+              <div class="text-right">
+                <span class="text-xs font-mono text-emerald-400 font-bold block">+₩${c.rewardPerNote.toLocaleString()}/노트</span>
+                <span class="text-[10px] text-slate-500 font-mono">+${c.dataPerNote} TB/노트</span>
+              </div>
+            </div>
+            
+            <button onclick="startDataContract('${c.id}')" ${state.isPlaying ? 'disabled' : ''} class="w-full py-2 rounded-lg ${locked ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed' : 'bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-bold'} text-xs font-orbitron transition flex justify-center items-center gap-1.5 shadow-md">
+              ${locked ? `해금에 ₩${c.unlockCost.toLocaleString()} 필요` : '데이터 분석 개시 ⚡'}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      // Render Upgrades List
+      const upgradesContainer = document.getElementById('upgrades-list');
+      upgradesContainer.innerHTML = UPGRADES.map((u, idx) => {
+        const canAfford = state.money >= u.cost && u.level < u.maxLevel;
+        return `
+          <div class="bg-slate-800/60 border border-slate-700/70 rounded-xl p-3.5 flex items-center justify-between space-x-3">
+            <div class="flex-1">
+              <div class="flex items-center gap-2">
+                <h3 class="font-bold text-slate-200 text-sm">${u.title}</h3>
+                <span class="text-[10px] font-mono text-slate-400">Lv.${u.level}/${u.maxLevel}</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">${u.desc}</p>
+            </div>
+            <button onclick="buyUpgrade(${idx})" ${!canAfford ? 'disabled' : ''} class="py-2 px-3 rounded-lg ${canAfford ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'bg-slate-800 text-slate-500'} font-mono text-xs font-bold transition flex-shrink-0">
+              ${u.level >= u.maxLevel ? 'MAX' : `₩${(u.cost / 10000).toFixed(0)}만`}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      // Render Staff List
+      const staffContainer = document.getElementById('staff-list');
+      staffContainer.innerHTML = STAFF.map((s, idx) => {
+        const canAfford = state.money >= s.cost && !s.hired;
+        return `
+          <div class="bg-slate-800/60 border border-slate-700/70 rounded-xl p-3.5 flex items-center justify-between space-x-3">
+            <div class="flex-1">
+              <div class="flex items-center gap-2">
+                <h3 class="font-bold text-slate-200 text-sm">${s.title}</h3>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-500/30">${s.role}</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">${s.desc}</p>
+            </div>
+            <button onclick="hireStaff(${idx})" ${!canAfford || s.hired ? 'disabled' : ''} class="py-2 px-3 rounded-lg ${s.hired ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/40' : canAfford ? 'bg-purple-600 hover:bg-purple-500 text-white' : 'bg-slate-800 text-slate-500'} font-mono text-xs font-bold transition flex-shrink-0">
+              ${s.hired ? '채용 완료' : `₩${(s.cost / 10000).toFixed(0)}만`}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function buyUpgrade(idx) {
+      const u = UPGRADES[idx];
+      if (state.money >= u.cost && u.level < u.maxLevel) {
+        state.money -= u.cost;
+        u.level++;
+        u.cost = Math.floor(u.cost * 1.6);
+        u.effect();
+        showToast(`✅ [${u.title}] 업그레이드 완료!`, 'cyan');
+        updateHUD();
+        renderDynamicUI();
+      }
+    }
+
+    function hireStaff(idx) {
+      const s = STAFF[idx];
+      if (state.money >= s.cost && !s.hired) {
+        state.money -= s.cost;
+        s.hired = true;
+        s.effect();
+        showToast(`🎉 [${s.title}] 채용 완료!`, 'purple');
+        updateHUD();
+        renderDynamicUI();
+      }
+    }
+
+    function showToast(message, type = 'cyan') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      
+      const colors = {
+        cyan: 'bg-cyan-950/90 border-cyan-500 text-cyan-200',
+        purple: 'bg-purple-950/90 border-purple-500 text-purple-200',
+        rose: 'bg-rose-950/90 border-rose-500 text-rose-200'
+      };
+
+      toast.className = `p-3 rounded-xl border backdrop-blur-md shadow-lg text-xs font-bold transition-all duration-300 transform translate-x-10 opacity-0 ${colors[type] || colors.cyan}`;
+      toast.textContent = message;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.remove('translate-x-10', 'opacity-0');
+      }, 10);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-x-10');
+        setTimeout(() => toast.remove(), 300);
+      }, 2500);
+    }
+
+    /* Input Controls (Keyboard & Touch) */
+    window.addEventListener('keydown', (e) => {
+      // Audio init on first key press
+      audio.init();
+
+      if (e.code === 'KeyD') { keysPressed[0] = true; handleLaneInput(0); }
+      if (e.code === 'KeyF') { keysPressed[1] = true; handleLaneInput(1); }
+      if (e.code === 'KeyJ') { keysPressed[2] = true; handleLaneInput(2); }
+      if (e.code === 'KeyK') { keysPressed[3] = true; handleLaneInput(3); }
+
+      // CEO Skill Keys
+      if (e.code === 'Digit1') activateSkill('skill1');
+      if (e.code === 'Digit2') activateSkill('skill2');
+      if (e.code === 'Digit3') activateSkill('skill3');
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'KeyD') keysPressed[0] = false;
+      if (e.code === 'KeyF') keysPressed[1] = false;
+      if (e.code === 'KeyJ') keysPressed[2] = false;
+      if (e.code === 'KeyK') keysPressed[3] = false;
+    });
+
+    // Touch Controls
+    document.querySelectorAll('.lane-touch-btn').forEach(btn => {
+      btn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        audio.init();
+        const lane = parseInt(btn.dataset.lane);
+        keysPressed[lane] = true;
+        handleLaneInput(lane);
+      });
+      btn.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        const lane = parseInt(btn.dataset.lane);
+        keysPressed[lane] = false;
+      });
+    });
+
+    // Tab Navigation
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('active', 'bg-cyan-950/80', 'text-cyan-300', 'border', 'border-cyan-500/30');
+          b.classList.add('text-slate-400');
+        });
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+
+        btn.classList.add('active', 'bg-cyan-950/80', 'text-cyan-300', 'border', 'border-cyan-500/30');
+        btn.classList.remove('text-slate-400');
+        document.getElementById(btn.dataset.tab).classList.remove('hidden');
+      });
+    });
+
+    // Skill Buttons Click Handlers
+    document.getElementById('skill-1').addEventListener('click', () => activateSkill('skill1'));
+    document.getElementById('skill-2').addEventListener('click', () => activateSkill('skill2'));
+    document.getElementById('skill-3').addEventListener('click', () => activateSkill('skill3'));
+
+    // Audio Mute Toggle
+    document.getElementById('btn-toggle-audio').addEventListener('click', () => {
+      state.audioMuted = !state.audioMuted;
+      document.getElementById('icon-sound-on').classList.toggle('hidden', state.audioMuted);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', !state.audioMuted);
+      showToast(state.audioMuted ? '🔇 음소거 설정됨' : '🔊 사운드 활성화됨', 'cyan');
+    });
+
+    // Quick Start Button & Modal Close
+    document.getElementById('btn-quick-start').addEventListener('click', () => startDataContract('track-1'));
+    document.getElementById('btn-close-result').addEventListener('click', () => {
+      document.getElementById('modal-result').classList.add('hidden');
+    });
+
+    // Initialization
+    renderDynamicUI();
+    updateHUD();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>

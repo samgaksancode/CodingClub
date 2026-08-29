@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>반짝반짝 숲의 비밀 대전 (Shining Forest Fighter)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&family=Gamja+Flower&family=Noto+Sans+KR:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Jua', 'Noto Sans KR', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            background-color: #0b132b;
+            overflow: hidden;
+        }
+
+        .font-gamja {
+            font-family: 'Gamja Flower', cursive;
+        }
+
+        /* Magical Glowing Effects */
+        .glow-pink { text-shadow: 0 0 10px rgba(244, 114, 182, 0.8), 0 0 20px rgba(244, 114, 182, 0.4); }
+        .glow-gold { text-shadow: 0 0 10px rgba(251, 191, 36, 0.8), 0 0 20px rgba(251, 191, 36, 0.4); }
+        .glow-cyan { text-shadow: 0 0 10px rgba(56, 189, 248, 0.8), 0 0 20px rgba(56, 189, 248, 0.4); }
+
+        .btn-forest {
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.3), inset 0 2px 0 rgba(255,255,255,0.3);
+        }
+        .btn-forest:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.3);
+        }
+
+        .health-bar-fill {
+            transition: width 0.1s ease-out;
+        }
+        .red-damage-fill {
+            transition: width 0.6s ease-out;
+        }
+
+        .touch-btn {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(6px);
+            border: 1.5px solid rgba(255, 255, 255, 0.3);
+        }
+        .touch-btn:active {
+            background: rgba(255, 255, 255, 0.4);
+            transform: scale(0.92);
+        }
+
+        canvas {
+            image-rendering: auto;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col justify-center items-center text-white relative select-none">
+
+    <!-- GAME CONTAINER -->
+    <div id="game-container" class="relative w-full max-w-5xl h-full max-h-[720px] bg-slate-950 rounded-2xl overflow-hidden border-4 border-amber-300/40 shadow-2xl flex flex-col">
+        
+        <!-- HUD HEADER OVERLAY -->
+        <div id="hud" class="absolute top-0 left-0 right-0 z-10 p-3 md:p-5 flex justify-between items-start pointer-events-none hidden">
+            <!-- Player 1 Status -->
+            <div class="flex-1 flex flex-col items-start max-w-[42%]">
+                <div class="flex items-center gap-2 mb-1">
+                    <span id="p1-icon" class="text-xl">🐦</span>
+                    <span id="p1-name" class="font-bold text-lg md:text-xl text-sky-300 tracking-wider drop-shadow">아기새 룰루</span>
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-sky-900 border border-sky-400 text-sky-200 font-bold">1P</span>
+                </div>
+                <!-- P1 Health Bar -->
+                <div class="w-full h-6 bg-slate-900/90 border-2 border-emerald-400 rounded-lg overflow-hidden relative shadow-md">
+                    <div id="p1-health-red" class="absolute top-0 left-0 bottom-0 bg-rose-700 red-damage-fill w-full"></div>
+                    <div id="p1-health" class="absolute top-0 left-0 bottom-0 bg-gradient-to-r from-emerald-500 to-green-300 health-bar-fill w-full"></div>
+                </div>
+                <!-- P1 Gauge & Round Wins -->
+                <div class="w-full flex justify-between items-center mt-1.5">
+                    <div class="flex gap-1.5" id="p1-wins">
+                        <div class="w-4 h-4 rounded-full border-2 border-amber-300 bg-slate-800"></div>
+                        <div class="w-4 h-4 rounded-full border-2 border-amber-300 bg-slate-800"></div>
+                    </div>
+                    <div class="w-1/2 h-3 bg-slate-900/80 border border-amber-400/60 rounded-full overflow-hidden p-0.5">
+                        <div id="p1-super" class="h-full bg-gradient-to-r from-amber-400 to-yellow-200 rounded-full w-0 transition-all"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Timer & Round Center Box -->
+            <div class="mx-3 flex flex-col items-center">
+                <div id="timer" class="font-bold text-3xl md:text-5xl text-amber-300 glow-gold bg-slate-900/80 border-2 border-amber-400/60 px-4 py-1 rounded-2xl shadow-lg">
+                    99
+                </div>
+                <span id="round-indicator" class="text-xs font-bold text-emerald-200 mt-1 uppercase tracking-widest bg-emerald-950/80 border border-emerald-500/40 px-2.5 py-0.5 rounded-full">ROUND 1</span>
+            </div>
+
+            <!-- Player 2 Status -->
+            <div class="flex-1 flex flex-col items-end max-w-[42%]">
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-rose-900 border border-rose-400 text-rose-200 font-bold">2P</span>
+                    <span id="p2-name" class="font-bold text-lg md:text-xl text-rose-300 tracking-wider drop-shadow">도마뱀 모모</span>
+                    <span id="p2-icon" class="text-xl">🦎</span>
+                </div>
+                <!-- P2 Health Bar -->
+                <div class="w-full h-6 bg-slate-900/90 border-2 border-emerald-400 rounded-lg overflow-hidden relative shadow-md">
+                    <div id="p2-health-red" class="absolute top-0 right-0 bottom-0 bg-rose-700 red-damage-fill w-full"></div>
+                    <div id="p2-health" class="absolute top-0 right-0 bottom-0 bg-gradient-to-l from-emerald-500 to-green-300 health-bar-fill w-full"></div>
+                </div>
+                <!-- P2 Gauge & Round Wins -->
+                <div class="w-full flex justify-between items-center mt-1.5">
+                    <div class="w-1/2 h-3 bg-slate-900/80 border border-amber-400/60 rounded-full overflow-hidden p-0.5">
+                        <div id="p2-super" class="h-full bg-gradient-to-l from-amber-400 to-yellow-200 rounded-full w-0 transition-all"></div>
+                    </div>
+                    <div class="flex gap-1.5" id="p2-wins">
+                        <div class="w-4 h-4 rounded-full border-2 border-amber-300 bg-slate-800"></div>
+                        <div class="w-4 h-4 rounded-full border-2 border-amber-300 bg-slate-800"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Combo Feedback Overlay -->
+        <div id="combo-p1" class="absolute top-28 left-6 font-bold text-3xl text-amber-300 italic opacity-0 transition-opacity pointer-events-none drop-shadow-lg">
+            2 연속 공격!
+        </div>
+        <div id="combo-p2" class="absolute top-28 right-6 font-bold text-3xl text-amber-300 italic opacity-0 transition-opacity pointer-events-none drop-shadow-lg text-right">
+            2 연속 공격!
+        </div>
+
+        <!-- Announcement Text -->
+        <div id="announcement-screen" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-20 hidden">
+            <h1 id="announce-text" class="text-5xl md:text-7xl font-extrabold text-amber-300 glow-gold italic tracking-wider animate-bounce">
+                ROUND 1
+            </h1>
+            <p id="announce-subtext" class="text-2xl md:text-3xl text-white mt-2 font-bold tracking-widest uppercase drop-shadow">
+                준비하세요!
+            </p>
+        </div>
+
+        <!-- Main Game Canvas -->
+        <canvas id="gameCanvas" class="w-full h-full block bg-emerald-950"></canvas>
+
+        <!-- UI OVERLAY SCREENS -->
+        <div id="ui-overlay" class="absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-md flex flex-col justify-center items-center p-6">
+            
+            <!-- MAIN TITLE SCREEN -->
+            <div id="screen-title" class="flex flex-col items-center text-center space-y-6 max-w-lg w-full">
+                <div class="space-y-2">
+                    <span class="text-sm font-bold text-emerald-400 tracking-widest bg-emerald-950/80 px-4 py-1 rounded-full border border-emerald-500/40">✨ 반짝반짝 숲의 비밀 지도 대전 ✨</span>
+                    <h1 class="text-4xl md:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-emerald-300 to-sky-300 glow-gold py-2">
+                        비밀 숲격투 대전
+                    </h1>
+                    <p class="text-slate-300 text-base">동화 속 친구들과 함께하는 신나는 2D 대전 게임!</p>
+                </div>
+
+                <div class="w-full space-y-3 pt-2">
+                    <button id="btn-mode-cpu" class="btn-forest w-full py-3.5 px-6 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 font-bold text-xl rounded-2xl border-2 border-emerald-300 flex items-center justify-center gap-3">
+                        <i class="fa-solid fa-gamepad text-2xl"></i>
+                        <span>1대1 싱글 대전 (vs AI)</span>
+                    </button>
+                    <button id="btn-mode-2v2-cpu" class="btn-forest w-full py-3.5 px-6 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 font-bold text-xl rounded-2xl border-2 border-indigo-300 flex items-center justify-center gap-3">
+                        <i class="fa-solid fa-people-group text-2xl"></i>
+                        <span>2대2 팀 태그 대전 (vs AI)</span>
+                    </button>
+                    <button id="btn-mode-pvp" class="btn-forest w-full py-3.5 px-6 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 font-bold text-xl rounded-2xl border-2 border-amber-300 flex items-center justify-center gap-3">
+                        <i class="fa-solid fa-users text-2xl"></i>
+                        <span>2인 로컬 대전 (2 Players)</span>
+                    </button>
+                    <button id="btn-open-help" class="w-full py-2.5 px-4 bg-slate-800/90 hover:bg-slate-700 font-bold text-base rounded-xl text-slate-300 border border-slate-600 transition">
+                        <i class="fa-solid fa-circle-question mr-2"></i>조작법 및 게임 방법
+                    </button>
+                </div>
+            </div>
+
+            <!-- CHARACTER SELECTION SCREEN -->
+            <div id="screen-char-select" class="hidden flex-col items-center w-full max-w-4xl space-y-4">
+                <div class="text-center">
+                    <h2 id="char-select-title" class="font-bold text-2xl md:text-3xl text-amber-300 tracking-wider">캐릭터를 선택하세요</h2>
+                    <p id="char-select-sub" class="text-xs text-slate-300 mt-1">원하는 숲속 친구를 클릭하세요</p>
+                </div>
+
+                <div id="team-slots-preview" class="w-full flex justify-between items-center bg-slate-900/90 border-2 border-emerald-500/40 rounded-2xl p-3 px-6 hidden">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold text-sky-300">우리 팀:</span>
+                        <div id="slot-p1-1" class="w-11 h-11 rounded-xl border-2 border-sky-400 bg-slate-950 flex items-center justify-center text-xs text-sky-200 font-bold">1P</div>
+                        <div id="slot-p1-2" class="w-11 h-11 rounded-xl border-2 border-sky-400/40 bg-slate-950 flex items-center justify-center text-xs text-slate-500 font-bold">2P</div>
+                    </div>
+                    <span class="font-bold text-amber-300 text-lg">VS</span>
+                    <div class="flex items-center gap-2">
+                        <div id="slot-p2-1" class="w-11 h-11 rounded-xl border-2 border-rose-400 bg-slate-950 flex items-center justify-center text-xs text-rose-200 font-bold">1P</div>
+                        <div id="slot-p2-2" class="w-11 h-11 rounded-xl border-2 border-rose-400/40 bg-slate-950 flex items-center justify-center text-xs text-slate-500 font-bold">2P</div>
+                        <span class="text-xs font-bold text-rose-300">:상대 팀</span>
+                    </div>
+                </div>
+                
+                <!-- Character Grid -->
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-3 w-full max-h-[380px] overflow-y-auto p-1">
+                    <!-- 1. Lulu -->
+                    <div data-char="lulu" class="char-card cursor-pointer bg-slate-900 border-2 border-sky-400/60 hover:border-sky-300 rounded-2xl p-3 flex flex-col items-center transition transform hover:-translate-y-1 hover:shadow-xl hover:shadow-sky-500/30">
+                        <div class="w-16 h-16 rounded-full bg-sky-950 border-2 border-sky-400 flex items-center justify-center mb-2 text-3xl">🐦</div>
+                        <h3 class="font-bold text-lg text-sky-300">아기새 룰루</h3>
+                        <p class="text-[11px] text-sky-200/80 mb-2">바람의 날개짓 / 깃털 풍압</p>
+                        <div class="w-full space-y-0.5 text-[11px] text-slate-300">
+                            <div class="flex justify-between"><span>공격력</span><span class="text-amber-300">★★★☆☆</span></div>
+                            <div class="flex justify-between"><span>스피드</span><span class="text-amber-300">★★★★★</span></div>
+                            <div class="flex justify-between"><span>체 력</span><span class="text-amber-300">★★★☆☆</span></div>
+                        </div>
+                    </div>
+
+                    <!-- 2. Momo -->
+                    <div data-char="momo" class="char-card cursor-pointer bg-slate-900 border-2 border-emerald-400/60 hover:border-emerald-300 rounded-2xl p-3 flex flex-col items-center transition transform hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-500/30">
+                        <div class="w-16 h-16 rounded-full bg-emerald-950 border-2 border-emerald-400 flex items-center justify-center mb-2 text-3xl">🦎</div>
+                        <h3 class="font-bold text-lg text-emerald-300">도마뱀 모모</h3>
+                        <p class="text-[11px] text-emerald-200/80 mb-2">꼬리 휘두르기 / 열매 탄환</p>
+                        <div class="w-full space-y-0.5 text-[11px] text-slate-300">
+                            <div class="flex justify-between"><span>공격력</span><span class="text-amber-300">★★★★☆</span></div>
+                            <div class="flex justify-between"><span>스피드</span><span class="text-amber-300">★★★★☆</span></div>
+                            <div class="flex justify-between"><span>체 력</span><span class="text-amber-300">★★★☆☆</span></div>
+                        </div>
+                    </div>
+
+                    <!-- 3. Coco -->
+                    <div data-char="coco" class="char-card cursor-pointer bg-slate-900 border-2 border-pink-400/60 hover:border-pink-300 rounded-2xl p-3 flex flex-col items-center transition transform hover:-translate-y-1 hover:shadow-xl hover:shadow-pink-500/30">
+                        <div class="w-16 h-16 rounded-full bg-pink-950 border-2 border-pink-400 flex items-center justify-center mb-2 text-3xl">🐰</div>
+                        <h3 class="font-bold text-lg text-pink-300">토끼 코코</h3>
+                        <p class="text-[11px] text-pink-200/80 mb-2">나침반 참격 / 당근 미사일</p>
+                        <div class="w-full space-y-0.5 text-[11px] text-slate-300">
+                            <div class="flex justify-between"><span>공격력</span><span class="text-amber-300">★★★★☆</span></div>
+                            <div class="flex justify-between"><span>스피드</span><span class="text-amber-300">★★★★☆</span></div>
+                            <div class="flex justify-between"><span>체 력</span><span class="text-amber-300">★★★★☆</span></div>
+                        </div>
+                    </div>
+
+                    <!-- 4. Popo -->
+                    <div data-char="popo" class="char-card cursor-pointer bg-slate-900 border-2 border-amber-400/60 hover:border-amber-300 rounded-2xl p-3 flex flex-col items-center transition transform hover:-translate-y-1 hover:shadow-xl hover:shadow-amber-500/30">
+                        <div class="w-16 h-16 rounded-full bg-amber-950 border-2 border-amber-400 flex items-center justify-center mb-2 text-3xl">🐻</div>
+                        <h3 class="font-bold text-lg text-amber-300">꿀곰 포포</h3>
+                        <p class="text-[11px] text-amber-200/80 mb-2">묵직한 펀치 / 꿀단지 파도</p>
+                        <div class="w-full space-y-0.5 text-[11px] text-slate-300">
+                            <div class="flex justify-between"><span>공격력</span><span class="text-amber-300">★★★★★</span></div>
+                            <div class="flex justify-between"><span>스피드</span><span class="text-amber-300">★★☆☆☆</span></div>
+                            <div class="flex justify-between"><span>체 력</span><span class="text-amber-300">★★★★★</span></div>
+                        </div>
+                    </div>
+
+                    <!-- 5. Queen Flutter -->
+                    <div data-char="flutter" class="char-card cursor-pointer bg-slate-900 border-2 border-purple-400/60 hover:border-purple-300 rounded-2xl p-3 flex flex-col items-center transition transform hover:-translate-y-1 hover:shadow-xl hover:shadow-purple-500/30">
+                        <div class="w-16 h-16 rounded-full bg-purple-950 border-2 border-purple-400 flex items-center justify-center mb-2 text-3xl">🦋</div>
+                        <h3 class="font-bold text-lg text-purple-300">무지개 나비</h3>
+                        <p class="text-[11px] text-purple-200/80 mb-2">반짝가루 가일 / 무지개 빔</p>
+                        <div class="w-full space-y-0.5 text-[11px] text-slate-300">
+                            <div class="flex justify-between"><span>공격력</span><span class="text-amber-300">★★★★☆</span></div>
+                            <div class="flex justify-between"><span>스피드</span><span class="text-amber-300">★★★★★</span></div>
+                            <div class="flex justify-between"><span>체 력</span><span class="text-amber-300">★★☆☆☆</span></div>
+                        </div>
+                    </div>
+
+                    <!-- 6. Golem Guardian -->
+                    <div data-char="golem" class="char-card cursor-pointer bg-slate-900 border-2 border-teal-400/60 hover:border-teal-300 rounded-2xl p-3 flex flex-col items-center transition transform hover:-translate-y-1 hover:shadow-xl hover:shadow-teal-500/30">
+                        <div class="w-16 h-16 rounded-full bg-teal-950 border-2 border-teal-400 flex items-center justify-center mb-2 text-3xl">🗿</div>
+                        <h3 class="font-bold text-lg text-teal-300">동굴 골렘</h3>
+                        <p class="text-[11px] text-teal-200/80 mb-2">바위 던지기 / 대지 지진파</p>
+                        <div class="w-full space-y-0.5 text-[11px] text-slate-300">
+                            <div class="flex justify-between"><span>공격력</span><span class="text-amber-300">★★★★★</span></div>
+                            <div class="flex justify-between"><span>스피드</span><span class="text-amber-300">★☆☆☆☆</span></div>
+                            <div class="flex justify-between"><span>체 력</span><span class="text-amber-300">★★★★★</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-4 pt-2">
+                    <button id="btn-back-title" class="px-6 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl border border-slate-600">
+                        뒤로가기
+                    </button>
+                    <button id="btn-confirm-char" class="btn-forest px-8 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xl rounded-xl shadow-lg">
+                        선택 완료!
+                    </button>
+                </div>
+            </div>
+
+            <!-- CONTROLS HELP MODAL -->
+            <div id="modal-help" class="hidden absolute inset-0 z-40 bg-slate-950/95 flex flex-col items-center justify-center p-6 overflow-y-auto">
+                <div class="bg-slate-900 border-2 border-emerald-500/50 rounded-2xl p-6 max-w-xl w-full space-y-6 shadow-2xl">
+                    <h3 class="font-bold text-2xl text-amber-300 border-b border-slate-800 pb-2">🎮 조작법 가이드</h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+                        <!-- P1 Controls -->
+                        <div class="space-y-2 bg-slate-950/60 p-4 rounded-xl border border-sky-500/30">
+                            <h4 class="font-bold text-sky-300 flex items-center gap-2"><span class="px-2 py-0.5 bg-sky-950 border border-sky-400 text-xs rounded-full">1P</span> 키보드</h4>
+                            <ul class="space-y-1 text-slate-200">
+                                <li><strong class="text-white">A / D</strong> : 좌 / 우 이동</li>
+                                <li><strong class="text-white">W</strong> : 점프</li>
+                                <li><strong class="text-white">S</strong> : 숙이기 / 방어</li>
+                                <li><strong class="text-white">J</strong> : 약공격 (펀치/몸통치기)</li>
+                                <li><strong class="text-white">K</strong> : 강공격 (킥/꼬리치기)</li>
+                                <li><strong class="text-white">L</strong> : 특수 발사체 공격</li>
+                                <li><strong class="text-white">U</strong> : 초필살기 (게이지 100%)</li>
+                            </ul>
+                        </div>
+
+                        <!-- P2 Controls -->
+                        <div class="space-y-2 bg-slate-950/60 p-4 rounded-xl border border-rose-500/30">
+                            <h4 class="font-bold text-rose-300 flex items-center gap-2"><span class="px-2 py-0.5 bg-rose-950 border border-rose-400 text-xs rounded-full">2P</span> 키보드</h4>
+                            <ul class="space-y-1 text-slate-200">
+                                <li><strong class="text-white">← / →</strong> : 좌 / 우 이동</li>
+                                <li><strong class="text-white">↑</strong> : 점프</li>
+                                <li><strong class="text-white">↓</strong> : 숙이기 / 방어</li>
+                                <li><strong class="text-white">Numpad 1</strong> : 약공격</li>
+                                <li><strong class="text-white">Numpad 2</strong> : 강공격</li>
+                                <li><strong class="text-white">Numpad 3</strong> : 특수 발사체</li>
+                                <li><strong class="text-white">Numpad 0</strong> : 초필살기</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-1">
+                        <p>💡 <strong>방어 팁:</strong> 적의 반대쪽 방향을 누르거나 S(아래) 키를 누르면 방어 자세를 취합니다.</p>
+                        <p>💡 상대에게 공격을 성공하거나 맞으면 필살기 게이지가 차오릅니다!</p>
+                    </div>
+
+                    <button id="btn-close-help" class="w-full py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-xl transition">
+                        확인 완료
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MOBILE TOUCH VIRTUAL GAMEPAD -->
+        <div id="touch-controls" class="absolute bottom-4 left-0 right-0 z-20 flex justify-between px-4 pointer-events-none md:hidden hidden">
+            <!-- Left D-pad -->
+            <div class="grid grid-cols-3 gap-1 w-36 h-36 pointer-events-auto">
+                <div></div>
+                <button id="t-up" class="touch-btn rounded-t-xl flex items-center justify-center text-xl text-white"><i class="fa-solid fa-arrow-up"></i></button>
+                <div></div>
+                <button id="t-left" class="touch-btn rounded-l-xl flex items-center justify-center text-xl text-white"><i class="fa-solid fa-arrow-left"></i></button>
+                <button id="t-down" class="touch-btn flex items-center justify-center text-xl text-white"><i class="fa-solid fa-arrow-down"></i></button>
+                <button id="t-right" class="touch-btn rounded-r-xl flex items-center justify-center text-xl text-white"><i class="fa-solid fa-arrow-right"></i></button>
+            </div>
+
+            <!-- Right Action Buttons -->
+            <div class="grid grid-cols-2 gap-2 w-40 h-36 pointer-events-auto">
+                <button id="t-punch" class="touch-btn rounded-full bg-sky-600/50 text-white font-bold flex items-center justify-center">약공격</button>
+                <button id="t-kick" class="touch-btn rounded-full bg-emerald-600/50 text-white font-bold flex items-center justify-center">강공격</button>
+                <button id="t-special" class="touch-btn rounded-full bg-amber-600/50 text-white font-bold flex items-center justify-center">특수기</button>
+                <button id="t-super" class="touch-btn rounded-full bg-purple-600/50 text-white font-bold flex items-center justify-center text-xs">필살기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN GAME LOGIC SCRIPT -->
+    <script>
+        // Web Audio Synthesizer Engine
+        const audio = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+            playHit(type) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                if (type === 'punch') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(240, now);
+                    osc.frequency.exponentialRampToValueAtTime(60, now + 0.12);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } else if (type === 'kick') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.exponentialRampToValueAtTime(40, now + 0.18);
+                    gain.gain.setValueAtTime(0.4, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                } else if (type === 'block') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(350, now);
+                    osc.frequency.exponentialRampToValueAtTime(180, now + 0.08);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'special') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(500, now);
+                    osc.frequency.exponentialRampToValueAtTime(150, now + 0.28);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+                    osc.start(now);
+                    osc.stop(now + 0.28);
+                }
+            },
+            playSuper() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.exponentialRampToValueAtTime(800, now + 0.45);
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.45);
+            }
+        };
+
+        // CHARACTER DATA
+        const CHARACTERS = {
+            lulu: {
+                name: '아기새 룰루',
+                icon: '🐦',
+                color: '#38bdf8',
+                secColor: '#7dd3fc',
+                speed: 7.2,
+                power: 1.0,
+                maxHp: 100,
+                projectileType: 'feather'
+            },
+            momo: {
+                name: '도마뱀 모모',
+                icon: '🦎',
+                color: '#10b981',
+                secColor: '#6ee7b7',
+                speed: 6.5,
+                power: 1.15,
+                maxHp: 105,
+                projectileType: 'berry'
+            },
+            coco: {
+                name: '토끼 코코',
+                icon: '🐰',
+                color: '#f472b6',
+                secColor: '#fbcfe8',
+                speed: 6.8,
+                power: 1.1,
+                maxHp: 100,
+                projectileType: 'carrot'
+            },
+            popo: {
+                name: '꿀곰 포포',
+                icon: '🐻',
+                color: '#f59e0b',
+                secColor: '#fde68a',
+                speed: 4.8,
+                power: 1.45,
+                maxHp: 125,
+                projectileType: 'honey'
+            },
+            flutter: {
+                name: '무지개 나비',
+                icon: '🦋',
+                color: '#c084fc',
+                secColor: '#e9d5ff',
+                speed: 7.5,
+                power: 1.05,
+                maxHp: 90,
+                projectileType: 'sparkle'
+            },
+            golem: {
+                name: '동굴 골렘',
+                icon: '🗿',
+                color: '#14b8a6',
+                secColor: '#99f6e4',
+                speed: 4.2,
+                power: 1.5,
+                maxHp: 135,
+                projectileType: 'rock'
+            }
+        };
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const container = document.getElementById('game-container');
+            if (container) {
+                canvas.width = container.clientWidth;
+                canvas.height = container.clientHeight;
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        let gameMode = 'cpu';
+        let p1SelectedChar = 'lulu';
+        let p2SelectedChar = 'momo';
+        
+        let p1Team = ['lulu', 'coco'];
+        let p2Team = ['momo', 'popo'];
+        let p1ActiveIdx = 0;
+        let p2ActiveIdx = 0;
+        let teamSelectStep = 0;
+
+        let gameState = 'title';
+        let roundTime = 99;
+        let timerInterval = null;
+        let roundCount = 1;
+        let p1Wins = 0;
+        let p2Wins = 0;
+
+        let particles = [];
+        let projectiles = [];
+        let screenShake = 0;
+
+        // FIGHTER CLASS
+        class Fighter {
+            constructor(x, isPlayer1, charKey) {
+                this.isPlayer1 = isPlayer1;
+                this.charKey = charKey;
+                this.config = CHARACTERS[charKey];
+                
+                this.width = 65;
+                this.height = 125;
+                this.x = x;
+                this.y = canvas.height - 180;
+                this.vx = 0;
+                this.vy = 0;
+                this.isGrounded = true;
+
+                this.maxHp = this.config.maxHp;
+                this.hp = this.maxHp;
+                this.superMeter = 0;
+                this.facing = isPlayer1 ? 1 : -1;
+
+                this.isAttacking = false;
+                this.attackType = null;
+                this.attackFrame = 0;
+                this.isBlocking = false;
+                this.isCrouching = false;
+                this.isHurt = false;
+                this.hurtTimer = 0;
+                this.isKnockedDown = false;
+                
+                this.comboCount = 0;
+                this.comboResetTimer = 0;
+
+                this.attackBox = { x: 0, y: 0, w: 0, h: 0 };
+            }
+
+            reset(x) {
+                this.x = x;
+                this.y = canvas.height - 180;
+                this.vx = 0;
+                this.vy = 0;
+                this.hp = this.maxHp;
+                this.isAttacking = false;
+                this.isBlocking = false;
+                this.isHurt = false;
+                this.isKnockedDown = false;
+                this.facing = this.isPlayer1 ? 1 : -1;
+                this.comboCount = 0;
+            }
+
+            update(opponent) {
+                this.vy += 0.8;
+                this.x += this.vx;
+                this.y += this.vy;
+
+                const groundY = canvas.height - 180;
+                if (this.y >= groundY) {
+                    this.y = groundY;
+                    this.vy = 0;
+                    this.isGrounded = true;
+                    if (this.isKnockedDown && this.hurtTimer <= 0) {
+                        this.isKnockedDown = false;
+                    }
+                } else {
+                    this.isGrounded = false;
+                }
+
+                if (this.x < 30) this.x = 30;
+                if (this.x > canvas.width - 30 - this.width) this.x = canvas.width - 30 - this.width;
+
+                if (!this.isAttacking && !this.isHurt) {
+                    this.facing = (this.x + this.width / 2 < opponent.x + opponent.width / 2) ? 1 : -1;
+                }
+
+                if (this.isAttacking) {
+                    this.attackFrame++;
+                    this.updateAttackBox();
+
+                    if (this.attackFrame > 20) {
+                        this.isAttacking = false;
+                        this.attackFrame = 0;
+                        this.attackType = null;
+                    }
+                }
+
+                if (this.hurtTimer > 0) {
+                    this.hurtTimer--;
+                    if (this.hurtTimer <= 0) {
+                        this.isHurt = false;
+                    }
+                }
+
+                if (this.comboResetTimer > 0) {
+                    this.comboResetTimer--;
+                    if (this.comboResetTimer <= 0) {
+                        this.comboCount = 0;
+                        updateComboUI(this.isPlayer1, 0);
+                    }
+                }
+            }
+
+            updateAttackBox() {
+                const reach = this.attackType === 'kick' ? 75 : 55;
+                if (this.facing === 1) {
+                    this.attackBox = {
+                        x: this.x + this.width,
+                        y: this.isCrouching ? this.y + 40 : this.y + 20,
+                        w: reach,
+                        h: 40
+                    };
+                } else {
+                    this.attackBox = {
+                        x: this.x - reach,
+                        y: this.isCrouching ? this.y + 40 : this.y + 20,
+                        w: reach,
+                        h: 40
+                    };
+                }
+            }
+
+            attack(type) {
+                if (this.isAttacking || this.isHurt || this.isKnockedDown) return;
+
+                if (type === 'super' && this.superMeter < 100) return;
+
+                this.isAttacking = true;
+                this.attackType = type;
+                this.attackFrame = 0;
+
+                if (type === 'super') {
+                    this.superMeter = 0;
+                    audio.playSuper();
+                    createSuperFlashEffect(this.x + this.width / 2, this.y + this.height / 2);
+                } else if (type === 'special') {
+                    audio.playHit('special');
+                    const projVx = this.facing * 9.5;
+                    projectiles.push(new Projectile(
+                        this.facing === 1 ? this.x + this.width + 10 : this.x - 30,
+                        this.y + 35,
+                        projVx,
+                        this.config.color,
+                        this.config.projectileType,
+                        this.isPlayer1
+                    ));
+                } else {
+                    audio.playHit(type);
+                }
+            }
+
+            takeDamage(damage, isBlocking, attackType) {
+                if (this.isKnockedDown) return;
+
+                if (isBlocking) {
+                    const blockedDamage = damage * 0.15;
+                    this.hp = Math.max(0, this.hp - blockedDamage);
+                    audio.playHit('block');
+                    createHitParticles(this.x + this.width / 2, this.y + 40, '#fde68a', 6);
+                } else {
+                    this.hp = Math.max(0, this.hp - damage);
+                    this.isHurt = true;
+                    this.hurtTimer = attackType === 'super' ? 35 : 18;
+                    this.superMeter = Math.min(100, this.superMeter + 12);
+
+                    if (attackType === 'super' || attackType === 'kick') {
+                        this.isKnockedDown = true;
+                        this.vy = -7;
+                        this.vx = this.facing === 1 ? -6 : 6;
+                    }
+
+                    screenShake = attackType === 'super' ? 15 : 6;
+                    audio.playHit(attackType === 'kick' ? 'kick' : 'punch');
+                    createHitParticles(this.x + this.width / 2, this.y + 40, this.config.color, 12);
+                }
+            }
+
+            draw(ctx) {
+                ctx.save();
+
+                const centerX = this.x + this.width / 2;
+                const dir = this.facing;
+
+                // Ground Shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+                ctx.beginPath();
+                ctx.ellipse(centerX, canvas.height - 170, 30, 9, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                let renderY = this.y;
+                ctx.translate(centerX, renderY + this.height / 2);
+
+                if (this.isKnockedDown) {
+                    ctx.rotate((dir * -75 * Math.PI) / 180);
+                } else if (this.isHurt) {
+                    ctx.rotate((dir * -20 * Math.PI) / 180);
+                }
+
+                ctx.translate(-centerX, -(renderY + this.height / 2));
+
+                const crouchOffset = this.isCrouching ? 25 : 0;
+                const headY = renderY + 28 + crouchOffset;
+                const bodyY = headY + 24;
+                const feetY = renderY + this.height;
+
+                const mainColor = this.config.color;
+                const secColor = this.config.secColor;
+
+                ctx.shadowColor = mainColor;
+                ctx.shadowBlur = this.isAttacking || this.superMeter >= 100 ? 16 : 4;
+
+                // Feet/Legs
+                ctx.fillStyle = mainColor;
+                ctx.fillRect(centerX - 16, feetY - 12, 12, 12);
+                ctx.fillRect(centerX + 4, feetY - 12, 12, 12);
+
+                // Body
+                ctx.beginPath();
+                ctx.roundRect(centerX - 22, bodyY - 10, 44, 48, 16);
+                ctx.fill();
+
+                // Belly / Chest Pattern
+                ctx.fillStyle = secColor;
+                ctx.beginPath();
+                ctx.ellipse(centerX, bodyY + 12, 14, 18, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Character Head
+                ctx.fillStyle = mainColor;
+                ctx.beginPath();
+                ctx.arc(centerX, headY, 24, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Character Specific Ears / Wings / Horns
+                if (this.charKey === 'lulu') {
+                    // Blue Wings
+                    ctx.fillStyle = secColor;
+                    ctx.beginPath();
+                    ctx.ellipse(centerX - dir * 26, bodyY, 16, 8, dir * 0.4, 0, Math.PI * 2);
+                    ctx.fill();
+                    // Beak
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.beginPath();
+                    ctx.polygon && ctx.polygon();
+                    ctx.arc(centerX + dir * 18, headY + 2, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (this.charKey === 'momo') {
+                    // Lizard Tail
+                    ctx.strokeStyle = mainColor;
+                    ctx.lineWidth = 12;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(centerX - dir * 16, bodyY + 18);
+                    ctx.quadraticCurveTo(centerX - dir * 45, bodyY + 25, centerX - dir * 35, bodyY + 5);
+                    ctx.stroke();
+                } else if (this.charKey === 'coco') {
+                    // Long Rabbit Ears
+                    ctx.fillStyle = mainColor;
+                    ctx.beginPath();
+                    ctx.ellipse(centerX - 8, headY - 32, 7, 20, -0.2, 0, Math.PI * 2);
+                    ctx.ellipse(centerX + 8, headY - 32, 7, 20, 0.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = secColor;
+                    ctx.beginPath();
+                    ctx.ellipse(centerX - 8, headY - 32, 4, 14, -0.2, 0, Math.PI * 2);
+                    ctx.ellipse(centerX + 8, headY - 32, 4, 14, 0.2, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (this.charKey === 'popo') {
+                    // Bear Round Ears
+                    ctx.fillStyle = mainColor;
+                    ctx.beginPath();
+                    ctx.arc(centerX - 18, headY - 18, 10, 0, Math.PI * 2);
+                    ctx.arc(centerX + 18, headY - 18, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (this.charKey === 'flutter') {
+                    // Butterfly Wings
+                    ctx.fillStyle = '#f472b6';
+                    ctx.beginPath();
+                    ctx.ellipse(centerX - dir * 25, bodyY - 10, 20, 14, 0.3, 0, Math.PI * 2);
+                    ctx.ellipse(centerX - dir * 25, bodyY + 12, 14, 10, -0.3, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (this.charKey === 'golem') {
+                    // Stone Crown
+                    ctx.fillStyle = '#0d9488';
+                    ctx.fillRect(centerX - 16, headY - 28, 32, 8);
+                }
+
+                // Eyes
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(centerX + dir * 8, headY - 2, 4, 0, Math.PI * 2);
+                ctx.arc(centerX + dir * 18, headY - 2, 4, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Cute Cheek blush
+                ctx.fillStyle = '#f43f5e';
+                ctx.globalAlpha = 0.5;
+                ctx.beginPath();
+                ctx.arc(centerX + dir * 6, headY + 6, 4, 0, Math.PI * 2);
+                ctx.arc(centerX + dir * 20, headY + 6, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+
+                // Hands / Attack Effects
+                ctx.fillStyle = mainColor;
+                if (this.isAttacking && this.attackType === 'punch') {
+                    ctx.beginPath();
+                    ctx.arc(centerX + dir * 45, headY + 4, 14, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (this.isAttacking && this.attackType === 'kick') {
+                    ctx.beginPath();
+                    ctx.arc(centerX + dir * 55, feetY - 20, 16, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (this.isBlocking) {
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.arc(centerX + dir * 18, headY, 26, -Math.PI / 2, Math.PI / 2);
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            }
+        }
+
+        // PROJECTILE CLASS
+        class Projectile {
+            constructor(x, y, vx, color, type, isPlayer1) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.radius = 18;
+                this.color = color;
+                this.type = type;
+                this.isPlayer1 = isPlayer1;
+                this.active = true;
+            }
+
+            update() {
+                this.x += this.vx;
+                if (this.x < 0 || this.x > canvas.width) {
+                    this.active = false;
+                }
+                if (Math.random() > 0.3) {
+                    particles.push(new Particle(this.x, this.y, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, this.color, 12));
+                }
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 15;
+                ctx.fillStyle = this.color;
+
+                if (this.type === 'carrot') {
+                    ctx.fillStyle = '#f97316';
+                    ctx.beginPath();
+                    ctx.ellipse(this.x, this.y, 18, 9, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (this.type === 'berry') {
+                    ctx.fillStyle = '#e11d48';
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 16, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (this.type === 'honey') {
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 18, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, vx, vy, color, size = 8) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.color = color;
+                this.size = size;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.04 + 0.02;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= this.decay;
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.life);
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size / 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function createHitParticles(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 8 + 2;
+                particles.push(new Particle(
+                    x, y,
+                    Math.cos(angle) * speed,
+                    Math.sin(angle) * speed,
+                    color,
+                    Math.random() * 8 + 4
+                ));
+            }
+        }
+
+        function createSuperFlashEffect(x, y) {
+            for (let i = 0; i < 35; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 12 + 4;
+                particles.push(new Particle(
+                    x, y,
+                    Math.cos(angle) * speed,
+                    Math.sin(angle) * speed,
+                    '#fbbf24',
+                    12
+                ));
+            }
+        }
+
+        let player1 = new Fighter(180, true, 'lulu');
+        let player2 = new Fighter(600, false, 'momo');
+
+        const keys = {};
+
+        window.addEventListener('keydown', (e) => {
+            audio.init();
+            keys[e.code] = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        function processInputs() {
+            if (gameState !== 'playing') return;
+
+            // Player 1 Controls
+            player1.vx = 0;
+            player1.isCrouching = false;
+            player1.isBlocking = false;
+
+            if (keys['KeyA']) {
+                player1.vx = -player1.config.speed;
+                if (player1.facing === 1) player1.isBlocking = true;
+            }
+            if (keys['KeyD']) {
+                player1.vx = player1.config.speed;
+                if (player1.facing === -1) player1.isBlocking = true;
+            }
+            if (keys['KeyS']) {
+                player1.isCrouching = true;
+                player1.vx = 0;
+                player1.isBlocking = true;
+            }
+            if (keys['KeyW'] && player1.isGrounded) {
+                player1.vy = -16;
+                player1.isGrounded = false;
+            }
+
+            if (keys['KeyJ']) player1.attack('punch');
+            if (keys['KeyK']) player1.attack('kick');
+            if (keys['KeyL']) player1.attack('special');
+            if (keys['KeyU']) player1.attack('super');
+
+            // Player 2 Controls
+            if (gameMode === 'pvp') {
+                player2.vx = 0;
+                player2.isCrouching = false;
+                player2.isBlocking = false;
+
+                if (keys['ArrowLeft']) {
+                    player2.vx = -player2.config.speed;
+                    if (player2.facing === 1) player2.isBlocking = true;
+                }
+                if (keys['ArrowRight']) {
+                    player2.vx = player2.config.speed;
+                    if (player2.facing === -1) player2.isBlocking = true;
+                }
+                if (keys['ArrowDown']) {
+                    player2.isCrouching = true;
+                    player2.vx = 0;
+                    player2.isBlocking = true;
+                }
+                if (keys['ArrowUp'] && player2.isGrounded) {
+                    player2.vy = -16;
+                    player2.isGrounded = false;
+                }
+
+                if (keys['Numpad1'] || keys['Digit1']) player2.attack('punch');
+                if (keys['Numpad2'] || keys['Digit2']) player2.attack('kick');
+                if (keys['Numpad3'] || keys['Digit3']) player2.attack('special');
+                if (keys['Numpad0'] || keys['Digit0']) player2.attack('super');
+            } else {
+                updateCPUAI();
+            }
+        }
+
+        // CPU Artificial Intelligence Logic
+        let aiDecisionTimer = 0;
+        function updateCPUAI() {
+            if (player2.isHurt || player2.isKnockedDown) return;
+
+            aiDecisionTimer++;
+            const dist = Math.abs((player1.x + player1.width / 2) - (player2.x + player2.width / 2));
+
+            if (aiDecisionTimer % 14 === 0) {
+                player2.vx = 0;
+                player2.isBlocking = false;
+
+                if (dist > 180) {
+                    player2.vx = player2.x < player1.x ? player2.config.speed : -player2.config.speed;
+                    if (Math.random() < 0.28) player2.attack('special');
+                } else if (dist <= 180 && dist > 70) {
+                    if (Math.random() < 0.45) {
+                        player2.attack(Math.random() > 0.5 ? 'kick' : 'punch');
+                    } else if (Math.random() < 0.2) {
+                        player2.isBlocking = true;
+                    } else if (player2.superMeter >= 100) {
+                        player2.attack('super');
+                    }
+                } else if (dist <= 70) {
+                    if (player1.isAttacking && Math.random() < 0.6) {
+                        player2.isBlocking = true;
+                    } else {
+                        player2.attack('punch');
+                    }
+                }
+            }
+        }
+
+        function checkCollisions() {
+            [player1, player2].forEach((attacker) => {
+                const defender = attacker === player1 ? player2 : player1;
+
+                if (attacker.isAttacking && attacker.attackFrame === 8) {
+                    const ab = attacker.attackBox;
+                    const db = {
+                        x: defender.x,
+                        y: defender.isCrouching ? defender.y + defender.height * 0.3 : defender.y,
+                        w: defender.width,
+                        h: defender.isCrouching ? defender.height * 0.7 : defender.height
+                    };
+
+                    if (ab.x < db.x + db.w &&
+                        ab.x + ab.w > db.x &&
+                        ab.y < db.y + db.h &&
+                        ab.y + ab.h > db.y) {
+                        
+                        let baseDamage = attacker.attackType === 'super' ? 36 : (attacker.attackType === 'kick' ? 14 : 9);
+                        baseDamage *= attacker.config.power;
+
+                        defender.takeDamage(baseDamage, defender.isBlocking, attacker.attackType);
+                        attacker.superMeter = Math.min(100, attacker.superMeter + 10);
+
+                        attacker.comboCount++;
+                        attacker.comboResetTimer = 90;
+                        updateComboUI(attacker.isPlayer1, attacker.comboCount);
+                    }
+                }
+            });
+
+            projectiles.forEach((p) => {
+                if (!p.active) return;
+
+                const defender = p.isPlayer1 ? player2 : player1;
+                const attacker = p.isPlayer1 ? player1 : player2;
+
+                const db = {
+                    x: defender.x,
+                    y: defender.y,
+                    w: defender.width,
+                    h: defender.height
+                };
+
+                if (p.x >= db.x && p.x <= db.x + db.w && p.y >= db.y && p.y <= db.y + db.h) {
+                    p.active = false;
+                    defender.takeDamage(16 * attacker.config.power, defender.isBlocking, 'special');
+                    attacker.superMeter = Math.min(100, attacker.superMeter + 15);
+                    createHitParticles(p.x, p.y, p.color, 15);
+                }
+            });
+
+            const overlap = (player1.x + player1.width) - player2.x;
+            if (overlap > 0 && player1.x < player2.x) {
+                player1.x -= overlap / 2;
+                player2.x += overlap / 2;
+            }
+        }
+
+        function updateUI() {
+            const p1HpPercent = Math.max(0, (player1.hp / player1.maxHp) * 100);
+            const p2HpPercent = Math.max(0, (player2.hp / player2.maxHp) * 100);
+
+            document.getElementById('p1-health').style.width = `${p1HpPercent}%`;
+            document.getElementById('p2-health').style.width = `${p2HpPercent}%`;
+
+            setTimeout(() => {
+                document.getElementById('p1-health-red').style.width = `${p1HpPercent}%`;
+                document.getElementById('p2-health-red').style.width = `${p2HpPercent}%`;
+            }, 200);
+
+            document.getElementById('p1-super').style.width = `${player1.superMeter}%`;
+            document.getElementById('p2-super').style.width = `${player2.superMeter}%`;
+        }
+
+        function updateComboUI(isPlayer1, count) {
+            const el = document.getElementById(isPlayer1 ? 'combo-p1' : 'combo-p2');
+            if (count > 1) {
+                el.textContent = `${count} 히트 콤보!`;
+                el.style.opacity = '1';
+            } else {
+                el.style.opacity = '0';
+            }
+        }
+
+        function startRound() {
+            gameState = 'round_start';
+            roundTime = 99;
+            document.getElementById('timer').textContent = roundTime;
+            document.getElementById('round-indicator').textContent = `ROUND ${roundCount}`;
+
+            player1.reset(180);
+            player2.reset(canvas.width - 240);
+
+            const screen = document.getElementById('announcement-screen');
+            const title = document.getElementById('announce-text');
+            const sub = document.getElementById('announce-subtext');
+
+            screen.classList.remove('hidden');
+            title.textContent = `ROUND ${roundCount}`;
+            sub.textContent = '준비하세요...';
+
+            setTimeout(() => {
+                sub.textContent = '시작!';
+                setTimeout(() => {
+                    screen.classList.add('hidden');
+                    gameState = 'playing';
+                    startTimer();
+                }, 800);
+            }, 1000);
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (gameState === 'playing') {
+                    roundTime--;
+                    document.getElementById('timer').textContent = roundTime;
+
+                    if (roundTime <= 0) {
+                        endRound('timeout');
+                    }
+                }
+            }, 1000);
+        }
+
+        function checkMatchWinner() {
+            if (player1.hp <= 0) {
+                if ((gameMode === '2v2_cpu' || gameMode === '2v2_pvp') && p1ActiveIdx < p1Team.length - 1) {
+                    p1ActiveIdx++;
+                    triggerTagIn(true);
+                    return;
+                }
+                endRound('p2');
+            } else if (player2.hp <= 0) {
+                if ((gameMode === '2v2_cpu' || gameMode === '2v2_pvp') && p2ActiveIdx < p2Team.length - 1) {
+                    p2ActiveIdx++;
+                    triggerTagIn(false);
+                    return;
+                }
+                endRound('p1');
+            }
+        }
+
+        function triggerTagIn(isPlayer1) {
+            const screen = document.getElementById('announcement-screen');
+            const title = document.getElementById('announce-text');
+            const sub = document.getElementById('announce-subtext');
+
+            screen.classList.remove('hidden');
+            title.textContent = '태그 교체!';
+            
+            if (isPlayer1) {
+                const newChar = p1Team[p1ActiveIdx];
+                sub.textContent = `${CHARACTERS[newChar].name} 출격!`;
+                player1 = new Fighter(180, true, newChar);
+                document.getElementById('p1-name').textContent = CHARACTERS[newChar].name;
+                document.getElementById('p1-icon').textContent = CHARACTERS[newChar].icon;
+            } else {
+                const newChar = p2Team[p2ActiveIdx];
+                sub.textContent = `${CHARACTERS[newChar].name} 출격!`;
+                player2 = new Fighter(canvas.width - 240, false, newChar);
+                document.getElementById('p2-name').textContent = CHARACTERS[newChar].name;
+                document.getElementById('p2-icon').textContent = CHARACTERS[newChar].icon;
+            }
+
+            setTimeout(() => {
+                screen.classList.add('hidden');
+            }, 1200);
+        }
+
+        function endRound(winner) {
+            clearInterval(timerInterval);
+            gameState = 'round_end';
+
+            const screen = document.getElementById('announcement-screen');
+            const title = document.getElementById('announce-text');
+            const sub = document.getElementById('announce-subtext');
+
+            screen.classList.remove('hidden');
+
+            if (winner === 'timeout') {
+                title.textContent = '시간 종료!';
+                if (player1.hp > player2.hp) winner = 'p1';
+                else if (player2.hp > player1.hp) winner = 'p2';
+                else winner = 'draw';
+            } else {
+                title.textContent = 'K.O.!';
+            }
+
+            if (winner === 'p1') {
+                p1Wins++;
+                sub.textContent = `${player1.config.name} 승리!`;
+            } else if (winner === 'p2') {
+                p2Wins++;
+                sub.textContent = `${player2.config.name} 승리!`;
+            } else {
+                sub.textContent = '무승부!';
+            }
+
+            updateWinsUI();
+
+            setTimeout(() => {
+                if (p1Wins >= 2 || p2Wins >= 2) {
+                    title.textContent = '최종 우승!';
+                    sub.textContent = `✨ ${p1Wins >= 2 ? player1.config.name : player2.config.name} ✨`;
+                    setTimeout(() => {
+                        returnToTitle();
+                    }, 3000);
+                } else {
+                    roundCount++;
+                    startRound();
+                }
+            }, 2200);
+        }
+
+        function updateWinsUI() {
+            const p1Dots = document.getElementById('p1-wins').children;
+            const p2Dots = document.getElementById('p2-wins').children;
+
+            for (let i = 0; i < 2; i++) {
+                p1Dots[i].className = i < p1Wins ? 'w-4 h-4 rounded-full bg-amber-400 border-2 border-amber-300 glow-gold' : 'w-4 h-4 rounded-full border-2 border-amber-300 bg-slate-800';
+                p2Dots[i].className = i < p2Wins ? 'w-4 h-4 rounded-full bg-amber-400 border-2 border-amber-300 glow-gold' : 'w-4 h-4 rounded-full border-2 border-amber-300 bg-slate-800';
+            }
+        }
+
+        function returnToTitle() {
+            gameState = 'title';
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('announcement-screen').classList.add('hidden');
+            document.getElementById('ui-overlay').classList.remove('hidden');
+            document.getElementById('screen-title').classList.remove('hidden');
+            document.getElementById('screen-char-select').classList.add('hidden');
+            document.getElementById('touch-controls').classList.add('hidden');
+        }
+
+        function drawStageBackground() {
+            // Magical Forest & Rainbow Waterfall Background
+            const bgGradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            bgGradient.addColorStop(0, '#0284c7');
+            bgGradient.addColorStop(0.5, '#0d9488');
+            bgGradient.addColorStop(1, '#064e3b');
+            ctx.fillStyle = bgGradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Waterfall Stream in background
+            ctx.fillStyle = 'rgba(186, 230, 253, 0.3)';
+            ctx.fillRect(canvas.width / 2 - 60, 0, 120, canvas.height - 180);
+
+            // Rainbow Arc Effect
+            ctx.save();
+            ctx.lineWidth = 6;
+            const rainbowColors = ['#f43f5e', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#c084fc'];
+            rainbowColors.forEach((color, i) => {
+                ctx.strokeStyle = color;
+                ctx.beginPath();
+                ctx.arc(canvas.width / 2, canvas.height - 180, 220 + i * 7, Math.PI, 0);
+                ctx.stroke();
+            });
+            ctx.restore();
+
+            // Stage Floor
+            const floorY = canvas.height - 180;
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(0, floorY, canvas.width, 180);
+
+            // Decorative Grass and Flowers
+            ctx.fillStyle = '#fef08a';
+            for (let x = 40; x < canvas.width; x += 80) {
+                ctx.beginPath();
+                ctx.arc(x, floorY + 12, 5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function gameLoop() {
+            ctx.save();
+            if (screenShake > 0) {
+                const sx = (Math.random() - 0.5) * screenShake;
+                const sy = (Math.random() - 0.5) * screenShake;
+                ctx.translate(sx, sy);
+                screenShake *= 0.85;
+                if (screenShake < 0.5) screenShake = 0;
+            }
+
+            drawStageBackground();
+
+            if (gameState === 'playing' || gameState === 'round_start' || gameState === 'round_end') {
+                processInputs();
+
+                player1.update(player2);
+                player2.update(player1);
+
+                if (gameState === 'playing') {
+                    checkCollisions();
+                    checkMatchWinner();
+                }
+
+                projectiles = projectiles.filter(p => p.active);
+                projectiles.forEach(p => {
+                    p.update();
+                    p.draw(ctx);
+                });
+
+                player1.draw(ctx);
+                player2.draw(ctx);
+
+                particles = particles.filter(p => p.life > 0);
+                particles.forEach(p => {
+                    p.update();
+                    p.draw(ctx);
+                });
+
+                updateUI();
+            }
+
+            ctx.restore();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // MENU HANDLERS
+        let selectingPlayer = 1;
+
+        document.getElementById('btn-mode-cpu').addEventListener('click', () => {
+            audio.init();
+            gameMode = 'cpu';
+            showCharSelect();
+        });
+
+        document.getElementById('btn-mode-2v2-cpu').addEventListener('click', () => {
+            audio.init();
+            gameMode = '2v2_cpu';
+            showCharSelect();
+        });
+
+        document.getElementById('btn-mode-pvp').addEventListener('click', () => {
+            audio.init();
+            gameMode = 'pvp';
+            showCharSelect();
+        });
+
+        function showCharSelect() {
+            teamSelectStep = 0;
+            p1Team = [];
+            p2Team = [];
+
+            const preview = document.getElementById('team-slots-preview');
+            if (gameMode.startsWith('2v2')) {
+                preview.classList.remove('hidden');
+                preview.classList.add('flex');
+            } else {
+                preview.classList.add('hidden');
+            }
+
+            updateCharSelectTitle();
+
+            document.getElementById('screen-title').classList.add('hidden');
+            document.getElementById('screen-char-select').classList.remove('hidden');
+            document.getElementById('screen-char-select').classList.add('flex');
+            highlightCard('lulu');
+        }
+
+        function updateCharSelectTitle() {
+            const titleEl = document.getElementById('char-select-title');
+            const subEl = document.getElementById('char-select-sub');
+
+            if (gameMode.startsWith('2v2')) {
+                const stepNames = [
+                    { title: '우리팀 첫번째 파이터 선택', sub: 'P1 선발 캐릭터를 선택하세요', color: 'text-sky-300' },
+                    { title: '우리팀 두번째 파이터 선택', sub: 'P1 태그 캐릭터를 선택하세요', color: 'text-sky-300' },
+                    { title: '상대팀 첫번째 파이터 선택', sub: '상대팀 선발 캐릭터를 선택하세요', color: 'text-rose-300' },
+                    { title: '상대팀 두번째 파이터 선택', sub: '상대팀 태그 캐릭터를 선택하세요', color: 'text-rose-300' }
+                ];
+                const cur = stepNames[teamSelectStep];
+                titleEl.textContent = cur.title;
+                titleEl.className = `font-bold text-2xl md:text-3xl ${cur.color} tracking-wider`;
+                subEl.textContent = cur.sub;
+                updateTeamSlotsUI();
+            } else if (gameMode === 'pvp') {
+                if (selectingPlayer === 1) {
+                    titleEl.textContent = '1P: 캐릭터를 선택하세요';
+                    titleEl.className = 'font-bold text-2xl md:text-3xl text-sky-300 tracking-wider';
+                    subEl.textContent = 'Player 1의 캐릭터를 선택하세요';
+                } else {
+                    titleEl.textContent = '2P: 캐릭터를 선택하세요';
+                    titleEl.className = 'font-bold text-2xl md:text-3xl text-rose-300 tracking-wider';
+                    subEl.textContent = 'Player 2의 캐릭터를 선택하세요';
+                }
+            } else {
+                titleEl.textContent = '캐릭터를 선택하세요';
+                titleEl.className = 'font-bold text-2xl md:text-3xl text-amber-300 tracking-wider';
+                subEl.textContent = '원하는 숲속 친구를 클릭하세요';
+            }
+        }
+
+        function updateTeamSlotsUI() {
+            const p1_1 = document.getElementById('slot-p1-1');
+            const p1_2 = document.getElementById('slot-p1-2');
+            const p2_1 = document.getElementById('slot-p2-1');
+            const p2_2 = document.getElementById('slot-p2-2');
+
+            p1_1.textContent = p1Team[0] ? CHARACTERS[p1Team[0]].name.slice(0,3) : '1P';
+            p1_2.textContent = p1Team[1] ? CHARACTERS[p1Team[1]].name.slice(0,3) : '2P';
+            p2_1.textContent = p2Team[0] ? CHARACTERS[p2Team[0]].name.slice(0,3) : '1P';
+            p2_2.textContent = p2Team[1] ? CHARACTERS[p2Team[1]].name.slice(0,3) : '2P';
+        }
+
+        function highlightCard(charKey) {
+            document.querySelectorAll('.char-card').forEach(c => c.classList.remove('border-amber-400', 'scale-105', 'border-sky-400', 'border-rose-400'));
+            const selectedCard = document.querySelector(`.char-card[data-char="${charKey}"]`);
+            if (selectedCard) {
+                const borderClass = (gameMode.startsWith('2v2') && teamSelectStep >= 2) || (gameMode === 'pvp' && selectingPlayer === 2) ? 'border-rose-400' : 'border-sky-400';
+                selectedCard.classList.add(borderClass, 'scale-105');
+            }
+        }
+
+        document.getElementById('btn-back-title').addEventListener('click', () => {
+            document.getElementById('screen-char-select').classList.add('hidden');
+            document.getElementById('screen-char-select').classList.remove('flex');
+            document.getElementById('screen-title').classList.remove('hidden');
+        });
+
+        document.querySelectorAll('.char-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const charKey = card.getAttribute('data-char');
+                
+                if (gameMode.startsWith('2v2')) {
+                    if (teamSelectStep === 0) p1Team[0] = charKey;
+                    else if (teamSelectStep === 1) p1Team[1] = charKey;
+                    else if (teamSelectStep === 2) p2Team[0] = charKey;
+                    else if (teamSelectStep === 3) p2Team[1] = charKey;
+                } else if (selectingPlayer === 1) {
+                    p1SelectedChar = charKey;
+                } else {
+                    p2SelectedChar = charKey;
+                }
+                highlightCard(charKey);
+                if (gameMode.startsWith('2v2')) updateTeamSlotsUI();
+            });
+        });
+
+        document.getElementById('btn-confirm-char').addEventListener('click', () => {
+            if (gameMode.startsWith('2v2')) {
+                if (teamSelectStep < 3) {
+                    const charKeys = Object.keys(CHARACTERS);
+                    if (teamSelectStep === 0 && !p1Team[0]) p1Team[0] = 'lulu';
+                    if (teamSelectStep === 1 && !p1Team[1]) p1Team[1] = 'coco';
+                    if (teamSelectStep === 2 && !p2Team[0]) p2Team[0] = 'momo';
+                    if (teamSelectStep === 3 && !p2Team[1]) p2Team[1] = 'popo';
+
+                    teamSelectStep++;
+                    updateCharSelectTitle();
+                    const currentSelected = teamSelectStep < 2 ? p1Team[teamSelectStep] : p2Team[teamSelectStep - 2];
+                    highlightCard(currentSelected || charKeys[teamSelectStep]);
+                    return;
+                }
+            } else if (gameMode === 'pvp' && selectingPlayer === 1) {
+                selectingPlayer = 2;
+                updateCharSelectTitle();
+                p2SelectedChar = p1SelectedChar === 'momo' ? 'lulu' : 'momo';
+                highlightCard(p2SelectedChar);
+                return;
+            }
+
+            if (gameMode === 'cpu') {
+                const charKeys = Object.keys(CHARACTERS);
+                const available = charKeys.filter(k => k !== p1SelectedChar);
+                p2SelectedChar = available[Math.floor(Math.random() * available.length)];
+            }
+
+            if (gameMode.startsWith('2v2')) {
+                p1ActiveIdx = 0;
+                p2ActiveIdx = 0;
+                p1SelectedChar = p1Team[0] || 'lulu';
+                p2SelectedChar = p2Team[0] || 'momo';
+            }
+
+            player1 = new Fighter(180, true, p1SelectedChar);
+            player2 = new Fighter(canvas.width - 240, false, p2SelectedChar);
+
+            document.getElementById('p1-name').textContent = CHARACTERS[p1SelectedChar].name;
+            document.getElementById('p1-icon').textContent = CHARACTERS[p1SelectedChar].icon;
+            document.getElementById('p2-name').textContent = CHARACTERS[p2SelectedChar].name;
+            document.getElementById('p2-icon').textContent = CHARACTERS[p2SelectedChar].icon;
+
+            p1Wins = 0;
+            p2Wins = 0;
+            roundCount = 1;
+
+            document.getElementById('ui-overlay').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            
+            if ('ontouchstart' in window) {
+                document.getElementById('touch-controls').classList.remove('hidden');
+            }
+
+            startRound();
+        });
+
+        document.getElementById('btn-open-help').addEventListener('click', () => {
+            document.getElementById('modal-help').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-help').addEventListener('click', () => {
+            document.getElementById('modal-help').classList.add('hidden');
+        });
+
+        function bindTouchBtn(btnId, keyCode) {
+            const el = document.getElementById(btnId);
+            if (!el) return;
+            
+            const startHandler = (e) => {
+                e.preventDefault();
+                audio.init();
+                keys[keyCode] = true;
+            };
+            const endHandler = (e) => {
+                e.preventDefault();
+                keys[keyCode] = false;
+            };
+
+            el.addEventListener('touchstart', startHandler);
+            el.addEventListener('touchend', endHandler);
+            el.addEventListener('mousedown', startHandler);
+            el.addEventListener('mouseup', endHandler);
+        }
+
+        bindTouchBtn('t-up', 'KeyW');
+        bindTouchBtn('t-down', 'KeyS');
+        bindTouchBtn('t-left', 'KeyA');
+        bindTouchBtn('t-right', 'KeyD');
+        bindTouchBtn('t-punch', 'KeyJ');
+        bindTouchBtn('t-kick', 'KeyK');
+        bindTouchBtn('t-special', 'KeyL');
+        bindTouchBtn('t-super', 'KeyU');
+
+        window.onload = () => {
+            resizeCanvas();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

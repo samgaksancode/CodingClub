@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CYBER RHYTHM - 4Key Rhythm Game</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            background-color: #0b0c10;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-wrapper {
+            position: relative;
+            width: 480px;
+            height: 720px;
+            background: linear-gradient(180deg, #1f2833 0%, #0b0c10 100%);
+            border: 3px solid #66fcf1;
+            border-radius: 12px;
+            box-shadow: 0 0 30px rgba(102, 252, 241, 0.3);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Screen Overlays */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(11, 12, 16, 0.92);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            transition: opacity 0.3s ease;
+            padding: 20px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            font-size: 2.3rem;
+            color: #66fcf1;
+            text-shadow: 0 0 15px #66fcf1;
+            margin-bottom: 15px;
+            letter-spacing: 2px;
+            text-align: center;
+        }
+
+        /* Speed Control Panel */
+        .setting-panel {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(31, 40, 51, 0.9);
+            border: 1px solid #45a29e;
+            border-radius: 20px;
+            padding: 6px 16px;
+            width: 90%;
+            margin-bottom: 12px;
+        }
+
+        .setting-label {
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #c5c6c7;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .speed-btn {
+            background: transparent;
+            border: 1px solid #66fcf1;
+            color: #66fcf1;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+
+        .speed-btn:hover {
+            background: #66fcf1;
+            color: #0b0c10;
+        }
+
+        .speed-value {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #66fcf1;
+            min-width: 45px;
+            text-align: center;
+        }
+
+        .song-card {
+            background: rgba(31, 40, 51, 0.85);
+            border: 1px solid #45a29e;
+            border-radius: 8px;
+            padding: 12px 15px;
+            margin: 6px 0;
+            width: 90%;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: left;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .song-card:hover {
+            background: #45a29e;
+            color: #0b0c10;
+            box-shadow: 0 0 15px #45a29e;
+            transform: scale(1.02);
+        }
+
+        .song-card:hover .song-info {
+            color: #1a1a1a;
+        }
+
+        .song-title {
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+
+        .song-info {
+            font-size: 0.8rem;
+            color: #c5c6c7;
+            margin-top: 3px;
+        }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .easy { background: #22c55e; color: #fff; }
+        .normal { background: #eab308; color: #000; }
+        .hard { background: #ef4444; color: #fff; }
+
+        .btn {
+            background: transparent;
+            color: #66fcf1;
+            border: 2px solid #66fcf1;
+            padding: 10px 25px;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            margin-top: 12px;
+            width: 70%;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        .btn:hover {
+            background: #66fcf1;
+            color: #0b0c10;
+            box-shadow: 0 0 20px #66fcf1;
+        }
+
+        .btn-danger {
+            color: #ff0055;
+            border-color: #ff0055;
+        }
+
+        .btn-danger:hover {
+            background: #ff0055;
+            color: #fff;
+            box-shadow: 0 0 20px #ff0055;
+        }
+
+        /* Top HUD */
+        #hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            background: rgba(0, 0, 0, 0.6);
+            border-bottom: 2px solid rgba(102, 252, 241, 0.2);
+            z-index: 2;
+        }
+
+        .hud-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .hud-label {
+            font-size: 0.7rem;
+            color: #c5c6c7;
+            text-transform: uppercase;
+        }
+
+        .hud-value {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #66fcf1;
+        }
+
+        .pause-btn {
+            background: transparent;
+            border: 1px solid #66fcf1;
+            color: #66fcf1;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .pause-btn:hover {
+            background: #66fcf1;
+            color: #0b0c10;
+        }
+
+        /* Canvas Area */
+        #canvas-container {
+            position: relative;
+            flex-grow: 1;
+            width: 100%;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Judgment Display */
+        #judgment-text {
+            position: absolute;
+            top: 58%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(1);
+            font-size: 2.6rem;
+            font-weight: 900;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.08s ease, transform 0.08s ease;
+            letter-spacing: 1px;
+        }
+
+        #combo-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #fff;
+            pointer-events: none;
+            opacity: 0;
+            text-shadow: 0 0 10px #fff;
+        }
+
+        /* Key Indicator Area */
+        #key-container {
+            display: flex;
+            height: 65px;
+            background: #000;
+            border-top: 2px solid #45a29e;
+        }
+
+        .key-slot {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-right: 1px solid #1f2833;
+            background: rgba(31, 40, 51, 0.5);
+            transition: background 0.05s ease, box-shadow 0.05s ease;
+        }
+
+        .key-slot:last-child {
+            border-right: none;
+        }
+
+        .key-slot.active {
+            background: rgba(102, 252, 241, 0.4);
+            box-shadow: inset 0 0 15px #66fcf1;
+        }
+
+        .key-slot.holding {
+            background: rgba(250, 204, 21, 0.5);
+            box-shadow: inset 0 0 20px #facc15, 0 0 15px #facc15;
+        }
+
+        .key-label {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #66fcf1;
+        }
+
+        .key-slot.holding .key-label {
+            color: #fff;
+            text-shadow: 0 0 8px #facc15;
+        }
+
+        /* Final Result Display */
+        .result-stat {
+            display: flex;
+            justify-content: space-between;
+            width: 75%;
+            margin: 6px 0;
+            font-size: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 4px;
+        }
+
+        .perfect-col { color: #66fcf1; font-weight: bold; }
+        .great-col { color: #45a29e; font-weight: bold; }
+        .good-col { color: #facc15; font-weight: bold; }
+        .miss-col { color: #ff0055; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- HUD Header -->
+    <div id="hud">
+        <div class="hud-item">
+            <span class="hud-label">SCORE</span>
+            <span id="score-display" class="hud-value">000000</span>
+        </div>
+        <div class="hud-item" style="text-align: center;">
+            <span class="hud-label">ACCURACY</span>
+            <span id="acc-display" class="hud-value">100.0%</span>
+        </div>
+        <button class="pause-btn" onclick="togglePause()">PAUSE</button>
+    </div>
+
+    <!-- Gameplay Area -->
+    <div id="canvas-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="combo-text">0 COMBO</div>
+        <div id="judgment-text">PERFECT</div>
+    </div>
+
+    <!-- Key Slots -->
+    <div id="key-container">
+        <div class="key-slot" id="key-0"><span class="key-label">D</span></div>
+        <div class="key-slot" id="key-1"><span class="key-label">F</span></div>
+        <div class="key-slot" id="key-2"><span class="key-label">J</span></div>
+        <div class="key-slot" id="key-3"><span class="key-label">K</span></div>
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="start-overlay" class="overlay">
+        <h1>CYBER RHYTHM</h1>
+        
+        <!-- Speed Setting UI -->
+        <div class="setting-panel">
+            <span class="setting-label">노트 속도 (SPEED)</span>
+            <div class="speed-control">
+                <button class="speed-btn" onclick="changeSpeed(-0.5)">-</button>
+                <span class="speed-value" id="speed-display">1.0x</span>
+                <button class="speed-btn" onclick="changeSpeed(0.5)">+</button>
+            </div>
+        </div>
+
+        <p style="margin-bottom: 10px; color: #c5c6c7; font-size: 0.85rem;">곡을 선택하여 시작하세요</p>
+        
+        <div class="song-card" onclick="selectSong(0)">
+            <div>
+                <div class="song-title">1. Cybernetic Pulse</div>
+                <div class="song-info">BPM 120 | 싱글 노트 위주 기본 채보</div>
+            </div>
+            <span class="badge easy">EASY</span>
+        </div>
+        
+        <div class="song-card" onclick="selectSong(1)">
+            <div>
+                <div class="song-title">2. Neon Velocity</div>
+                <div class="song-info">BPM 140 | 롱노트 응용 밸런스 채보</div>
+            </div>
+            <span class="badge normal">NORMAL</span>
+        </div>
+
+        <div class="song-card" onclick="selectSong(2)">
+            <div>
+                <div class="song-title">3. Hyperdrive Rush</div>
+                <div class="song-info">BPM 165 | 고속 복합 롱노트 테크니컬</div>
+            </div>
+            <span class="badge hard">HARD</span>
+        </div>
+
+        <div style="margin-top: 15px; text-align: center; color: #a0a0a0; font-size: 0.8rem;">
+            조작키: <b style="color: #66fcf1;">D / F / J / K</b> | 일시정지: <b style="color: #66fcf1;">ESC</b><br>
+            <span style="font-size: 0.75rem; color: #45a29e;">※ 노트를 판정선(가로선)에 맞춰 누르세요.</span>
+        </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay" class="overlay hidden">
+        <h1>PAUSED</h1>
+        <p style="margin-bottom: 20px; color: #c5c6c7;">게임이 일시정지 되었습니다</p>
+        
+        <button class="btn" onclick="togglePause()">게임 계속하기</button>
+        <button class="btn" onclick="restartSong()">다시 시작</button>
+        <button class="btn btn-danger" onclick="quitToMenu()">곡 선택으로 나가기</button>
+    </div>
+
+    <!-- Game Over / Results Overlay -->
+    <div id="result-overlay" class="overlay hidden">
+        <h1>STAGE CLEAR</h1>
+        
+        <div class="result-stat">
+            <span>최종 점수</span>
+            <span id="res-score" style="color: #66fcf1; font-weight: bold;">0</span>
+        </div>
+        <div class="result-stat">
+            <span>정확도</span>
+            <span id="res-acc" style="color: #66fcf1; font-weight: bold;">0%</span>
+        </div>
+        <div class="result-stat">
+            <span>최대 콤보</span>
+            <span id="res-combo" style="color: #fff; font-weight: bold;">0</span>
+        </div>
+        <div class="result-stat perfect-col">
+            <span>PERFECT (+1000)</span>
+            <span id="res-perfect">0</span>
+        </div>
+        <div class="result-stat great-col">
+            <span>GREAT (+700)</span>
+            <span id="res-great">0</span>
+        </div>
+        <div class="result-stat good-col">
+            <span>GOOD (+400)</span>
+            <span id="res-good">0</span>
+        </div>
+        <div class="result-stat miss-col">
+            <span>MISS (0)</span>
+            <span id="res-miss">0</span>
+        </div>
+
+        <button class="btn" onclick="showMenu()">메뉴로 돌아가기</button>
+    </div>
+</div>
+
+<script>
+    // --- Audio System (Web Audio Synth for Music & Effects) ---
+    class SoundEngine {
+        constructor() {
+            this.ctx = null;
+        }
+
+        init() {
+            if (!this.ctx) {
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        playBGMNote(freq, duration = 0.12, type = 'sawtooth') {
+            if (!this.ctx) return;
+            try {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                
+                gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        playHitSound(judgment) {
+            if (!this.ctx) return;
+            try {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                let freq = 440;
+                if (judgment === 'PERFECT') freq = 880;
+                if (judgment === 'GREAT') freq = 660;
+                if (judgment === 'GOOD') freq = 440;
+                if (judgment === 'MISS') freq = 130;
+
+                osc.type = judgment === 'MISS' ? 'sawtooth' : 'sine';
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                
+                gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.08);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.08);
+            } catch(e) {}
+        }
+    }
+
+    const audio = new SoundEngine();
+
+    const PITCHES = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25];
+
+    function generateSongChart(bpm, totalBeats, density, longNoteRatio) {
+        const notes = [];
+        const beatDuration = 60 / bpm;
+        
+        for (let beat = 4; beat < totalBeats; beat += density) {
+            const lane = Math.floor(Math.random() * 4);
+            const time = beat * beatDuration;
+            const isLong = Math.random() < longNoteRatio;
+            let duration = 0;
+
+            if (isLong) {
+                duration = (Math.floor(Math.random() * 2) + 1) * beatDuration;
+            }
+
+            notes.push({
+                lane: lane,
+                time: time,
+                duration: duration,
+                hit: false,
+                holding: false,
+                completed: false,
+                pitch: PITCHES[lane % PITCHES.length],
+                soundPlayed: false
+            });
+
+            if (isLong) {
+                beat += Math.ceil(duration / beatDuration);
+            }
+        }
+
+        return notes.sort((a, b) => a.time - b.time);
+    }
+
+    const songList = [
+        { title: "Cybernetic Pulse", bpm: 120, beats: 90, density: 0.5, longRatio: 0.15 },
+        { title: "Neon Velocity", bpm: 140, beats: 130, density: 0.25, longRatio: 0.25 },
+        { title: "Hyperdrive Rush", bpm: 165, beats: 160, density: 0.25, longRatio: 0.35 }
+    ];
+
+    const KEYS = ['d', 'f', 'j', 'k'];
+    const LANE_COUNT = 4;
+    
+    let canvas, ctx;
+    let canvasWidth, canvasHeight;
+    const BASE_SPEED = 400;
+    let speedMultiplier = 1.0;
+    let noteSpeed = BASE_SPEED * speedMultiplier;
+    let judgmentY = 0;
+    
+    let isPlaying = false;
+    let isPaused = false;
+    let currentSongIndex = 0;
+    let startTime = 0;
+    let pauseStartTime = 0;
+    let totalPausedDuration = 0;
+    let currentSongNotes = [];
+    
+    let score = 0;
+    let combo = 0;
+    let maxCombo = 0;
+    let totalNotesCount = 0;
+    let hitCounts = { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 };
+    
+    const keyState = [false, false, false, false];
+    const keySlotElements = [];
+    let particles = [];
+    let ripples = [];
+    let judgmentTimeout = null;
+
+    function initCanvas() {
+        canvas = document.getElementById('gameCanvas');
+        ctx = canvas.getContext('2d');
+        
+        const container = document.getElementById('canvas-container');
+        canvasWidth = container.clientWidth;
+        canvasHeight = container.clientHeight;
+        
+        canvas.width = canvasWidth;
+        canvas.height = canvasHeight;
+
+        judgmentY = canvasHeight - 50;
+    }
+
+    window.onload = () => {
+        initCanvas();
+        
+        KEYS.forEach((_, idx) => {
+            keySlotElements.push(document.getElementById(`key-${idx}`));
+        });
+
+        window.addEventListener('keydown', handleKeyDown);
+        window.addEventListener('keyup', handleKeyUp);
+        window.addEventListener('resize', initCanvas);
+    };
+
+    function changeSpeed(delta) {
+        speedMultiplier = Math.max(1.0, Math.min(4.0, speedMultiplier + delta));
+        document.getElementById('speed-display').innerText = `${speedMultiplier.toFixed(1)}x`;
+        noteSpeed = BASE_SPEED * speedMultiplier;
+    }
+
+    function handleKeyDown(e) {
+        if (e.key === 'Escape') {
+            if (isPlaying) {
+                togglePause();
+            }
+            return;
+        }
+
+        if (e.repeat || isPaused) return;
+        const keyIndex = KEYS.indexOf(e.key.toLowerCase());
+        if (keyIndex !== -1) {
+            keyState[keyIndex] = true;
+            keySlotElements[keyIndex].classList.add('active');
+            
+            if (isPlaying) {
+                checkHitDown(keyIndex);
+            }
+        }
+    }
+
+    function handleKeyUp(e) {
+        if (isPaused) return;
+        const keyIndex = KEYS.indexOf(e.key.toLowerCase());
+        if (keyIndex !== -1) {
+            keyState[keyIndex] = false;
+            keySlotElements[keyIndex].classList.remove('active');
+            keySlotElements[keyIndex].classList.remove('holding');
+
+            if (isPlaying) {
+                checkHitUp(keyIndex);
+            }
+        }
+    }
+
+    function togglePause() {
+        if (!isPlaying) return;
+
+        if (!isPaused) {
+            isPaused = true;
+            pauseStartTime = performance.now() / 1000;
+            document.getElementById('pause-overlay').classList.remove('hidden');
+        } else {
+            isPaused = false;
+            const now = performance.now() / 1000;
+            totalPausedDuration += (now - pauseStartTime);
+            document.getElementById('pause-overlay').classList.add('hidden');
+            requestAnimationFrame(gameLoop);
+        }
+    }
+
+    function restartSong() {
+        document.getElementById('pause-overlay').classList.add('hidden');
+        isPaused = false;
+        selectSong(currentSongIndex);
+    }
+
+    function quitToMenu() {
+        isPlaying = false;
+        isPaused = false;
+        document.getElementById('pause-overlay').classList.add('hidden');
+        showMenu();
+    }
+
+    /* PERFECT, GREAT, GOOD, MISS 판정 로직 보정 */
+    function checkHitDown(lane) {
+        const currentTime = (performance.now() / 1000) - startTime - totalPausedDuration;
+
+        let targetNote = null;
+        let minDiff = Infinity;
+
+        // 아직 완료되지 않은 가장 가까운 노트 탐색
+        for (let note of currentSongNotes) {
+            if (note.lane === lane && !note.completed) {
+                const diff = Math.abs(note.time - currentTime);
+                if (diff < minDiff) {
+                    minDiff = diff;
+                    targetNote = note;
+                }
+            }
+        }
+
+        // 넉넉하고 편안한 PERFECT 타이밍 오차 제공 (±100ms)
+        if (targetNote && minDiff <= 0.22) {
+            targetNote.hit = true;
+            audio.playBGMNote(targetNote.pitch, 0.1);
+
+            let judgment = 'MISS';
+            if (minDiff <= 0.10) {          // PERFECT: ±100ms
+                judgment = 'PERFECT';
+                score += 1000;
+            } else if (minDiff <= 0.15) {   // GREAT: ±150ms
+                judgment = 'GREAT';
+                score += 700;
+            } else if (minDiff <= 0.22) {   // GOOD: ±220ms
+                judgment = 'GOOD';
+                score += 400;
+            }
+
+            if (judgment !== 'MISS') {
+                combo++;
+                if (combo > maxCombo) maxCombo = combo;
+                hitCounts[judgment]++;
+
+                spawnHitRipple(lane);
+
+                if (targetNote.duration > 0) {
+                    targetNote.holding = true;
+                    keySlotElements[lane].classList.add('holding');
+                } else {
+                    // 단타 노트는 판정이 끝나는 즉시 화면에서 완전히 제거
+                    targetNote.completed = true;
+                }
+            } else {
+                combo = 0;
+                hitCounts.MISS++;
+                targetNote.completed = true;
+            }
+
+            audio.playHitSound(judgment);
+            triggerJudgment(judgment);
+            updateHUD();
+        }
+    }
+
+    function checkHitUp(lane) {
+        const currentTime = (performance.now() / 1000) - startTime - totalPausedDuration;
+
+        for (let note of currentSongNotes) {
+            if (note.lane === lane && note.holding && !note.completed) {
+                const endTime = note.time + note.duration;
+                const diff = Math.abs(endTime - currentTime);
+
+                note.holding = false;
+                note.completed = true;
+                keySlotElements[lane].classList.remove('holding');
+
+                let judgment = 'MISS';
+                if (diff <= 0.12) {          // PERFECT: ±120ms
+                    judgment = 'PERFECT';
+                    score += 500;
+                } else if (diff <= 0.18) {   // GREAT: ±180ms
+                    judgment = 'GREAT';
+                    score += 350;
+                } else if (diff <= 0.25) {   // GOOD: ±250ms
+                    judgment = 'GOOD';
+                    score += 200;
+                } else {
+                    judgment = 'MISS';
+                }
+
+                if (judgment !== 'MISS') {
+                    combo++;
+                    if (combo > maxCombo) maxCombo = combo;
+                    hitCounts[judgment]++;
+                    spawnHitRipple(lane);
+                } else {
+                    combo = 0;
+                    hitCounts.MISS++;
+                    audio.playHitSound('MISS');
+                }
+
+                triggerJudgment(judgment);
+                updateHUD();
+            }
+        }
+    }
+
+    function spawnHitRipple(lane) {
+        const laneWidth = canvasWidth / LANE_COUNT;
+        const x = lane * laneWidth + laneWidth / 2;
+        ripples.push({
+            x: x,
+            y: judgmentY,
+            radius: 10,
+            maxRadius: 35,
+            alpha: 1.0,
+            color: '#66fcf1'
+        });
+    }
+
+    function triggerJudgment(type) {
+        const textEl = document.getElementById('judgment-text');
+        const comboEl = document.getElementById('combo-text');
+
+        textEl.innerText = type;
+        textEl.style.opacity = '1';
+        textEl.style.transform = 'translate(-50%, -50%) scale(1.25)';
+
+        if (type === 'PERFECT') {
+            textEl.style.color = '#66fcf1';
+            textEl.style.textShadow = '0 0 18px #66fcf1';
+        } else if (type === 'GREAT') {
+            textEl.style.color = '#45a29e';
+            textEl.style.textShadow = '0 0 18px #45a29e';
+        } else if (type === 'GOOD') {
+            textEl.style.color = '#facc15';
+            textEl.style.textShadow = '0 0 18px #facc15';
+        } else {
+            textEl.style.color = '#ff0055';
+            textEl.style.textShadow = '0 0 18px #ff0055';
+        }
+
+        if (judgmentTimeout) clearTimeout(judgmentTimeout);
+        judgmentTimeout = setTimeout(() => {
+            textEl.style.opacity = '0';
+            textEl.style.transform = 'translate(-50%, -50%) scale(1.0)';
+        }, 180);
+
+        if (combo > 1) {
+            comboEl.innerText = `${combo} COMBO`;
+            comboEl.style.opacity = '1';
+        } else {
+            comboEl.style.opacity = '0';
+        }
+    }
+
+    function updateHUD() {
+        document.getElementById('score-display').innerText = String(score).padStart(6, '0');
+        
+        const processedNotes = hitCounts.PERFECT + hitCounts.GREAT + hitCounts.GOOD + hitCounts.MISS;
+        let accuracy = 100.0;
+        if (processedNotes > 0) {
+            const maxPoints = processedNotes * 1000;
+            const currentPoints = (hitCounts.PERFECT * 1000) + (hitCounts.GREAT * 700) + (hitCounts.GOOD * 400);
+            accuracy = (currentPoints / maxPoints) * 100;
+        }
+        document.getElementById('acc-display').innerText = `${accuracy.toFixed(1)}%`;
+    }
+
+    function spawnHoldParticles(laneX, laneWidth) {
+        for (let i = 0; i < 2; i++) {
+            particles.push({
+                x: laneX + Math.random() * laneWidth,
+                y: judgmentY,
+                vx: (Math.random() - 0.5) * 4,
+                vy: -Math.random() * 4 - 2,
+                size: Math.random() * 4 + 2,
+                color: Math.random() > 0.5 ? '#facc15' : '#66fcf1',
+                alpha: 1.0
+            });
+        }
+    }
+
+    function selectSong(index) {
+        audio.init();
+        currentSongIndex = index;
+        const songConfig = songList[index];
+        currentSongNotes = generateSongChart(songConfig.bpm, songConfig.beats, songConfig.density, songConfig.longRatio);
+        
+        totalNotesCount = currentSongNotes.length;
+        score = 0;
+        combo = 0;
+        maxCombo = 0;
+        totalPausedDuration = 0;
+        particles = [];
+        ripples = [];
+        hitCounts = { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 };
+
+        keySlotElements.forEach(el => {
+            el.classList.remove('active');
+            el.classList.remove('holding');
+        });
+
+        updateHUD();
+
+        document.getElementById('start-overlay').classList.add('hidden');
+        document.getElementById('result-overlay').classList.add('hidden');
+
+        isPlaying = true;
+        isPaused = false;
+        startTime = performance.now() / 1000;
+        
+        requestAnimationFrame(gameLoop);
+    }
+
+    function gameLoop() {
+        if (!isPlaying || isPaused) return;
+
+        const currentTime = (performance.now() / 1000) - startTime - totalPausedDuration;
+        ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+        const laneWidth = canvasWidth / LANE_COUNT;
+
+        for (let i = 0; i < LANE_COUNT; i++) {
+            ctx.strokeStyle = 'rgba(102, 252, 241, 0.12)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(i * laneWidth, 0);
+            ctx.lineTo(i * laneWidth, canvasHeight);
+            ctx.stroke();
+
+            if (keyState[i]) {
+                const gradient = ctx.createLinearGradient(0, 0, 0, canvasHeight);
+                gradient.addColorStop(0, 'rgba(102, 252, 241, 0)');
+                gradient.addColorStop(1, 'rgba(102, 252, 241, 0.25)');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(i * laneWidth, 0, laneWidth, canvasHeight);
+            }
+        }
+
+        ctx.strokeStyle = '#66fcf1';
+        ctx.lineWidth = 4;
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = '#66fcf1';
+        ctx.beginPath();
+        ctx.moveTo(0, judgmentY);
+        ctx.lineTo(canvasWidth, judgmentY);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        for (let note of currentSongNotes) {
+            if (!note.soundPlayed && currentTime >= note.time - 0.02) {
+                audio.playBGMNote(note.pitch, note.duration > 0 ? note.duration : 0.15);
+                note.soundPlayed = true;
+            }
+
+            const timeDiff = note.time - currentTime;
+            const noteY = judgmentY - (timeDiff * noteSpeed);
+            const padding = 6;
+            const x = note.lane * laneWidth + padding;
+            const width = laneWidth - (padding * 2);
+
+            if (note.holding && !note.completed) {
+                score += 2;
+                updateHUD();
+
+                const beamGradient = ctx.createLinearGradient(0, 0, 0, judgmentY);
+                beamGradient.addColorStop(0, 'rgba(250, 204, 21, 0)');
+                beamGradient.addColorStop(1, 'rgba(250, 204, 21, 0.45)');
+                ctx.fillStyle = beamGradient;
+                ctx.fillRect(note.lane * laneWidth, 0, laneWidth, judgmentY);
+
+                spawnHoldParticles(note.lane * laneWidth, laneWidth);
+
+                const endTime = note.time + note.duration;
+                if (currentTime >= endTime) {
+                    note.holding = false;
+                    note.completed = true;
+                    keySlotElements[note.lane].classList.remove('holding');
+                    combo++;
+                    if (combo > maxCombo) maxCombo = combo;
+                    hitCounts.PERFECT++;
+                    triggerJudgment('PERFECT');
+                    updateHUD();
+                }
+            }
+
+            // 안 치고 지나친 노트만 MISS 처리
+            if (!note.hit && !note.completed && noteY > judgmentY + 45) {
+                note.completed = true;
+                combo = 0;
+                hitCounts.MISS++;
+                triggerJudgment('MISS');
+                audio.playHitSound('MISS');
+                updateHUD();
+            }
+
+            // 완료되지 않은 노트만 그리기 (타격 성공 시 즉시 사라짐)
+            if (!note.completed) {
+                if (note.duration > 0) {
+                    const durationPx = note.duration * noteSpeed;
+                    let tailY = noteY - durationPx;
+                    let headY = noteY;
+
+                    if (note.holding) {
+                        headY = judgmentY;
+                    }
+
+                    const bodyHeight = headY - tailY;
+
+                    if (bodyHeight > 0 && headY > 0 && tailY < canvasHeight) {
+                        ctx.fillStyle = note.holding ? 'rgba(250, 204, 21, 0.7)' : 'rgba(102, 252, 241, 0.45)';
+                        ctx.strokeStyle = note.holding ? '#facc15' : '#66fcf1';
+                        ctx.lineWidth = 2;
+
+                        ctx.fillRect(x + 4, tailY, width - 8, bodyHeight);
+                        ctx.strokeRect(x + 4, tailY, width - 8, bodyHeight);
+                    }
+                }
+
+                if (!note.hit && noteY > -30 && noteY < canvasHeight + 30) {
+                    const noteHeight = 18;
+                    ctx.fillStyle = note.duration > 0 ? '#facc15' : '#66fcf1';
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = ctx.fillStyle;
+
+                    ctx.beginPath();
+                    ctx.roundRect(x, noteY - (noteHeight / 2), width, noteHeight, 6);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+            }
+        }
+
+        // 파티클 및 이펙트 렌더링
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.alpha -= 0.04;
+
+            if (p.alpha <= 0) {
+                particles.splice(i, 1);
+                continue;
+            }
+
+            ctx.save();
+            ctx.globalAlpha = p.alpha;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        for (let i = ripples.length - 1; i >= 0; i--) {
+            const r = ripples[i];
+            r.radius += 2.5;
+            r.alpha -= 0.05;
+
+            if (r.alpha <= 0) {
+                ripples.splice(i, 1);
+                continue;
+            }
+
+            ctx.save();
+            ctx.globalAlpha = r.alpha;
+            ctx.strokeStyle = r.color;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        const lastNote = currentSongNotes[currentSongNotes.length - 1];
+        if (lastNote && currentTime > (lastNote.time + lastNote.duration + 1.5)) {
+            endGame();
+            return;
+        }
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    function endGame() {
+        isPlaying = false;
+
+        document.getElementById('res-score').innerText = score;
+        document.getElementById('res-acc').innerText = document.getElementById('acc-display').innerText;
+        document.getElementById('res-combo').innerText = maxCombo;
+        document.getElementById('res-perfect').innerText = hitCounts.PERFECT;
+        document.getElementById('res-great').innerText = hitCounts.GREAT;
+        document.getElementById('res-good').innerText = hitCounts.GOOD;
+        document.getElementById('res-miss').innerText = hitCounts.MISS;
+
+        document.getElementById('result-overlay').classList.remove('hidden');
+    }
+
+    function showMenu() {
+        document.getElementById('result-overlay').classList.add('hidden');
+        document.getElementById('start-overlay').classList.remove('hidden');
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>블랙잭 게임</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes deal {
+            0% { transform: translateY(-100px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        .card-animation {
+            animation: deal 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-emerald-900 text-white font-sans min-h-screen flex flex-col justify-between select-none">
+
+    <!-- 상단 헤더 -->
+    <header class="p-4 bg-emerald-950 flex justify-between items-center shadow-lg">
+        <h1 class="text-2xl font-bold tracking-wider text-amber-400">♠ CASINO BLACKJACK ♣</h1>
+        <div class="flex gap-6 text-lg">
+            <div class="bg-emerald-900 px-4 py-1.5 rounded-full border border-emerald-700">
+                소지 금액: <span id="chips" class="text-amber-400 font-bold">10000</span>원
+            </div>
+            <div class="bg-emerald-900 px-4 py-1.5 rounded-full border border-emerald-700">
+                베팅액: <span id="current-bet" class="text-amber-400 font-bold">0</span>원
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 게임 영역 -->
+    <main class="flex-1 max-w-4xl w-full mx-auto p-4 flex flex-col justify-around">
+        
+        <!-- 딜러 영역 -->
+        <div class="bg-emerald-800/60 p-6 rounded-2xl border border-emerald-700/50 shadow-inner">
+            <div class="flex justify-between items-center mb-3">
+                <h2 class="text-xl font-semibold text-emerald-200">딜러</h2>
+                <span id="dealer-score" class="text-lg font-bold bg-emerald-900 px-3 py-1 rounded-lg">점수: ?</span>
+            </div>
+            <div id="dealer-cards" class="flex flex-wrap gap-3 min-h-[120px] items-center">
+                <!-- 카드들이 들어올 자리 -->
+            </div>
+        </div>
+
+        <!-- 게임 메시지 안내 -->
+        <div class="text-center my-4">
+            <div id="message" class="text-2xl font-bold text-amber-300 drop-shadow-md">베팅 금액을 선택하고 게임을 시작하세요!</div>
+        </div>
+
+        <!-- 플레이어 영역 -->
+        <div class="bg-emerald-800/60 p-6 rounded-2xl border border-emerald-700/50 shadow-inner">
+            <div class="flex justify-between items-center mb-3">
+                <h2 class="text-xl font-semibold text-emerald-200">플레이어</h2>
+                <span id="player-score" class="text-lg font-bold bg-emerald-900 px-3 py-1 rounded-lg">점수: 0</span>
+            </div>
+            <div id="player-cards" class="flex flex-wrap gap-3 min-h-[120px] items-center">
+                <!-- 카드들이 들어올 자리 -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 하단 조작 컨트롤 패널 -->
+    <footer class="bg-emerald-950 p-6 shadow-2xl">
+        <div class="max-w-4xl mx-auto flex flex-col md:flex-row justify-center items-center gap-4">
+            
+            <!-- 베팅 선택 패널 -->
+            <div id="betting-controls" class="flex flex-wrap items-center justify-center gap-3">
+                <span class="font-semibold text-emerald-300">베팅:</span>
+                <button onclick="setBet(100)" class="bg-amber-600 hover:bg-amber-500 font-bold px-4 py-2 rounded-xl transition shadow">100원</button>
+                <button onclick="setBet(500)" class="bg-amber-600 hover:bg-amber-500 font-bold px-4 py-2 rounded-xl transition shadow">500원</button>
+                <button onclick="setBet(1000)" class="bg-amber-600 hover:bg-amber-500 font-bold px-4 py-2 rounded-xl transition shadow">1000원</button>
+                <button onclick="setBet(5000)" class="bg-amber-600 hover:bg-amber-500 font-bold px-4 py-2 rounded-xl transition shadow">5000원</button>
+                <button onclick="allIn()" class="bg-purple-600 hover:bg-purple-500 font-bold px-4 py-2 rounded-xl transition shadow text-amber-200">올인</button>
+                <button onclick="clearBet()" class="bg-red-700 hover:bg-red-600 font-bold px-4 py-2 rounded-xl transition shadow">초기화</button>
+                <button onclick="startGame()" id="start-btn" class="bg-amber-500 hover:bg-amber-400 text-emerald-950 font-extrabold px-6 py-2 rounded-xl transition shadow disabled:opacity-50 disabled:cursor-not-allowed" disabled>게임 시작</button>
+            </div>
+
+            <!-- 게임 진행 컨트롤 패널 -->
+            <div id="game-controls" class="hidden flex flex-wrap gap-3 justify-center">
+                <button onclick="hit()" id="hit-btn" class="bg-blue-600 hover:bg-blue-500 font-bold px-6 py-3 rounded-xl transition shadow text-lg">히트 (Hit)</button>
+                <button onclick="stand()" id="stand-btn" class="bg-orange-600 hover:bg-orange-500 font-bold px-6 py-3 rounded-xl transition shadow text-lg">스탠드 (Stand)</button>
+                <button onclick="surrender()" id="surrender-btn" class="bg-rose-700 hover:bg-rose-600 font-bold px-5 py-3 rounded-xl transition shadow text-lg">서렌더</button>
+                <button onclick="takeInsurance()" id="insurance-btn" class="hidden bg-yellow-600 hover:bg-yellow-500 font-bold px-5 py-3 rounded-xl transition shadow text-lg text-emerald-950">인슈런스</button>
+                <button onclick="takeEvenMoney()" id="even-money-btn" class="hidden bg-teal-600 hover:bg-teal-500 font-bold px-5 py-3 rounded-xl transition shadow text-lg text-white">이븐머니</button>
+            </div>
+
+            <!-- 재시작 패널 -->
+            <div id="restart-controls" class="hidden">
+                <button onclick="resetGameRound()" class="bg-amber-500 hover:bg-amber-400 text-emerald-950 font-extrabold px-8 py-3 rounded-xl transition shadow text-lg">다음 판 하기</button>
+            </div>
+
+        </div>
+    </footer>
+
+    <!-- 알림 모달 -->
+    <div id="custom-modal" class="fixed inset-0 bg-black/70 flex justify-center items-center hidden z-50">
+        <div class="bg-emerald-900 border border-emerald-600 p-6 rounded-2xl max-w-sm w-full text-center shadow-2xl">
+            <h3 id="modal-title" class="text-xl font-bold text-amber-400 mb-2">알림</h3>
+            <p id="modal-message" class="text-emerald-100 mb-6">메시지 내용</p>
+            <button onclick="closeModal()" class="bg-amber-500 hover:bg-amber-400 text-emerald-950 font-bold px-6 py-2 rounded-xl">확인</button>
+        </div>
+    </div>
+
+    <script>
+        let chips = 10000;
+        let currentBet = 0;
+        let insuranceBet = 0;
+        let hasInsurance = false;
+        let hasEvenMoney = false;
+        let deck = [];
+        let playerHand = [];
+        let dealerHand = [];
+        let gameActive = false;
+        let gameOver = false;
+
+        const suits = ['♠', '♡', '◇', '♣'];
+        const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+
+        function updateUI() {
+            document.getElementById('chips').innerText = chips;
+            document.getElementById('current-bet').innerText = currentBet;
+        }
+
+        function showModal(title, message) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-message').innerText = message;
+            document.getElementById('custom-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('custom-modal').classList.add('hidden');
+        }
+
+        function setBet(amount) {
+            if (gameActive || gameOver) return;
+            if (chips < amount) {
+                showModal("경고", "소지 금액이 부족합니다!");
+                return;
+            }
+            chips -= amount;
+            currentBet += amount;
+            document.getElementById('start-btn').disabled = false;
+            updateUI();
+        }
+
+        function allIn() {
+            if (gameActive || gameOver) return;
+            if (chips <= 0) return;
+            currentBet += chips;
+            chips = 0;
+            document.getElementById('start-btn').disabled = false;
+            updateUI();
+        }
+
+        function clearBet() {
+            if (gameActive || gameOver) return;
+            if (currentBet > 0) {
+                chips += currentBet;
+                currentBet = 0;
+            }
+            document.getElementById('start-btn').disabled = true;
+            updateUI();
+        }
+
+        function createDeck() {
+            deck = [];
+            for (let suit of suits) {
+                for (let rank of ranks) {
+                    deck.push({ suit, rank });
+                }
+            }
+            // 덱 섞기
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+        }
+
+        function calculateScore(hand) {
+            let score = 0;
+            let aces = 0;
+            for (let card of hand) {
+                if (['J', 'Q', 'K'].includes(card.rank)) {
+                    score += 10;
+                } else if (card.rank === 'A') {
+                    aces += 1;
+                    score += 11;
+                } else {
+                    score += parseInt(card.rank);
+                }
+            }
+            while (score > 21 && aces > 0) {
+                score -= 10;
+                aces -= 1;
+            }
+            return score;
+        }
+
+        function renderCards(hand, elementId, hideFirstCard = false) {
+            const container = document.getElementById(elementId);
+            container.innerHTML = '';
+            hand.forEach((card, index) => {
+                const cardEl = document.createElement('div');
+                cardEl.className = "card-animation w-16 h-24 bg-white text-slate-900 rounded-xl shadow-md flex flex-col justify-between p-2 font-bold text-lg border border-slate-300";
+                
+                if (hideFirstCard && index === 0) {
+                    cardEl.className = "card-animation w-16 h-24 bg-blue-900 text-amber-400 rounded-xl shadow-md flex justify-center items-center font-bold text-2xl border border-blue-700";
+                    cardEl.innerText = "♠";
+                } else {
+                    const isRed = card.suit === '♡' || card.suit === '◇';
+                    const colorClass = isRed ? 'text-red-600' : 'text-slate-950';
+                    cardEl.classList.add(colorClass);
+                    cardEl.innerHTML = `
+                        <div class="text-left leading-none">${card.rank}<br><span class="text-xs">${card.suit}</span></div>
+                        <div class="text-center text-xl">${card.suit}</div>
+                        <div class="text-right leading-none rotate-180">${card.rank}<br><span class="text-xs">${card.suit}</span></div>
+                    `;
+                }
+                container.appendChild(cardEl);
+            });
+        }
+
+        function startGame() {
+            if (currentBet <= 0) return;
+            insuranceBet = 0;
+            hasInsurance = false;
+            hasEvenMoney = false;
+            updateUI();
+
+            createDeck();
+            playerHand = [deck.pop(), deck.pop()];
+            dealerHand = [deck.pop(), deck.pop()];
+
+            gameActive = true;
+            gameOver = false;
+
+            document.getElementById('betting-controls').classList.add('hidden');
+            document.getElementById('game-controls').classList.remove('hidden');
+            document.getElementById('restart-controls').classList.add('hidden');
+            document.getElementById('insurance-btn').classList.add('hidden');
+            document.getElementById('even-money-btn').classList.add('hidden');
+
+            renderCards(dealerHand, 'dealer-cards', true);
+            renderCards(playerHand, 'player-cards');
+
+            const pScore = calculateScore(playerHand);
+            document.getElementById('player-score').innerText = `점수: ${pScore}`;
+            document.getElementById('dealer-score').innerText = `점수: ?`;
+
+            if (dealerHand[0].rank === 'A') {
+                document.getElementById('insurance-btn').classList.remove('hidden');
+                document.getElementById('message').innerText = "딜러의 카드가 에이스입니다! 인슈런스를 선택할 수 있습니다.";
+                
+                if (pScore === 21 && playerHand.length === 2) {
+                    document.getElementById('even-money-btn').classList.remove('hidden');
+                    document.getElementById('message').innerText = "블랙잭! 딜러의 카드가 에이스입니다. 이븐머니를 선택할 수 있습니다.";
+                }
+            } else {
+                document.getElementById('message').innerText = "카드를 더 받을지(Hit) 멈출지(Stand) 선택하세요.";
+            }
+
+            if (pScore === 21 && document.getElementById('even-money-btn').classList.contains('hidden')) {
+                document.getElementById('message').innerText = "✨ 블랙잭! 딜러의 턴으로 넘어갑니다.";
+                setTimeout(stand, 1000);
+            }
+        }
+
+        function takeInsurance() {
+            if (!gameActive || hasInsurance) return;
+            insuranceBet = Math.floor(currentBet / 2);
+            if (chips < insuranceBet) {
+                showModal("경고", "인슈런스를 위한 소지 금액이 부족합니다!");
+                return;
+            }
+            chips -= insuranceBet;
+            hasInsurance = true;
+            document.getElementById('insurance-btn').classList.add('hidden');
+            updateUI();
+            document.getElementById('message').innerText = "인슈런스가 적용되었습니다. (베팅액의 절반 부담)";
+        }
+
+        function takeEvenMoney() {
+            if (!gameActive || hasEvenMoney) return;
+            hasEvenMoney = true;
+            gameActive = false;
+            document.getElementById('insurance-btn').classList.add('hidden');
+            document.getElementById('even-money-btn').classList.add('hidden');
+
+            chips += currentBet * 2;
+            updateUI();
+
+            renderCards(dealerHand, 'dealer-cards', false);
+            let dScore = calculateScore(dealerHand);
+            document.getElementById('dealer-score').innerText = `점수: ${dScore}`;
+
+            endGame("✨ 이븐머니를 선택하여 안전하게 베팅액의 2배를 획득했습니다!", chips);
+        }
+
+        function hit() {
+            if (!gameActive) return;
+            document.getElementById('insurance-btn').classList.add('hidden');
+            document.getElementById('even-money-btn').classList.add('hidden');
+            playerHand.push(deck.pop());
+            renderCards(playerHand, 'player-cards');
+            const pScore = calculateScore(playerHand);
+            document.getElementById('player-score').innerText = `점수: ${pScore}`;
+
+            if (pScore > 21) {
+                endGame("💥 21점을 초과했습니다! 패배하였습니다.", 0);
+            } else if (pScore === 21) {
+                stand();
+            }
+        }
+
+        function surrender() {
+            if (!gameActive) return;
+            gameActive = false;
+            document.getElementById('insurance-btn').classList.add('hidden');
+            document.getElementById('even-money-btn').classList.add('hidden');
+
+            const refund = Math.floor(currentBet / 2);
+            chips += refund;
+            updateUI();
+
+            renderCards(dealerHand, 'dealer-cards', false);
+            let dScore = calculateScore(dealerHand);
+            document.getElementById('dealer-score').innerText = `점수: ${dScore}`;
+
+            endGame(`🏳️ 서렌더를 선언했습니다. 베팅액의 절반(${refund}원)을 돌려받습니다.`, chips);
+        }
+
+        function stand() {
+            if (!gameActive) return;
+            gameActive = false;
+            document.getElementById('insurance-btn').classList.add('hidden');
+            document.getElementById('even-money-btn').classList.add('hidden');
+
+            renderCards(dealerHand, 'dealer-cards', false);
+            let dScore = calculateScore(dealerHand);
+            document.getElementById('dealer-score').innerText = `점수: ${dScore}`;
+
+            let dealerIsBlackjack = (dScore === 21 && dealerHand.length === 2);
+            let insuranceMessage = "";
+            if (hasInsurance) {
+                if (dealerIsBlackjack) {
+                    chips += insuranceBet * 3;
+                    insuranceMessage = " [인슈런스 적중!]";
+                } else {
+                    insuranceMessage = " [인슈런스 실패]";
+                }
+            }
+
+            let dealerInterval = setInterval(() => {
+                if (dScore < 17) {
+                    dealerHand.push(deck.pop());
+                    renderCards(dealerHand, 'dealer-cards', false);
+                    dScore = calculateScore(dealerHand);
+                    document.getElementById('dealer-score').innerText = `점수: ${dScore}`;
+                } else {
+                    clearInterval(dealerInterval);
+                    determineWinner(dScore, insuranceMessage);
+                }
+            }, 600);
+        }
+
+        function determineWinner(dScore, insuranceMessage) {
+            const pScore = calculateScore(playerHand);
+            let message = "";
+
+            if (dScore > 21) {
+                message = "🎉 딜러 버스트! 당신의 승리입니다! (+배팅액 2배)";
+                chips += currentBet * 2;
+            } else if (pScore > dScore) {
+                message = "🎉 축하합니다! 당신의 승리입니다! (+배팅액 2배)";
+                chips += currentBet * 2;
+            } else if (pScore < dScore) {
+                message = "😢 딜러의 승리입니다.";
+            } else {
+                if (pScore === 21 && playerHand.length === 2 && dealerHand.length > 2) {
+                    message = "✨ 블랙잭 승리! (+배팅액 2.5배)";
+                    chips += Math.floor(currentBet * 2.5);
+                } else {
+                    message = "🤝 무승부입니다! 소지 금액의 3배를 획득합니다!";
+                    chips += chips * 3;
+                }
+            }
+            
+            updateUI();
+            
+            // 소지 금액이 0원일 경우 자동 파산 처리 및 충전
+            if (chips <= 0) {
+                showModal("파산", "소지 금액을 모두 잃었습니다! 10000원이 충전됩니다.");
+                chips = 10000;
+                updateUI();
+            }
+
+            endGame(message + insuranceMessage, chips);
+        }
+
+        function endGame(msg, finalChips) {
+            gameActive = false;
+            gameOver = true;
+            document.getElementById('message').innerText = msg;
+            document.getElementById('game-controls').classList.add('hidden');
+            document.getElementById('restart-controls').classList.remove('hidden');
+        }
+
+        function resetGameRound() {
+            currentBet = 0;
+            insuranceBet = 0;
+            hasInsurance = false;
+            hasEvenMoney = false;
+            gameOver = false;
+            document.getElementById('restart-controls').classList.add('hidden');
+            document.getElementById('betting-controls').classList.remove('hidden');
+            document.getElementById('start-btn').disabled = true;
+            document.getElementById('message').innerText = "베팅 금액을 선택하고 게임을 시작하세요!";
+            document.getElementById('dealer-cards').innerHTML = '';
+            document.getElementById('player-cards').innerHTML = '';
+            document.getElementById('dealer-score').innerText = '점수: ?';
+            document.getElementById('player-score').innerText = '점수: 0';
+            updateUI();
+        }
+
+        updateUI();
+    </script>
+</body>
+</html>

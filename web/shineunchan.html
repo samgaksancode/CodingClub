@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>열차 제동 마스터 - 리얼 물리 에디션</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+KR:wght@400;600;800&display=swap');
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #050811;
+            color: #f8fafc;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        .digital-font {
+            font-family: 'Orbitron', monospace;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .notch-active {
+            border-color: #ef4444 !important;
+            background: rgba(239, 68, 68, 0.25) !important;
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
+        }
+
+        .notch-eb {
+            border-color: #dc2626 !important;
+            background: rgba(220, 38, 38, 0.6) !important;
+            color: #ffffff !important;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 0.8; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.03); }
+        }
+
+        .slide-warning {
+            animation: pulse-glow 0.4s infinite alternate;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between items-center p-2 sm:p-4 bg-slate-950">
+
+    <header class="w-full max-w-5xl glass-panel rounded-2xl p-3 sm:p-4 mb-2 flex justify-between items-center shadow-2xl">
+        <div class="flex items-center gap-3">
+            <div class="bg-red-600/20 border border-red-500/40 p-2 sm:p-3 rounded-xl text-red-400">
+                <i class="fa-solid fa-gauge text-xl sm:text-2xl"></i>
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-xl font-extrabold text-slate-100 flex items-center gap-2">
+                    열차 제동 마스터
+                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-950 text-red-300 border border-red-800">REAL PHYSICS</span>
+                </h1>
+                <p class="text-xs text-slate-400 hidden sm:block">공기제동 응답지연·속도 가변 마찰·회생제동 블렌딩 탑재</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-4">
+            <div class="text-center px-3 py-1 rounded-lg bg-slate-900/80 border border-slate-800">
+                <div class="text-[10px] text-slate-400 font-semibold uppercase">스테이지</div>
+                <div id="stage-num" class="text-base sm:text-lg font-bold text-amber-400 digital-font">1 / 4</div>
+            </div>
+            <div class="text-center px-3 py-1 rounded-lg bg-slate-900/80 border border-slate-800">
+                <div class="text-[10px] text-slate-400 font-semibold uppercase">제한 시간</div>
+                <div id="timer-display" class="text-base sm:text-lg font-bold text-cyan-400 digital-font">00.0s</div>
+            </div>
+            <div class="text-center px-3 py-1 rounded-lg bg-slate-900/80 border border-slate-800">
+                <div class="text-[10px] text-slate-400 font-semibold uppercase">총 점수</div>
+                <div id="total-score" class="text-base sm:text-lg font-bold text-emerald-400 digital-font">0</div>
+            </div>
+            
+            <div class="flex items-center gap-1.5">
+                <button id="home-btn" title="첫 화면으로 돌아가기" class="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-amber-400 border border-slate-700 transition flex items-center justify-center">
+                    <i class="fa-solid fa-house text-lg"></i>
+                </button>
+                <button id="sound-btn" title="음소거 설정" class="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center justify-center">
+                    <i class="fa-solid fa-volume-high text-lg" id="sound-icon"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="w-full max-w-5xl flex-1 flex flex-col gap-3 relative">
+        <div class="relative w-full h-[320px] sm:h-[400px] rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-black">
+            <canvas id="gameCanvas" class="w-full h-full block"></canvas>
+
+            <!-- Condition Badges -->
+            <div class="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
+                <div id="weather-badge" class="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/80 backdrop-blur text-xs font-medium border border-slate-700 text-sky-300">
+                    <i class="fa-solid fa-sun"></i> 레일 상태: 레일 건조 (점착계수 0.30)
+                </div>
+                <div id="slope-badge" class="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/80 backdrop-blur text-xs font-medium border border-slate-700 text-amber-300">
+                    <i class="fa-solid fa-minus"></i> 평지 (0‰)
+                </div>
+                <div id="slide-alert" class="hidden flex items-center gap-2 px-3 py-1 rounded-full bg-red-600/90 text-white text-xs font-bold shadow-lg slide-warning">
+                    <i class="fa-solid fa-triangle-exclamation"></i> 차륜 활주 발생 (WSP 작용 중!)
+                </div>
+            </div>
+
+            <!-- Top 3 Leaderboard HUD -->
+            <div class="absolute bottom-3 left-3 glass-panel p-2.5 rounded-xl border border-slate-700/80 z-10 w-44 sm:w-52 text-xs">
+                <div class="text-[10px] font-bold text-amber-400 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                    <span><i class="fa-solid fa-trophy text-amber-400"></i> TOP 3 기관사</span>
+                    <button id="open-cmd-btn" title="관리자 콘솔" class="text-[9px] text-slate-400 hover:text-cyan-400 font-normal transition flex items-center gap-1 underline">
+                        <i class="fa-solid fa-terminal"></i> 콘솔
+                    </button>
+                </div>
+                <div id="leaderboard-list" class="space-y-1 font-mono text-[11px]">
+                    <!-- Rendered via JS -->
+                </div>
+            </div>
+
+            <!-- Target Stop Distance Display -->
+            <div class="absolute top-3 right-3 glass-panel px-4 py-2 rounded-xl border border-slate-700 text-right z-10">
+                <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">목표 정지선까지</div>
+                <div id="distance-display" class="text-2xl sm:text-3xl font-extrabold text-cyan-400 digital-font">--- m</div>
+            </div>
+
+            <!-- Command Terminal Console Modal -->
+            <div id="cmd-overlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col justify-center items-center z-40 p-4">
+                <div class="w-full max-w-md glass-panel rounded-xl p-4 border border-slate-700 font-mono shadow-2xl">
+                    <div class="flex justify-between items-center mb-2.5 border-b border-slate-800 pb-2">
+                        <div class="flex items-center gap-2 text-xs font-bold text-cyan-400">
+                            <i class="fa-solid fa-terminal"></i> 관리자 명령어 콘솔
+                        </div>
+                        <button id="close-cmd-btn" class="text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded hover:bg-slate-800">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div id="cmd-logs" class="h-36 overflow-y-auto bg-black/70 rounded-lg p-2.5 text-[11px] text-emerald-400 space-y-1.5 mb-3 border border-slate-800/80">
+                        <div class="text-slate-400">[SYSTEM] 관리자 보안 콘솔 준비 완료.</div>
+                        <div class="text-amber-300">승인된 관리자 명령어만 실행 가능합니다.</div>
+                    </div>
+                    <form id="cmd-form" class="flex gap-2">
+                        <span class="text-cyan-400 font-bold self-center text-xs">&gt;</span>
+                        <input type="text" id="cmd-input" placeholder="명령어 입력" autocomplete="off" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500 font-mono">
+                        <button type="submit" class="px-3 py-1.5 bg-cyan-700 hover:bg-cyan-600 text-white rounded-lg text-xs font-bold transition">실행</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Start Overlay Modal -->
+            <div id="start-overlay" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col justify-center items-center z-20 p-6 text-center">
+                <div class="w-16 h-16 rounded-full bg-red-600/20 border border-red-500/50 flex items-center justify-center text-red-500 text-3xl mb-3 animate-bounce">
+                    <i class="fa-solid fa-train"></i>
+                </div>
+                <h2 id="modal-title" class="text-2xl sm:text-3xl font-black text-white mb-2">현실 전동차 제동 시뮬레이터</h2>
+                <div id="modal-desc" class="text-slate-300 max-w-lg text-xs sm:text-sm mb-4 leading-relaxed space-y-2">
+                    <p>
+                        키보드 <strong class="text-cyan-400">↑ / W / SPACE</strong>로 제동 증가, <strong class="text-amber-400">↓ / S</strong>로 제동 완화할 수 있습니다.
+                    </p>
+                    <p class="text-xs text-slate-400">
+                        실제 전동차처럼 공기제동 압력 충진 지연(BC) 및 저속 마찰력 급증이 적용되므로,<br>정지 직전 노치를 낮추어 정지 충격 없이 <span class="text-emerald-400 font-bold">±0.00m</span>에 세워보세요!
+                    </p>
+                </div>
+
+                <!-- Driver Name Input -->
+                <div id="player-name-container" class="w-full max-w-xs mb-4 text-left">
+                    <label for="player-name-input" class="block text-xs font-semibold text-slate-300 mb-1 flex items-center gap-1">
+                        <i class="fa-solid fa-id-card text-amber-400"></i> 기관사 이름 등록
+                    </label>
+                    <input type="text" id="player-name-input" placeholder="이름을 입력하세요 (예: 에이스기관사)" maxlength="8" value="" class="w-full px-3 py-2 border border-slate-700 bg-slate-900 text-slate-100 rounded-lg text-sm focus:outline-none focus:border-red-500 transition">
+                </div>
+
+                <button id="start-btn" class="px-8 py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-extrabold text-lg shadow-lg shadow-red-900/40 transition transform active:scale-95">
+                    운행 시작 (SPACE)
+                </button>
+            </div>
+
+            <!-- Result Overlay Modal -->
+            <div id="result-overlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col justify-center items-center z-30 p-6 text-center">
+                <div id="result-icon-bg" class="w-20 h-20 rounded-full flex items-center justify-center text-4xl mb-3 shadow-inner">
+                    <i id="result-icon" class="fa-solid fa-trophy"></i>
+                </div>
+                <div id="result-rank" class="text-3xl sm:text-4xl font-black digital-font mb-1 tracking-wider text-amber-400">PERFECT!</div>
+                <p id="result-diff" class="text-sm sm:text-base font-semibold text-slate-200 mb-4">정지 오차: +0.08 m</p>
+                
+                <div class="w-full max-w-xs glass-panel rounded-xl p-3 mb-6 text-xs space-y-1.5 text-slate-300">
+                    <div class="flex justify-between"><span>정밀도 점수</span><span id="score-accuracy" class="font-bold text-white digital-font">0</span></div>
+                    <div class="flex justify-between"><span>승차감 점수 (정지충격)</span><span id="score-jerk" class="font-bold text-white digital-font">0</span></div>
+                    <div class="flex justify-between text-emerald-400"><span>시간 절약 보너스</span><span id="score-time" class="font-bold digital-font">0</span></div>
+                    <div class="border-t border-slate-700 pt-1 flex justify-between text-sm font-bold text-amber-400"><span>스테이지 점수</span><span id="score-gained" class="digital-font">0</span></div>
+                </div>
+
+                <div class="w-full max-w-xs flex justify-center">
+                    <button id="next-btn" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-900/30 transition">
+                        다음 스테이지 ▶
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-2.5">
+            
+            <!-- Gauge 1: Speedometer -->
+            <div class="glass-panel p-3 rounded-xl flex items-center justify-between shadow-lg">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-lg bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-sky-400">
+                        <i class="fa-solid fa-gauge-high text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-slate-400 font-semibold">현재 속도</div>
+                        <div id="speed-display" class="text-xl font-black text-slate-100 digital-font">0.0 <span class="text-xs text-slate-400">km/h</span></div>
+                    </div>
+                </div>
+                <div class="w-16 bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-700">
+                    <div id="speed-bar" class="bg-sky-400 h-full w-0 transition-all duration-75"></div>
+                </div>
+            </div>
+
+            <!-- Gauge 2: Brake Cylinder (BC) Pressure -->
+            <div class="glass-panel p-3 rounded-xl flex items-center justify-between shadow-lg">
+                <div class="flex items-center gap-2.5">
+                    <div id="bc-icon-box" class="w-9 h-9 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-red-400">
+                        <i class="fa-solid fa-circle-radiation text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-slate-400 font-semibold">BC 압력 (공기제동)</div>
+                        <div id="bc-display" class="text-xl font-black text-slate-100 digital-font">0 <span class="text-xs text-slate-400">kPa</span></div>
+                    </div>
+                </div>
+                <div class="w-16 bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-700">
+                    <div id="bc-bar" class="bg-red-500 h-full w-0 transition-all duration-75"></div>
+                </div>
+            </div>
+
+            <!-- Gauge 3: Brake Blending Status -->
+            <div class="glass-panel p-3 rounded-xl flex items-center justify-between shadow-lg">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-lg bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-teal-400">
+                        <i class="fa-solid fa-bolt text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-slate-400 font-semibold">제동 방식 (Blending)</div>
+                        <div id="blending-display" class="text-xs font-bold text-slate-200">OFF</div>
+                    </div>
+                </div>
+                <div class="flex flex-col text-[9px] text-right text-slate-400 font-mono">
+                    <span id="regen-percent" class="text-teal-400">회생 0%</span>
+                    <span id="air-percent" class="text-red-400">공기 0%</span>
+                </div>
+            </div>
+
+            <!-- Controller Notch Status & Keys -->
+            <div class="glass-panel p-2.5 rounded-xl flex flex-col justify-between border border-slate-700">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase">제동 노치 [↑/W:상승, ↓/S:하강]</span>
+                    <span id="notch-label" class="text-xs font-black text-amber-400 digital-font">OFF (0단)</span>
+                </div>
+                
+                <div id="notch-bar" class="grid grid-cols-9 gap-1 text-[10px] font-bold">
+                    <button class="notch-btn p-1 rounded bg-slate-800 text-slate-400 text-center border border-slate-700 hover:bg-slate-700" data-notch="0">OFF</button>
+                    <button class="notch-btn p-1 rounded bg-slate-800 text-slate-400 text-center border border-slate-700 hover:bg-slate-700" data-notch="1">B1</button>
+                    <button class="notch-btn p-1 rounded bg-slate-800 text-slate-400 text-center border border-slate-700 hover:bg-slate-700" data-notch="2">B2</button>
+                    <button class="notch-btn p-1 rounded bg-slate-800 text-slate-400 text-center border border-slate-700 hover:bg-slate-700" data-notch="3">B3</button>
+                    <button class="notch-btn p-1 rounded bg-slate-800 text-slate-400 text-center border border-slate-700 hover:bg-slate-700" data-notch="4">B4</button>
+                    <button class="notch-btn p-1 rounded bg-slate-800 text-slate-400 text-center border border-slate-700 hover:bg-slate-700" data-notch="5">B5</button>
+                    <button class="notch-btn p-1 rounded bg-slate-800 text-slate-400 text-center border border-slate-700 hover:bg-slate-700" data-notch="6">B6</button>
+                    <button class="notch-btn p-1 rounded bg-slate-800 text-slate-400 text-center border border-slate-700 hover:bg-slate-700" data-notch="7">B7</button>
+                    <button class="notch-btn p-1 rounded bg-red-950 text-red-400 text-center border border-red-800 hover:bg-red-900" data-notch="8">EB</button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        window.addEventListener('DOMContentLoaded', () => {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // HUD Elements
+            const speedDisplay = document.getElementById('speed-display');
+            const speedBar = document.getElementById('speed-bar');
+            const bcDisplay = document.getElementById('bc-display');
+            const bcBar = document.getElementById('bc-bar');
+            const blendingDisplay = document.getElementById('blending-display');
+            const regenPercent = document.getElementById('regen-percent');
+            const airPercent = document.getElementById('air-percent');
+            
+            const distanceDisplay = document.getElementById('distance-display');
+            const stageNumDisplay = document.getElementById('stage-num');
+            const totalScoreDisplay = document.getElementById('total-score');
+            const timerDisplay = document.getElementById('timer-display');
+            
+            const weatherBadge = document.getElementById('weather-badge');
+            const slopeBadge = document.getElementById('slope-badge');
+            const slideAlert = document.getElementById('slide-alert');
+
+            const startOverlay = document.getElementById('start-overlay');
+            const startBtn = document.getElementById('start-btn');
+            const modalTitle = document.getElementById('modal-title');
+            const modalDesc = document.getElementById('modal-desc');
+
+            const resultOverlay = document.getElementById('result-overlay');
+            const resultRank = document.getElementById('result-rank');
+            const resultDiff = document.getElementById('result-diff');
+            const resultIcon = document.getElementById('result-icon');
+            const resultIconBg = document.getElementById('result-icon-bg');
+            const nextBtn = document.getElementById('next-btn');
+            
+            const scoreAccuracy = document.getElementById('score-accuracy');
+            const scoreJerk = document.getElementById('score-jerk');
+            const scoreTime = document.getElementById('score-time');
+            const scoreGained = document.getElementById('score-gained');
+
+            const homeBtn = document.getElementById('home-btn');
+            const soundBtn = document.getElementById('sound-btn');
+            const soundIcon = document.getElementById('sound-icon');
+
+            const notchBtns = document.querySelectorAll('.notch-btn');
+            const notchLabel = document.getElementById('notch-label');
+            const playerNameInput = document.getElementById('player-name-input');
+            const leaderboardList = document.getElementById('leaderboard-list');
+
+            // Command Terminal Elements
+            const openCmdBtn = document.getElementById('open-cmd-btn');
+            const closeCmdBtn = document.getElementById('close-cmd-btn');
+            const cmdOverlay = document.getElementById('cmd-overlay');
+            const cmdForm = document.getElementById('cmd-form');
+            const cmdInput = document.getElementById('cmd-input');
+            const cmdLogs = document.getElementById('cmd-logs');
+
+            let soundEnabled = true;
+            let audioInitialized = false;
+
+            let noiseSynth = null;
+            let filter = null;
+            let chimeSynth = null;
+
+            // Leaderboard State
+            let playerName = "베테랑기관사";
+            let leaderboard = [];
+
+            function updateLeaderboardUI() {
+                if (!leaderboardList) return;
+                leaderboardList.innerHTML = '';
+
+                if (leaderboard.length === 0) {
+                    leaderboardList.innerHTML = '<div class="text-slate-500 text-[10px] text-center py-2">등록된 기록이 없습니다.<br>4스테이지 완주 후 1위에 도전하세요!</div>';
+                    return;
+                }
+
+                const medals = ['🥇', '🥈', '🥉'];
+                const top3 = leaderboard.slice(0, 3);
+
+                top3.forEach((entry, idx) => {
+                    const row = document.createElement('div');
+                    row.className = "flex justify-between items-center text-slate-300 py-0.5 border-b border-slate-800/60 last:border-0";
+                    row.innerHTML = `
+                        <span class="flex items-center gap-1 truncate max-w-[110px]">
+                            <span class="text-xs">${medals[idx]}</span>
+                            <span class="font-semibold ${entry.name === playerName ? 'text-amber-300 font-bold' : 'text-slate-200'}">${entry.name}</span>
+                        </span>
+                        <span class="text-cyan-400 font-bold digital-font text-[10px]">${entry.score.toLocaleString()}점</span>
+                    `;
+                    leaderboardList.appendChild(row);
+                });
+            }
+
+            // Command Console Controller
+            function appendCmdLog(text, colorClass = "text-slate-300") {
+                const logDiv = document.createElement('div');
+                logDiv.className = colorClass;
+                logDiv.textContent = text;
+                cmdLogs.appendChild(logDiv);
+                cmdLogs.scrollTop = cmdLogs.scrollHeight;
+            }
+
+            if (openCmdBtn) {
+                openCmdBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    cmdOverlay.classList.remove('hidden');
+                    cmdInput.value = '';
+                    cmdInput.focus();
+                });
+            }
+
+            if (closeCmdBtn) {
+                closeCmdBtn.addEventListener('click', () => {
+                    cmdOverlay.classList.add('hidden');
+                });
+            }
+
+            if (cmdForm) {
+                cmdForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const command = cmdInput.value.trim().toLowerCase();
+                    if (!command) return;
+
+                    if (command === '/tlsdmscks' || command === 'tlsdmscks') {
+                        leaderboard = [];
+                        playerName = "베테랑기관사";
+                        if (playerNameInput) playerNameInput.value = '';
+                        updateLeaderboardUI();
+                        appendCmdLog('[SUCCESS] 리더보드 및 기관사 이름 정보가 성공적으로 초기화되었습니다.', 'text-emerald-400 font-bold');
+                    } else if (command === '/help' || command === 'help') {
+                        appendCmdLog('사용 가능 명령어:', 'text-amber-300');
+                        appendCmdLog(' • /clear: 콘솔 화면 로그 지우기', 'text-slate-400');
+                    } else if (command === '/clear' || command === 'clear') {
+                        cmdLogs.innerHTML = '';
+                    } else {
+                        appendCmdLog(`[ERROR] 유효하지 않거나 권한이 없는 명령어입니다: '${command}'`, 'text-red-400');
+                    }
+
+                    cmdInput.value = '';
+                });
+            }
+
+            function initAudio() {
+                if (audioInitialized) return;
+                try {
+                    Tone.start();
+                    noiseSynth = new Tone.Noise("pink").start();
+                    filter = new Tone.Filter({ frequency: 200, type: "lowpass" }).toDestination();
+                    noiseSynth.connect(filter);
+                    noiseSynth.volume.value = -Infinity;
+
+                    chimeSynth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    chimeSynth.volume.value = -12;
+
+                    audioInitialized = true;
+                } catch (e) {
+                    console.log("Audio fallback:", e);
+                }
+            }
+
+            function playStationChime() {
+                if (!soundEnabled || !chimeSynth) return;
+                const now = Tone.now();
+                chimeSynth.triggerAttackRelease(["C5", "G5"], "8n", now);
+                chimeSynth.triggerAttackRelease(["E5", "B5"], "8n", now + 0.15);
+                chimeSynth.triggerAttackRelease(["C6"], "4n", now + 0.3);
+            }
+
+            function playFailSound() {
+                if (!soundEnabled || !chimeSynth) return;
+                const now = Tone.now();
+                chimeSynth.triggerAttackRelease(["F3", "C3"], "4n", now);
+            }
+
+            // Realistic Electric Train Stages Definition
+            const STAGES = [
+                { id: 1, name: "평지 기본 주행 (2000형 VVVF)", speed: 70, distance: 420, weather: "dry", adhesion: 0.32, slope: 0, weight: 140, timeLimit: 41 },
+                { id: 2, name: "고속 정밀 진입 (110km/h)", speed: 100, distance: 600, weather: "dry", adhesion: 0.30, slope: 0, weight: 160, timeLimit: 45 },
+                { id: 3, name: "우천 수막 및 레일 습기", speed: 80, distance: 500, weather: "rain", adhesion: 0.18, slope: 0, weight: 140, timeLimit: 46 },
+                { id: 4, name: "급경사 내리막 하강 (15‰)", speed: 85, distance: 550, weather: "dry", adhesion: 0.28, slope: -15, weight: 180, timeLimit: 48 }
+            ];
+
+            let currentStageIdx = 0;
+            let totalScore = 0;
+            let gameState = 'START'; // 'START', 'RUNNING', 'FINISHED'
+            
+            // Physical Variables & Train Dynamics
+            let position = 0;           // m
+            let targetDistance = 400;   // m
+            let speed = 0;              // m/s
+            let acceleration = 0;       // m/s^2
+            let maxInitialSpeed = 0;
+            let timeRemaining = 0;
+
+            // Brake Control & Pneumatics
+            let targetNotch = 0;        // 0 (OFF), 1~7 (B1~B7), 8 (EB)
+            let bcPressure = 0;         // kPa (0 ~ 400 kPa max)
+            let targetBCPressure = 0;   // Target pressure based on notch
+            let isWheelSliding = false; // Slip/Slide indicator
+            let stopJerkDecel = 0;      // Jerk upon stopping (m/s^2)
+
+            let wheelRotation = 0;
+            let particles = [];
+            let weatherParticles = [];
+
+            function resizeCanvas() {
+                canvas.width = canvas.parentElement.clientWidth;
+                canvas.height = canvas.parentElement.clientHeight;
+                initWeatherParticles();
+            }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            function initWeatherParticles() {
+                weatherParticles = [];
+                const stage = STAGES[currentStageIdx];
+                if (stage.weather === 'rain' || stage.weather === 'snow') {
+                    const count = stage.weather === 'rain' ? 100 : 140;
+                    for (let i = 0; i < count; i++) {
+                        weatherParticles.push({
+                            x: Math.random() * canvas.width,
+                            y: Math.random() * canvas.height,
+                            speedY: stage.weather === 'rain' ? 15 + Math.random() * 6 : 1 + Math.random() * 2,
+                            speedX: stage.weather === 'rain' ? -3 : Math.sin(Math.random() * Math.PI) * 1.5,
+                            length: stage.weather === 'rain' ? 18 + Math.random() * 10 : 2 + Math.random() * 3
+                        });
+                    }
+                }
+            }
+
+            function loadStage(idx) {
+                currentStageIdx = idx;
+                const stage = STAGES[currentStageIdx];
+
+                position = 0;
+                targetDistance = stage.distance;
+                speed = stage.speed / 3.6;
+                maxInitialSpeed = speed;
+                acceleration = 0;
+                targetNotch = 0;
+                bcPressure = 0;
+                targetBCPressure = 0;
+                isWheelSliding = false;
+                stopJerkDecel = 0;
+
+                wheelRotation = 0;
+                timeRemaining = stage.timeLimit;
+                particles = [];
+
+                if (noiseSynth) {
+                    noiseSynth.volume.value = -Infinity;
+                }
+
+                if (idx === 0) {
+                    totalScore = 0;
+                    totalScoreDisplay.textContent = '0';
+                    playerName = "베테랑기관사";
+                    if (playerNameInput) playerNameInput.value = '';
+                }
+
+                stageNumDisplay.textContent = `${stage.id} / ${STAGES.length}`;
+                updateWeatherSlopeUI(stage);
+                updateNotchUI();
+
+                // Show name input container ONLY on Stage 1 (idx === 0)
+                const nameContainer = document.getElementById('player-name-container');
+                if (nameContainer) {
+                    if (idx === 0) {
+                        nameContainer.classList.remove('hidden');
+                    } else {
+                        nameContainer.classList.add('hidden');
+                    }
+                }
+
+                modalTitle.textContent = `STAGE ${stage.id}: ${stage.name}`;
+                modalDesc.innerHTML = `
+                    <p class="text-xs text-amber-300 mb-1 font-semibold"><i class="fa-solid fa-user"></i> 기관사: ${playerName}</p>
+                    <p>목표 거리 <strong class="text-cyan-400">${stage.distance}m</strong> | 초기 속도 <strong class="text-amber-400">${stage.speed} km/h</strong></p>
+                    <p>제한 시간: <strong class="text-red-400">${stage.timeLimit}초</strong> | 레일 점착계수: <strong class="text-sky-300">${stage.adhesion}</strong></p>
+                    <div class="mt-2 text-xs">${getPhysicsNote(stage)}</div>
+                `;
+
+                startOverlay.classList.remove('hidden');
+                resultOverlay.classList.add('hidden');
+                slideAlert.classList.add('hidden');
+                gameState = 'START';
+
+                initWeatherParticles();
+                renderHUD();
+            }
+
+            function getPhysicsNote(stage) {
+                if (stage.adhesion < 0.20) return `<span class="text-red-400 font-bold">⚠️ 레일 점착력 저하! 과도한 B7/EB 적용 시 바퀴가 미끄러집니다(활주).</span>`;
+                if (stage.slope < 0) return `<span class="text-amber-400 font-bold">⚠️ 내리막 경사로 중력 가속도(-15‰)가 지속 적용됩니다.</span>`;
+                return `정지 직전(5km/h 이하) 노치를 <strong class="text-emerald-400">↓ / S 키</strong>로 B1~B2까지 낮춰 정지 충격을 줄이세요!`;
+            }
+
+            function updateWeatherSlopeUI(stage) {
+                if (stage.weather === 'dry') {
+                    weatherBadge.className = "flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-medium";
+                    weatherBadge.innerHTML = `<i class="fa-solid fa-sun"></i> 레일 건조 (점착계수 ${stage.adhesion})`;
+                } else if (stage.weather === 'rain') {
+                    weatherBadge.className = "flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-medium";
+                    weatherBadge.innerHTML = `<i class="fa-solid fa-cloud-rain"></i> 빗길 (점착계수 ${stage.adhesion})`;
+                } else if (stage.weather === 'snow') {
+                    weatherBadge.className = "flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-200 text-xs font-medium";
+                    weatherBadge.innerHTML = `<i class="fa-solid fa-snowflake"></i> 폭설/빙판 (점착계수 ${stage.adhesion})`;
+                }
+
+                if (stage.slope < 0) {
+                    slopeBadge.className = "flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-medium";
+                    slopeBadge.innerHTML = `<i class="fa-solid fa-arrow-trend-down"></i> 내리막 (${stage.slope}‰)`;
+                } else {
+                    slopeBadge.className = "flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-medium";
+                    slopeBadge.innerHTML = `<i class="fa-solid fa-minus"></i> 평지 (0‰)`;
+                }
+            }
+
+            function setNotch(notch) {
+                if (gameState !== 'RUNNING') return;
+                targetNotch = Math.max(0, Math.min(8, notch));
+                updateNotchUI();
+            }
+
+            function updateNotchUI() {
+                notchBtns.forEach(btn => {
+                    const n = parseInt(btn.dataset.notch);
+                    btn.classList.remove('notch-active', 'notch-eb');
+                    if (n === targetNotch) {
+                        if (n === 8) btn.classList.add('notch-eb');
+                        else btn.classList.add('notch-active');
+                    }
+                });
+
+                if (targetNotch === 0) notchLabel.textContent = "OFF (0단)";
+                else if (targetNotch === 8) notchLabel.textContent = "EB (비상제동)";
+                else notchLabel.textContent = `B${targetNotch} (${targetNotch}단)`;
+            }
+
+            let spaceHeldTimer = 0;
+            let isUpPressed = false;
+
+            window.addEventListener('keydown', (e) => {
+                // Ignore hotkeys when typing in command modal
+                if (document.activeElement === cmdInput) return;
+
+                if (gameState === 'START') {
+                    if (['Space', 'ArrowUp', 'Enter'].includes(e.code)) {
+                        e.preventDefault();
+                        startStage();
+                        return;
+                    }
+                }
+
+                if (gameState === 'RUNNING') {
+                    // Notch Up
+                    if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
+                        e.preventDefault();
+                        if (!isUpPressed) {
+                            isUpPressed = true;
+                            spaceHeldTimer = 0;
+                            if (targetNotch < 8) {
+                                setNotch(targetNotch + 1);
+                            }
+                        }
+                    }
+                    // Notch Down
+                    else if (['ArrowDown', 'KeyS'].includes(e.code)) {
+                        e.preventDefault();
+                        if (targetNotch > 0) {
+                            setNotch(targetNotch - 1);
+                        }
+                    }
+                    // Direct OFF release
+                    else if (['Digit0', 'Backquote'].includes(e.code)) {
+                        e.preventDefault();
+                        setNotch(0);
+                    }
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
+                    e.preventDefault();
+                    isUpPressed = false;
+                }
+            });
+
+            // Notch click handlers
+            notchBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    setNotch(parseInt(btn.dataset.notch));
+                });
+            });
+
+            startBtn.addEventListener('click', startStage);
+            
+            function startStage() {
+                initAudio();
+                
+                // Get entered player name ONLY on Stage 1
+                if (currentStageIdx === 0 && playerNameInput && playerNameInput.value.trim() !== '') {
+                    playerName = playerNameInput.value.trim().substring(0, 8);
+                }
+
+                startOverlay.classList.add('hidden');
+                gameState = 'RUNNING';
+            }
+
+            nextBtn.addEventListener('click', () => {
+                if (currentStageIdx + 1 < STAGES.length) {
+                    loadStage(currentStageIdx + 1);
+                } else {
+                    loadStage(0);
+                }
+            });
+
+            // Home / Start Screen Reset Button
+            homeBtn.addEventListener('click', () => {
+                loadStage(0);
+            });
+
+            soundBtn.addEventListener('click', () => {
+                soundEnabled = !soundEnabled;
+                if (soundEnabled) {
+                    soundIcon.className = "fa-solid fa-volume-high text-lg";
+                } else {
+                    soundIcon.className = "fa-solid fa-volume-xmark text-lg text-slate-500";
+                    if (noiseSynth) noiseSynth.volume.value = -Infinity;
+                }
+            });
+
+            let lastTime = performance.now();
+
+            // REAL TRAIN PHYSICS ENGINE
+            function updatePhysics(dt) {
+                if (gameState !== 'RUNNING') return;
+
+                const stage = STAGES[currentStageIdx];
+
+                timeRemaining -= dt;
+                if (timeRemaining <= 0) {
+                    timeRemaining = 0;
+                    finishStage('TIMEOUT');
+                    return;
+                }
+
+                // Auto increment on holding Up/W/Space
+                if (isUpPressed) {
+                    spaceHeldTimer += dt;
+                    if (spaceHeldTimer > 0.22 && targetNotch < 7) {
+                        setNotch(targetNotch + 1);
+                        spaceHeldTimer = 0;
+                    }
+                }
+
+                // 1. Target Brake Cylinder Pressure based on Notch (kPa)
+                if (targetNotch === 0) targetBCPressure = 0;
+                else if (targetNotch === 8) targetBCPressure = 400; // EB
+                else targetBCPressure = (targetNotch / 7) * 350;     // B1 ~ B7
+
+                // 2. Pneumatic Lag (공기제동 응답 지연 - 1차 지연 시스템)
+                const bcRiseRate = 280; // kPa/s rise rate
+                const bcFallRate = 320; // kPa/s release rate
+                if (bcPressure < targetBCPressure) {
+                    bcPressure = Math.min(targetBCPressure, bcPressure + bcRiseRate * dt);
+                } else if (bcPressure > targetBCPressure) {
+                    bcPressure = Math.max(targetBCPressure, bcPressure - bcFallRate * dt);
+                }
+
+                // 3. Karvatsky/Knorr Speed-Dependent Pad Friction Coefficient μ(v)
+                const currentKm = speed * 3.6;
+                const basePadFriction = 0.28;
+                const speedFrictionFactor = 1.0 + (1.2 / (1.0 + currentKm * 0.04)); 
+                const effectivePadFriction = basePadFriction * speedFrictionFactor;
+
+                // 4. Maximum Deceleration Calculation (m/s^2)
+                const theoreticalBrakeDecel = (bcPressure / 350) * 1.15 * (effectivePadFriction / 0.35) * (140 / stage.weight);
+
+                // 5. Wheel Slide Protection (WSP) & Adhesion Limit (점착 한계)
+                const maxAdhesionDecel = stage.adhesion * 9.81;
+
+                let actualBrakeDecel = theoreticalBrakeDecel;
+
+                if (theoreticalBrakeDecel > maxAdhesionDecel && speed > 1.0) {
+                    isWheelSliding = true;
+                    slideAlert.classList.remove('hidden');
+                    actualBrakeDecel = maxAdhesionDecel * 0.65;
+                } else {
+                    isWheelSliding = false;
+                    slideAlert.classList.add('hidden');
+                }
+
+                // 6. Davis Resistance Equation
+                const davisDecel = 0.02 + 0.001 * speed + 0.00008 * (speed * speed);
+
+                // 7. Gradient Force
+                const slopeDecel = (stage.slope / 1000) * 9.81;
+
+                // Net Acceleration
+                acceleration = -actualBrakeDecel - davisDecel + slopeDecel;
+
+                // Record deceleration just before full stop for Jerk calculation
+                if (speed > 0.05) {
+                    stopJerkDecel = actualBrakeDecel;
+                }
+
+                speed += acceleration * dt;
+
+                if (speed <= 0) {
+                    speed = 0;
+                    finishStage('STOPPED');
+                    return;
+                }
+
+                position += speed * dt;
+                wheelRotation += speed * dt * 0.5;
+
+                if (position >= targetDistance + 45) {
+                    speed = 0;
+                    finishStage('OVERRUN');
+                }
+
+                // Spark particle generation
+                if (bcPressure > 150 && speed > 1.5) {
+                    const frontWheelX = canvas.width * 0.38;
+                    const particleCount = Math.floor((bcPressure / 350) * 4);
+                    for (let i = 0; i < particleCount; i++) {
+                        particles.push({
+                            x: frontWheelX - Math.random() * 180,
+                            y: canvas.height * 0.72 + (Math.random() - 0.5) * 6,
+                            vx: -speed * 2 - Math.random() * 4,
+                            vy: -Math.random() * 3 - 0.5,
+                            life: 1.0,
+                            color: Math.random() > 0.3 ? '#f97316' : '#ef4444'
+                        });
+                    }
+                }
+
+                // Audio
+                if (soundEnabled && filter && noiseSynth) {
+                    if (speed > 0) {
+                        filter.frequency.value = 120 + currentKm * 12 + (bcPressure / 350) * 800;
+                        const vol = Math.min(-8, -32 + (currentKm / 100) * 18 + (bcPressure / 350) * 10);
+                        noiseSynth.volume.value = vol;
+                    } else {
+                        noiseSynth.volume.value = -Infinity;
+                    }
+                }
+            }
+
+            function finishStage(reason = 'STOPPED') {
+                gameState = 'FINISHED';
+                if (soundEnabled && noiseSynth) {
+                    noiseSynth.volume.value = -Infinity;
+                }
+
+                const diff = position - targetDistance;
+                const absDiff = Math.abs(diff);
+
+                let rank = "PERFECT!";
+                let rankColor = "text-amber-400";
+                let iconClass = "fa-trophy text-amber-400";
+                let iconBg = "bg-amber-500/20 border border-amber-500/40";
+                let basePoints = 0;
+
+                if (reason === 'TIMEOUT') {
+                    rank = "TIME OVER (시간 초과)";
+                    rankColor = "text-red-500";
+                    iconClass = "fa-clock text-red-500";
+                    iconBg = "bg-red-500/20 border border-red-500/40";
+                    basePoints = 0;
+                    playFailSound();
+                } else if (absDiff <= 0.10) {
+                    rank = "SSS PERFECT!";
+                    rankColor = "text-amber-300";
+                    basePoints = 1000;
+                    playStationChime();
+                } else if (absDiff <= 0.40) {
+                    rank = "SS EXCELLENT";
+                    rankColor = "text-emerald-400";
+                    iconClass = "fa-star text-emerald-400";
+                    iconBg = "bg-emerald-500/20 border border-emerald-500/40";
+                    basePoints = 850;
+                    playStationChime();
+                } else if (absDiff <= 1.20) {
+                    rank = "S GREAT";
+                    rankColor = "text-sky-400";
+                    iconClass = "fa-thumbs-up text-sky-400";
+                    iconBg = "bg-sky-500/20 border border-sky-500/40";
+                    basePoints = 700;
+                    playStationChime();
+                } else if (absDiff <= 3.50) {
+                    rank = "A GOOD";
+                    rankColor = "text-blue-400";
+                    iconClass = "fa-check text-blue-400";
+                    iconBg = "bg-blue-500/20 border border-blue-500/40";
+                    basePoints = 500;
+                } else if (absDiff <= 8.0) {
+                    rank = "B POOR";
+                    rankColor = "text-orange-400";
+                    iconClass = "fa-triangle-exclamation text-orange-400";
+                    iconBg = "bg-orange-500/20 border border-orange-500/40";
+                    basePoints = 250;
+                } else if (absDiff <= 10.0) {
+                    rank = diff > 0 ? "C OVERRUN (10m 이내 초과)" : "C EARLY STOP (10m 이내 미달)";
+                    rankColor = "text-amber-500";
+                    iconClass = "fa-triangle-exclamation text-amber-500";
+                    iconBg = "bg-amber-500/20 border border-amber-500/40";
+                    basePoints = 100;
+                } else {
+                    rank = diff > 0 ? "OVERRUN (초과 정지)" : "EARLY STOP (미달 정지)";
+                    rankColor = "text-red-500";
+                    iconClass = "fa-circle-xmark text-red-500";
+                    iconBg = "bg-red-500/20 border border-red-500/40";
+                    basePoints = 0;
+                    playFailSound();
+                }
+
+                // Ride Quality Jerk Penalty/Bonus
+                let jerkScore = 0;
+                if (reason === 'STOPPED' && absDiff <= 10.0) {
+                    if (stopJerkDecel < 0.5) jerkScore = 200;
+                    else if (stopJerkDecel < 0.9) jerkScore = 100;
+                    else jerkScore = 0;
+                }
+
+                const timeBonus = (reason !== 'TIMEOUT' && absDiff <= 10.0) ? Math.round(timeRemaining * 20) : 0;
+                const stageGainedScore = basePoints + jerkScore + timeBonus;
+                totalScore += stageGainedScore;
+
+                totalScoreDisplay.textContent = totalScore.toLocaleString();
+
+                resultRank.textContent = rank;
+                resultRank.className = `text-2xl sm:text-4xl font-black digital-font mb-1 tracking-wider ${rankColor}`;
+                
+                if (reason === 'TIMEOUT') {
+                    resultDiff.textContent = "제한 시간 내 정지선 도착 실패!";
+                } else {
+                    const sign = diff >= 0 ? "+" : "";
+                    resultDiff.textContent = `정지 오차: ${sign}${diff.toFixed(2)} m (정지충격: ${stopJerkDecel.toFixed(2)}m/s²)`;
+                }
+
+                resultIcon.className = `fa-solid ${iconClass}`;
+                resultIconBg.className = `w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center text-3xl sm:text-4xl mb-3 shadow-inner ${iconBg}`;
+
+                scoreAccuracy.textContent = `+${basePoints}`;
+                scoreJerk.textContent = `+${jerkScore}`;
+                scoreTime.textContent = `+${timeBonus}`;
+                scoreGained.textContent = `+${stageGainedScore}`;
+
+                const isLastStage = (currentStageIdx + 1 >= STAGES.length);
+                if (isLastStage) {
+                    // Update leaderboard on 4th stage completion
+                    leaderboard.push({ name: playerName, score: totalScore });
+                    leaderboard.sort((a, b) => b.score - a.score);
+                    updateLeaderboardUI();
+
+                    nextBtn.textContent = "🏆 전체 최종 결과 / 다시 시작";
+                    resultRank.textContent = `전체 완료! 총 ${totalScore.toLocaleString()}점`;
+                } else {
+                    nextBtn.textContent = "다음 스테이지 ▶";
+                }
+
+                resultOverlay.classList.remove('hidden');
+            }
+
+            function renderHUD() {
+                const currentKm = (speed * 3.6).toFixed(1);
+                speedDisplay.innerHTML = `${currentKm} <span class="text-xs text-slate-400">km/h</span>`;
+                speedBar.style.width = `${Math.min(100, (currentKm / 120) * 100)}%`;
+
+                timerDisplay.textContent = `${timeRemaining.toFixed(1)}s`;
+                if (timeRemaining < 6.0) {
+                    timerDisplay.className = "text-base sm:text-lg font-bold text-red-500 digital-font animate-pulse";
+                } else {
+                    timerDisplay.className = "text-base sm:text-lg font-bold text-cyan-400 digital-font";
+                }
+
+                // BC Pressure Display
+                const roundedBC = Math.round(bcPressure);
+                bcDisplay.innerHTML = `${roundedBC} <span class="text-xs text-slate-400">kPa</span>`;
+                bcBar.style.width = `${(bcPressure / 400) * 100}%`;
+
+                // Regenerative & Air Brake Blending logic
+                if (speed > 2.8) {
+                    const regenShare = Math.round(Math.min(100, (speed * 3.6 - 10) * 4));
+                    const airShare = 100 - regenShare;
+                    blendingDisplay.textContent = "회생+공기 제동";
+                    blendingDisplay.className = "text-xs font-bold text-teal-400";
+                    regenPercent.textContent = `회생 ${regenShare}%`;
+                    airPercent.textContent = `공기 ${airShare}%`;
+                } else if (bcPressure > 10) {
+                    blendingDisplay.textContent = "전공기제동 (Cut-off)";
+                    blendingDisplay.className = "text-xs font-bold text-red-400";
+                    regenPercent.textContent = `회생 0%`;
+                    airPercent.textContent = `공기 100%`;
+                } else {
+                    blendingDisplay.textContent = "OFF";
+                    blendingDisplay.className = "text-xs font-bold text-slate-400";
+                    regenPercent.textContent = `회생 0%`;
+                    airPercent.textContent = `공기 0%`;
+                }
+
+                const distRemaining = targetDistance - position;
+                const sign = distRemaining < 0 ? "-" : "";
+                const absDist = Math.abs(distRemaining).toFixed(2);
+                
+                distanceDisplay.textContent = `${sign}${absDist} m`;
+                if (distRemaining < 0) {
+                    distanceDisplay.className = "text-2xl sm:text-3xl font-extrabold text-red-500 digital-font animate-pulse";
+                } else if (distRemaining < 25) {
+                    distanceDisplay.className = "text-2xl sm:text-3xl font-extrabold text-amber-400 digital-font";
+                } else {
+                    distanceDisplay.className = "text-2xl sm:text-3xl font-extrabold text-cyan-400 digital-font";
+                }
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                const stage = STAGES[currentStageIdx];
+                const w = canvas.width;
+                const h = canvas.height;
+
+                // 1. Sky Gradient Background
+                let skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+                if (stage.weather === 'dry') {
+                    skyGrad.addColorStop(0, '#0284c7');
+                    skyGrad.addColorStop(0.5, '#38bdf8');
+                    skyGrad.addColorStop(1, '#bae6fd');
+                } else if (stage.weather === 'rain') {
+                    skyGrad.addColorStop(0, '#0f172a');
+                    skyGrad.addColorStop(0.6, '#334155');
+                    skyGrad.addColorStop(1, '#475569');
+                } else if (stage.weather === 'snow') {
+                    skyGrad.addColorStop(0, '#1e293b');
+                    skyGrad.addColorStop(0.6, '#64748b');
+                    skyGrad.addColorStop(1, '#94a3b8');
+                }
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, w, h);
+
+                // 2. Parallax Mountain
+                const mountainOffset = (position * 10) % w;
+                ctx.fillStyle = stage.weather === 'rain' ? '#1e293b' : '#0f172a';
+                ctx.beginPath();
+                ctx.moveTo(0, h * 0.55);
+                for (let x = 0; x <= w + 100; x += 40) {
+                    const worldX = x + mountainOffset;
+                    const mountainH = Math.sin(worldX * 0.008) * 45 + Math.cos(worldX * 0.015) * 25;
+                    ctx.lineTo(x, h * 0.55 - mountainH);
+                }
+                ctx.lineTo(w, h);
+                ctx.lineTo(0, h);
+                ctx.closePath();
+                ctx.fill();
+
+                // 3. Ground / Grass Base
+                const groundY = h * 0.72;
+                ctx.fillStyle = stage.weather === 'snow' ? '#e2e8f0' : '#15803d';
+                ctx.fillRect(0, groundY, w, h - groundY);
+
+                // 4. Overhead Power Catenary Lines & Poles
+                ctx.strokeStyle = '#475569';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(0, h * 0.28);
+                ctx.lineTo(w, h * 0.28);
+                ctx.stroke();
+
+                const poleSpacing = 160;
+                const poleOffset = (position * 40) % poleSpacing;
+                for (let px = w - poleOffset; px > -50; px -= poleSpacing) {
+                    ctx.fillStyle = '#64748b';
+                    ctx.fillRect(px, h * 0.25, 6, groundY - h * 0.25);
+                    ctx.fillStyle = '#334155';
+                    ctx.fillRect(px - 10, h * 0.27, 26, 4);
+                }
+
+                // 5. Railway Track Ballast & Rails
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(0, groundY - 6, w, 14);
+
+                const tieSpacing = 16;
+                const tieOffset = (position * 40) % tieSpacing;
+                ctx.fillStyle = '#1e293b';
+                for (let tx = w - tieOffset; tx > -20; tx -= tieSpacing) {
+                    ctx.fillRect(tx, groundY + 2, 8, 8);
+                }
+
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(0, groundY - 4, w, 4);
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillRect(0, groundY, w, 2);
+
+                // 6. Station Platform & RED STOP LINE (0.00m)
+                const trainHeadScreenX = w * 0.38;
+                const metersToPixels = 32;
+                
+                const distToTarget = targetDistance - position;
+                const targetLineX = trainHeadScreenX + (distToTarget * metersToPixels);
+
+                if (targetLineX < w + 500 && targetLineX > -500) {
+                    const platformWidth = 450;
+                    const platformStartX = targetLineX - 250;
+                    
+                    ctx.fillStyle = '#475569';
+                    ctx.fillRect(platformStartX, groundY - 28, platformWidth, 24);
+                    
+                    ctx.fillStyle = '#eab308';
+                    ctx.fillRect(platformStartX, groundY - 28, platformWidth, 3);
+
+                    ctx.fillStyle = '#334155';
+                    ctx.fillRect(targetLineX - 200, groundY - 90, 8, 62);
+                    ctx.fillRect(targetLineX + 150, groundY - 90, 8, 62);
+                    ctx.fillRect(platformStartX, groundY - 95, platformWidth, 8);
+
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(targetLineX - 60, groundY - 80, 120, 26);
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(targetLineX - 60, groundY - 80, 120, 26);
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.font = 'bold 11px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('중앙역 STATION', targetLineX, groundY - 63);
+
+                    ctx.strokeStyle = '#ef4444';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(targetLineX, groundY - 45);
+                    ctx.lineTo(targetLineX, groundY + 12);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#ef4444';
+                    ctx.fillRect(targetLineX - 24, groundY - 58, 48, 18);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 10px Orbitron';
+                    ctx.fillText('STOP 0m', targetLineX, groundY - 45);
+                }
+
+                // 7. Render VISIBLE TRAIN
+                const numCars = 4;
+                const carWidth = 110;
+                const carHeight = 38;
+                const trainY = groundY - carHeight - 6;
+
+                for (let c = 0; c < numCars; c++) {
+                    const carX = trainHeadScreenX - (c * (carWidth + 6)) - carWidth;
+                    const isLocomotive = (c === 0);
+
+                    if (isLocomotive) {
+                        ctx.fillStyle = '#dc2626';
+                        ctx.beginPath();
+                        ctx.moveTo(carX, trainY);
+                        ctx.lineTo(carX + carWidth - 15, trainY);
+                        ctx.quadraticCurveTo(carX + carWidth, trainY + 10, carX + carWidth, trainY + carHeight);
+                        ctx.lineTo(carX, trainY + carHeight);
+                        ctx.closePath();
+                        ctx.fill();
+
+                        ctx.fillStyle = '#0284c7';
+                        ctx.fillRect(carX, trainY + 22, carWidth - 5, 5);
+
+                        ctx.fillStyle = '#38bdf8';
+                        ctx.beginPath();
+                        ctx.moveTo(carX + carWidth - 35, trainY + 4);
+                        ctx.lineTo(carX + carWidth - 14, trainY + 4);
+                        ctx.lineTo(carX + carWidth - 6, trainY + 18);
+                        ctx.lineTo(carX + carWidth - 35, trainY + 18);
+                        ctx.closePath();
+                        ctx.fill();
+
+                        ctx.fillStyle = '#fef08a';
+                        ctx.beginPath();
+                        ctx.arc(carX + carWidth - 4, trainY + carHeight - 12, 4, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        let lightGrad = ctx.createLinearGradient(carX + carWidth, trainY + carHeight - 12, carX + carWidth + 120, trainY + carHeight - 12);
+                        lightGrad.addColorStop(0, 'rgba(254, 240, 138, 0.6)');
+                        lightGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+                        ctx.fillStyle = lightGrad;
+                        ctx.beginPath();
+                        ctx.moveTo(carX + carWidth, trainY + carHeight - 16);
+                        ctx.lineTo(carX + carWidth + 140, trainY + carHeight - 25);
+                        ctx.lineTo(carX + carWidth + 140, trainY + carHeight + 10);
+                        ctx.lineTo(carX + carWidth, trainY + carHeight - 8);
+                        ctx.closePath();
+                        ctx.fill();
+
+                    } else {
+                        ctx.fillStyle = '#1e293b';
+                        ctx.fillRect(carX, trainY, carWidth, carHeight);
+                        ctx.fillStyle = '#dc2626';
+                        ctx.fillRect(carX, trainY, carWidth, 4);
+
+                        ctx.fillStyle = '#fef08a';
+                        for (let wIdx = 0; wIdx < 4; wIdx++) {
+                            ctx.fillRect(carX + 12 + wIdx * 24, trainY + 10, 15, 12);
+                        }
+
+                        ctx.fillStyle = '#475569';
+                        ctx.fillRect(carX + carWidth, trainY + carHeight - 12, 6, 4);
+                    }
+
+                    const bogiePositions = [carX + 22, carX + carWidth - 28];
+                    ctx.fillStyle = '#0f172a';
+
+                    for (let bPos of bogiePositions) {
+                        ctx.fillRect(bPos - 12, trainY + carHeight, 24, 4);
+
+                        for (let wOffset of [-8, 8]) {
+                            const wheelX = bPos + wOffset;
+                            const wheelY = groundY - 5;
+                            const wheelRadius = 5;
+
+                            ctx.save();
+                            ctx.translate(wheelX, wheelY);
+                            ctx.rotate(wheelRotation);
+
+                            ctx.fillStyle = '#64748b';
+                            ctx.beginPath();
+                            ctx.arc(0, 0, wheelRadius, 0, Math.PI * 2);
+                            ctx.fill();
+
+                            ctx.strokeStyle = '#0f172a';
+                            ctx.lineWidth = 1.5;
+                            ctx.beginPath();
+                            ctx.moveTo(-wheelRadius, 0);
+                            ctx.lineTo(wheelRadius, 0);
+                            ctx.stroke();
+
+                            ctx.restore();
+                        }
+                    }
+                }
+
+                // 8. Spark Particles
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    let p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.life -= 0.05;
+
+                    if (p.life <= 0) {
+                        particles.splice(i, 1);
+                        continue;
+                    }
+
+                    ctx.fillStyle = p.color;
+                    ctx.globalAlpha = p.life;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, Math.random() * 2.5 + 1, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1.0;
+                }
+
+                // 9. Rain or Snow Overlay
+                if (stage.weather === 'rain') {
+                    ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+                    ctx.lineWidth = 1.5;
+                    for (let p of weatherParticles) {
+                        p.y += p.speedY;
+                        p.x += p.speedX;
+                        if (p.y > h) { p.y = 0; p.x = Math.random() * w; }
+
+                        ctx.beginPath();
+                        ctx.moveTo(p.x, p.y);
+                        ctx.lineTo(p.x + p.speedX, p.y + p.length);
+                        ctx.stroke();
+                    }
+                } else if (stage.weather === 'snow') {
+                    ctx.fillStyle = 'rgba(241, 245, 249, 0.85)';
+                    for (let p of weatherParticles) {
+                        p.y += p.speedY;
+                        p.x += Math.sin(p.y * 0.05) * 1.5;
+                        if (p.y > h) { p.y = 0; p.x = Math.random() * w; }
+
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.length, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+
+                ctx.textAlign = 'left';
+            }
+
+            function gameLoop(now) {
+                const dt = Math.min(0.1, (now - lastTime) / 1000);
+                lastTime = now;
+
+                updatePhysics(dt);
+                renderHUD();
+                draw();
+
+                requestAnimationFrame(gameLoop);
+            }
+
+            loadStage(0);
+            updateLeaderboardUI();
+            requestAnimationFrame(gameLoop);
+        });
+    </script>
+</body>
+</html>
