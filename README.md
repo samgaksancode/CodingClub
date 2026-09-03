@@ -44,7 +44,7 @@
 | `hongseongho` | 홍성호 | 수박게임 (Watermelon Game) | 웹 |
 | `songjiwoo` | 송지우 | 2D 건축 설계 시뮬레이터 | 파이썬(WASM) |
 | `leeyewon-tetris` | 이예원 | 테트리스 - 1P / 2P 배틀 | 웹 |
-| `leehyeonseung` | 이현승 | 외교 방탈출: Diplomatic Breach | 파이썬(WASM) |
+| `leehyeonseung` | 이현승 | 외교 방탈출: Diplomatic Breach | 웹 |
 
 > 로마자 slug 는 임시 표기입니다. 바꾸려면 `data/programs.js` 의 `slug`·`path` 와
 > `web/`·`py/`·`apps/` 안의 파일 이름을 함께 수정하세요.

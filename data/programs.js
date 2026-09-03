@@ -215,9 +215,9 @@ window.PROGRAMS = [
     slug: "leehyeonseung",
     student: "이현승",
     title: "외교 방탈출: Diplomatic Breach",
-    type: "wasm",
-    path: "apps/leehyeonseung/index.html",
-    tags: ["게임", "파이썬", "방탈출"],
-    desc: "대사관을 무대로 한 잠입·방탈출 어드벤처. (pygame)"
+    type: "web",
+    path: "web/leehyeonseung.html",
+    tags: ["게임", "방탈출"],
+    desc: "대사관을 무대로 한 잠입·방탈출 어드벤처. (파이썬 원작을 웹으로 이식)"
   }
 ];

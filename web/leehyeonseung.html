@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>외교 방탈출: Diplomatic Breach</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0f1114;
+    color: #f0f0f5;
+    font-family: "Malgun Gothic", "맑은 고딕", "Noto Sans KR", sans-serif;
+    height: 100%;
+    overflow: hidden;
+  }
+  #wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    background: #1c2026;
+    max-width: 100%;
+    max-height: 100%;
+    display: block;
+    image-rendering: auto;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  const WIDTH = 1280, HEIGHT = 720;
+  const WORLD_W = 2400, WORLD_H = 1600;
+
+  // --- Colors -------------------------------------------------------------
+  const BLACK = "rgb(15,17,20)";
+  const WHITE = "rgb(240,240,245)";
+  const GRAY = "rgb(120,125,135)";
+  const DARK_GRAY = "rgb(40,45,50)";
+  const WALL = "rgb(65,70,80)";
+  const WALL_EDGE = "rgb(140,150,165)";
+  const FLOOR = "rgb(28,32,38)";
+  const PLAYER_COLOR = "rgb(80,160,255)";
+  const DOOR_LOCKED_COLOR = "rgb(220,90,90)";
+  const DOOR_UNLOCKED_COLOR = "rgb(90,210,120)";
+  const DESK_COLOR = "rgb(110,85,60)";
+  const EXIT_COLOR = "rgb(255,200,50)";
+
+  // --- Fonts ------------------------------------------------------------
+  const FF = '"Malgun Gothic", "맑은 고딕", "Noto Sans KR", sans-serif';
+  const FONT_SMALL = "16px " + FF;
+  const FONT = "20px " + FF;
+  const FONT_BOLD = "bold 22px " + FF;
+  const FONT_BIG = "bold 42px " + FF;
+  const FONT_HUGE = "bold 64px " + FF;
+
+  // --- Questions -------------------------------------------------------
+  const RAW_QUESTIONS = [
+    [1, "UN 본부가 위치한 세계의 도시는 어디인가?", ["1. 제네바", "2. 뉴욕", "3. 비엔나", "4. 파리"], 2],
+    [2, "국제사법재판소(ICJ)가 위치한 네덜란드의 도시는?", ["1. 암스테르담", "2. 헤이그", "3. 로테르담", "4. 위트레흐트"], 2],
+    [3, "국가 간 외교 관계에 관한 대표적인 국제 협약은?", ["1. 제네바 협약", "2. 빈 협약", "3. 교토 의정서", "4. 파리 협정"], 2],
+    [4, "유엔 안전보장이사회 상임이사국이 아닌 나라는?", ["1. 프랑스", "2. 독일", "3. 중국", "4. 러시아"], 2],
+    [5, "EU 집행위원회가 위치한 도시는?", ["1. 프랑크푸르트", "2. 스트라스부르", "3. 브뤼셀", "4. 룩셈부르크"], 3],
+    [6, "외교관의 주재국 형사 재판관할권 면제는?", ["1. 외교적 면책특권", "2. 사법관할권 유예", "3. 영사 재판권", "4. 치외법권적 보호"], 1],
+    [7, "세계무역기구(WTO) 본부가 위치한 도시는?", ["1. 워싱턴 D.C.", "2. 런던", "3. 제네바", "4. 로마"], 3],
+    [8, "자국민 보호와 통상 업무를 담당하는 사람은?", ["1. 대사", "2. 영사", "3. 공사", "4. 무관"], 2],
+    [9, "2015년 체결된 전 지구적 기후변화 대응 협약은?", ["1. 몬트리올 의정서", "2. 교토 의정서", "3. 파리 협정", "4. 런던 협약"], 3],
+    [10, "외교관을 파견하기 전 주재국 동의를 받는 절차는?", ["1. 아그레망", "2. 크레덴셜", "3. 페르소나 논그라타", "4. 데마르셰"], 1],
+    [11, "국제연합(UN)의 창설 연도는?", ["1. 1919년", "2. 1945년", "3. 1950년", "4. 1970년"], 2],
+    [12, "ASEAN 본부가 위치한 국가는?", ["1. 인도네시아", "2. 태국", "3. 싱가포르", "4. 말레이시아"], 1],
+    [13, "OECD 본부가 위치한 도시는?", ["1. 베를린", "2. 파리", "3. 로마", "4. 마드리드"], 2],
+    [14, "[현관 암호 1번] NATO 본부가 있는 도시는?", ["1. 브뤼셀", "2. 런던", "3. 파리"], 1],
+    [15, "[현관 암호 2번] ICC가 있는 곳은?", ["1. 파리", "2. 헤이그", "3. 뉴욕"], 2],
+    [16, "[현관 암호 3번] UN의 최고 사법 기관은?", ["1. ICJ", "2. IMF", "3. WTO"], 1],
+    [17, "[현관 암호 4번] 외교관 기피 인물 제도는?", ["1. 페르소나 논그라타", "2. 데탕트", "3. 베토"], 1],
+    [18, "[현관 암호 5번] 냉전 완화를 뜻하는 용어는?", ["1. 비동맹", "2. 데탕트", "3. 봉쇄정책"], 2],
+    [19, "[현관 암호 6번] 국제통화기금의 약칭은?", ["1. WB", "2. IMF", "3. WHO"], 2],
+    [20, "[현관 암호 7번] 세계보건기구의 약칭은?", ["1. WHO", "2. WTO", "3. WIPO"], 1],
+  ];
+  const QUESTIONS = RAW_QUESTIONS.map(function (t) {
+    return { id: t[0], q: t[1], options: t[2], answer: t[3] };
+  });
+
+  // --- Helpers -------------------------------------------------------
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function distance(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  function normalize(x, y) {
+    const d = Math.hypot(x, y);
+    return d ? [x / d, y / d] : [0, 0];
+  }
+  function worldToScreen(x, y) { return [Math.round(x - camera[0]), Math.round(y - camera[1])]; }
+
+  function rectFrom(x, y, w, h) {
+    return { x: x, y: y, w: w, h: h,
+      get left() { return this.x; }, get right() { return this.x + this.w; },
+      get top() { return this.y; }, get bottom() { return this.y + this.h; },
+      get cx() { return this.x + this.w / 2; }, get cy() { return this.y + this.h / 2; } };
+  }
+
+  function circleRectCollision(x, y, r, rect) {
+    const nx = clamp(x, rect.left, rect.right);
+    const ny = clamp(y, rect.top, rect.bottom);
+    return (x - nx) * (x - nx) + (y - ny) * (y - ny) < r * r;
+  }
+
+  function drawText(text, font, color, x, y, center) {
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.textBaseline = center ? "middle" : "top";
+    ctx.textAlign = center ? "center" : "left";
+    ctx.fillText(String(text), x, y);
+  }
+
+  function fillRect(color, x, y, w, h) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+  function strokeRect(color, x, y, w, h, lw) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lw || 1;
+    ctx.strokeRect(x + (lw || 1) / 2, y + (lw || 1) / 2, w - (lw || 1), h - (lw || 1));
+  }
+
+  // --- Map ----------------------------------------------------------
+  let walls = [], doors = [], desks = [];
+
+  function createMap() {
+    walls = []; doors = []; desks = [];
+    const wallData = [
+      [0, 0, WORLD_W, 40], [0, WORLD_H - 40, WORLD_W, 40], [0, 0, 40, WORLD_H], [WORLD_W - 40, 0, 40, WORLD_H],
+      [400, 40, 40, 500], [400, 700, 40, 500], [900, 40, 40, 400], [900, 600, 40, 600],
+      [1400, 200, 40, 800], [1900, 40, 40, 500], [1900, 700, 40, 500],
+      [440, 500, 460, 40], [940, 300, 460, 40], [940, 900, 460, 40], [1440, 600, 460, 40],
+    ];
+    for (const d of wallData) walls.push(rectFrom(d[0], d[1], d[2], d[3]));
+
+    const doorData = [
+      [370, 250, 30, 60, 1], [370, 900, 30, 60, 2], [650, 470, 60, 30, 3], [870, 200, 30, 60, 4],
+      [870, 750, 30, 60, 5], [1150, 270, 60, 30, 6], [1150, 870, 60, 30, 7], [1370, 400, 30, 60, 8],
+      [1370, 800, 30, 60, 9], [1650, 170, 60, 30, 10], [1650, 570, 60, 30, 11],
+      [2100, 300, 30, 60, 12], [2100, 900, 30, 60, 13],
+    ];
+    for (const d of doorData) doors.push({ rect: rectFrom(d[0], d[1], d[2], d[3]), qid: d[4], isOpen: false });
+
+    const deskData = [
+      [200, 200, 14], [200, 1300, 15], [700, 200, 16], [700, 1300, 17],
+      [1200, 200, 18], [1700, 200, 19], [1700, 1300, 20],
+    ];
+    for (const d of deskData) desks.push({ rect: rectFrom(d[0], d[1], 60, 45), qid: d[2], searched: false });
+  }
+
+  // --- Player -----------------------------------------------------
+  const player = {
+    x: 100, y: 100, radius: 18, speed: 240, angle: 0,
+    reset() { this.x = 100; this.y = 100; this.radius = 18; this.speed = 240; this.angle = 0; },
+    collides(x, y) {
+      for (const r of walls) if (circleRectCollision(x, y, this.radius, r)) return true;
+      for (const d of doors) if (!d.isOpen && circleRectCollision(x, y, this.radius, d.rect)) return true;
+      return false;
+    },
+    update(dt) {
+      let dx = (keys["d"] ? 1 : 0) - (keys["a"] ? 1 : 0);
+      let dy = (keys["s"] ? 1 : 0) - (keys["w"] ? 1 : 0);
+      const n = normalize(dx, dy);
+      const nx = this.x + n[0] * this.speed * dt;
+      const ny = this.y + n[1] * this.speed * dt;
+      if (!this.collides(nx, this.y)) this.x = nx;
+      if (!this.collides(this.x, ny)) this.y = ny;
+      this.angle = Math.atan2(mouse.y - HEIGHT / 2, mouse.x - WIDTH / 2);
+    },
+    draw() {
+      const p = worldToScreen(this.x, this.y);
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], this.radius, 0, Math.PI * 2);
+      ctx.fillStyle = PLAYER_COLOR;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = WHITE;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[0], p[1]);
+      ctx.lineTo(p[0] + Math.cos(this.angle) * 24, p[1] + Math.sin(this.angle) * 24);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = WHITE;
+      ctx.stroke();
+    },
+  };
+
+  // --- State ----------------------------------------------------
+  let camera = [0, 0];
+  const exitRect = rectFrom(WORLD_W - 180, WORLD_H - 180, 100, 70);
+  let activeQuiz = null, quizTarget = null, quizKind = null;
+  let digits = ["?", "?", "?", "?", "?", "?", "?"];
+  const correctPassword = "1211221";
+  let inputBuffer = "";
+  let terminal = false;
+  let cleared = false;
+  let message = "WASD 이동 | E 상호작용 | R 처음부터";
+  let messageTimer = 5.0;
+
+  const keys = {};
+  const mouse = { x: WIDTH / 2, y: HEIGHT / 2 };
+
+  function updateCamera() {
+    camera[0] = clamp(camera[0] + (player.x - WIDTH / 2 - camera[0]) * 0.12, 0, WORLD_W - WIDTH);
+    camera[1] = clamp(camera[1] + (player.y - HEIGHT / 2 - camera[1]) * 0.12, 0, WORLD_H - HEIGHT);
+  }
+
+  function getQuestion(qid) {
+    for (const q of QUESTIONS) if (q.id === qid) return q;
+    return null;
+  }
+
+  function interact() {
+    for (const d of doors) {
+      if (distance([player.x, player.y], [d.rect.cx, d.rect.cy]) < 85) {
+        if (d.isOpen) { message = "이미 열린 문입니다."; messageTimer = 1.5; }
+        else { activeQuiz = getQuestion(d.qid); quizTarget = d; quizKind = "door"; }
+        return;
+      }
+    }
+    for (const d of desks) {
+      if (distance([player.x, player.y], [d.rect.cx, d.rect.cy]) < 95) {
+        if (d.searched) { message = "이미 조사한 서류입니다."; messageTimer = 1.5; }
+        else { activeQuiz = getQuestion(d.qid); quizTarget = d; quizKind = "desk"; }
+        return;
+      }
+    }
+    if (distance([player.x, player.y], [exitRect.cx, exitRect.cy]) < 110) {
+      if (digits.indexOf("?") !== -1) { message = "아직 모든 암호를 찾지 못했습니다."; messageTimer = 2.0; }
+      else terminal = true;
+    }
+  }
+
+  function answer(n) {
+    if (n === activeQuiz.answer) {
+      if (quizKind === "door") { quizTarget.isOpen = true; message = "정답! 문이 열렸습니다."; }
+      else {
+        quizTarget.searched = true;
+        const idx = activeQuiz.id - 14;
+        digits[idx] = String(activeQuiz.answer);
+        message = "정답! 암호 " + (idx + 1) + "번째 숫자를 찾았습니다.";
+      }
+    } else {
+      message = "틀렸습니다. 다시 도전하세요.";
+    }
+    messageTimer = 2.5;
+    activeQuiz = quizTarget = quizKind = null;
+  }
+
+  function resetGame() {
+    createMap();
+    player.reset();
+    camera[0] = camera[1] = 0;
+    activeQuiz = quizTarget = quizKind = null;
+    digits = ["?", "?", "?", "?", "?", "?", "?"];
+    inputBuffer = "";
+    terminal = false;
+    cleared = false;
+    message = "WASD 이동 | E 상호작용 | R 처음부터";
+    messageTimer = 5.0;
+  }
+
+  // --- Draw ---------------------------------------------------
+  function drawWorld() {
+    fillRect(FLOOR, 0, 0, WIDTH, HEIGHT);
+    ctx.strokeStyle = "rgb(35,40,48)";
+    ctx.lineWidth = 1;
+    for (let x = Math.floor(camera[0] / 80) * 80; x < camera[0] + WIDTH + 80; x += 80) {
+      const sx = Math.round(x - camera[0]);
+      ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, HEIGHT); ctx.stroke();
+    }
+    for (let y = Math.floor(camera[1] / 80) * 80; y < camera[1] + HEIGHT + 80; y += 80) {
+      const sy = Math.round(y - camera[1]);
+      ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(WIDTH, sy); ctx.stroke();
+    }
+    for (const w of walls) {
+      const rx = Math.round(w.x - camera[0]), ry = Math.round(w.y - camera[1]);
+      fillRect(WALL, rx, ry, w.w, w.h);
+      strokeRect(WALL_EDGE, rx, ry, w.w, w.h, 2);
+    }
+    for (const d of doors) {
+      const a = d.rect;
+      const rx = Math.round(a.x - camera[0]), ry = Math.round(a.y - camera[1]);
+      fillRect(d.isOpen ? DOOR_UNLOCKED_COLOR : DOOR_LOCKED_COLOR, rx, ry, a.w, a.h);
+      strokeRect(WHITE, rx, ry, a.w, a.h, 2);
+      drawText(d.isOpen ? "OPEN" : d.qid, FONT_SMALL, WHITE, rx + a.w / 2, ry + a.h / 2, true);
+    }
+    for (const d of desks) {
+      const a = d.rect;
+      const rx = Math.round(a.x - camera[0]), ry = Math.round(a.y - camera[1]);
+      fillRect(d.searched ? GRAY : DESK_COLOR, rx, ry, a.w, a.h);
+      strokeRect(WHITE, rx, ry, a.w, a.h, 1);
+      drawText("서류", FONT_SMALL, WHITE, rx + a.w / 2, ry + a.h / 2, true);
+    }
+    const ex = Math.round(exitRect.x - camera[0]), ey = Math.round(exitRect.y - camera[1]);
+    fillRect(EXIT_COLOR, ex, ey, exitRect.w, exitRect.h);
+    strokeRect(WHITE, ex, ey, exitRect.w, exitRect.h, 3);
+    drawText("EXIT", FONT_BOLD, BLACK, ex + exitRect.w / 2, ey + exitRect.h / 2, true);
+    player.draw();
+  }
+
+  function drawHud() {
+    drawText("WASD 이동 / E 상호작용", FONT_SMALL, WHITE, 20, 20, false);
+    drawText("현관 암호: " + digits.join(" "), FONT_BOLD, WHITE, WIDTH - 300, 20, false);
+    if (messageTimer > 0) {
+      fillRect(DARK_GRAY, 180, HEIGHT - 70, WIDTH - 360, 45);
+      strokeRect(WHITE, 180, HEIGHT - 70, WIDTH - 360, 45, 1);
+      drawText(message, FONT, WHITE, 180 + (WIDTH - 360) / 2, HEIGHT - 70 + 22, true);
+    }
+  }
+
+  function drawQuiz() {
+    fillRect("rgba(0,0,0,0.725)", 0, 0, WIDTH, HEIGHT);
+    const bx = 140, by = 90, bw = WIDTH - 280, bh = HEIGHT - 180;
+    fillRect("rgb(45,50,60)", bx, by, bw, bh);
+    strokeRect(WHITE, bx, by, bw, bh, 3);
+    drawText("외교 문제 " + activeQuiz.id, FONT_BOLD, EXIT_COLOR, bx + 30, by + 25, false);
+    drawText(activeQuiz.q, FONT_BOLD, WHITE, bx + bw / 2, by + 95, true);
+    for (let i = 0; i < activeQuiz.options.length; i++) {
+      const rx = bx + 70, ry = by + 160 + i * 70, rw = bw - 140, rh = 50;
+      fillRect("rgb(70,75,90)", rx, ry, rw, rh);
+      strokeRect(WHITE, rx, ry, rw, rh, 1);
+      drawText(activeQuiz.options[i], FONT, WHITE, rx + 20, ry + 13, false);
+    }
+    drawText("숫자 키로 답 선택 / ESC 취소", FONT_SMALL, GRAY, bx + bw / 2, by + bh - 35, true);
+  }
+
+  function drawTerminal() {
+    fillRect("rgba(0,0,0,0.745)", 0, 0, WIDTH, HEIGHT);
+    const bx = 300, by = 200, bw = WIDTH - 600, bh = 300;
+    fillRect("rgb(45,50,60)", bx, by, bw, bh);
+    strokeRect(EXIT_COLOR, bx, by, bw, bh, 3);
+    drawText("현관 보안 시스템", FONT_BIG, EXIT_COLOR, bx + bw / 2, by + 55, true);
+    drawText("7자리 암호를 입력하세요", FONT, WHITE, bx + bw / 2, by + 125, true);
+    drawText(inputBuffer || "_", FONT_HUGE, WHITE, bx + bw / 2, by + 205, true);
+    drawText("BACKSPACE 삭제 / ENTER 확인 / ESC 취소", FONT_SMALL, GRAY, bx + bw / 2, by + bh - 30, true);
+  }
+
+  function drawClear() {
+    fillRect("rgba(0,0,0,0.82)", 0, 0, WIDTH, HEIGHT);
+    drawText("MISSION COMPLETE", FONT_HUGE, DOOR_UNLOCKED_COLOR, WIDTH / 2, HEIGHT / 2 - 70, true);
+    drawText("외교 시설 탈출 성공", FONT_BIG, WHITE, WIDTH / 2, HEIGHT / 2 + 15, true);
+    drawText("R 키를 눌러 다시 시작", FONT, GRAY, WIDTH / 2, HEIGHT / 2 + 85, true);
+  }
+
+  // --- Input ------------------------------------------------
+  window.addEventListener("keydown", function (e) {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    keys[k] = true;
+
+    if (["w", "a", "s", "d", " ", "arrowup", "arrowdown", "arrowleft", "arrowright"].indexOf(k) !== -1) {
+      e.preventDefault();
+    }
+
+    if (cleared) {
+      if (k === "r") resetGame();
+      return;
+    }
+    if (activeQuiz) {
+      if (["1", "2", "3", "4"].indexOf(k) !== -1) answer(parseInt(k, 10));
+      else if (k === "Escape") activeQuiz = quizTarget = quizKind = null;
+      return;
+    }
+    if (terminal) {
+      if (k === "Escape") terminal = false;
+      else if (k === "Backspace") inputBuffer = inputBuffer.slice(0, -1);
+      else if (k === "Enter") {
+        if (inputBuffer === correctPassword) { cleared = true; terminal = false; }
+        else { message = "암호가 틀렸습니다."; messageTimer = 2.5; terminal = false; }
+      } else if (/^[0-9]$/.test(k) && inputBuffer.length < 7) {
+        inputBuffer += k;
+      }
+      return;
+    }
+    if (k === "e") interact();
+    else if (k === "r") resetGame();
+  });
+
+  window.addEventListener("keyup", function (e) {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    keys[k] = false;
+  });
+
+  canvas.addEventListener("mousemove", function (e) {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = (e.clientX - rect.left) * (WIDTH / rect.width);
+    mouse.y = (e.clientY - rect.top) * (HEIGHT / rect.height);
+  });
+
+  // --- Loop -------------------------------------------------
+  createMap();
+  let last = performance.now();
+
+  function frame(now) {
+    let dt = (now - last) / 1000;
+    last = now;
+    if (dt > 0.05) dt = 0.05;
+
+    if (!cleared && !activeQuiz && !terminal) {
+      player.update(dt);
+      updateCamera();
+    }
+    if (messageTimer > 0) messageTimer -= dt;
+
+    drawWorld();
+    drawHud();
+    if (activeQuiz) drawQuiz();
+    if (terminal) drawTerminal();
+    if (cleared) drawClear();
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
