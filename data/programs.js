@@ -10,6 +10,7 @@
  *            "py"   = 파이썬 원본만 제공 (소스 보기 + 다운로드)
  *  path    : 실행/열람 대상 경로
  *  thumb   : 카드에 표시할 썸네일 이미지 경로 (플레이 화면 캡처)
+ *  standalone : true면 포털 내장 플레이어 대신 새 탭에서 바로 실행 ("다른 자리에서 실행!")
  *  tags    : 필터·검색용 태그
  *  desc    : 한 줄 소개
  */
@@ -221,6 +222,7 @@ window.PROGRAMS = [
     title: "2D 건축 설계 시뮬레이터",
     type: "wasm",
     path: "apps/songjiwoo/index.html",
+    standalone: true,
     tags: ["시뮬레이터", "파이썬", "건축"],
     desc: "벽과 방을 배치해 도면을 그리는 2D 건축 설계 도구. (pygame)"
   },

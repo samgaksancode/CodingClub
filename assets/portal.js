@@ -29,13 +29,23 @@
 
   function cardHTML(p) {
     var isRun = p.type === "web" || p.type === "wasm";
-    var primary = isRun
-      ? '<a class="btn primary" href="view.html?app=' +
+    var primary;
+    if (isRun && p.standalone) {
+      primary =
+        '<a class="btn primary" href="' +
+        escapeHTML(p.path) +
+        '" target="_blank" rel="noopener">↗ 다른 자리에서 실행!</a>';
+    } else if (isRun) {
+      primary =
+        '<a class="btn primary" href="view.html?app=' +
         encodeURIComponent(p.slug) +
-        '">▶ 플레이</a>'
-      : '<a class="btn primary" href="code.html?file=' +
+        '">▶ 플레이</a>';
+    } else {
+      primary =
+        '<a class="btn primary" href="code.html?file=' +
         encodeURIComponent(p.slug) +
         '">{ } 코드</a>';
+    }
 
     var secondary = "";
     if (p.type === "wasm") {
