@@ -61,6 +61,12 @@
       white-space: nowrap;
       box-shadow: 2px 2px 0 #000;
     }
+    .bar a.back {
+      background: var(--accent);
+      color: #000;
+      border-color: #000;
+      box-shadow: 3px 3px 0 #000;
+    }
     .bar a:hover, .bar button:hover { animation: throb 0.3s ease-in-out; }
     .bar a:active, .bar button:active {
       transform: translate(2px, 2px);
@@ -132,7 +138,7 @@
 </head>
 <body>
   <div class="bar">
-    <a href="index.html">← 오락실로</a>
+    <a class="back" href="index.html">← 오락실로</a>
     <span class="title" id="title"></span>
     <button id="fs">⛶ 크게</button>
     <a id="newtab" href="#" target="_blank" rel="noopener">↗ 새 탭</a>
