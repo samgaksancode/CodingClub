@@ -51,8 +51,16 @@
       })
       .join("");
 
+    var thumb = p.thumb
+      ? '<div class="card-thumb">' +
+        '<img src="' + escapeHTML(p.thumb) + '" alt="' + escapeHTML(p.title) + ' \uc2a4\ud06c\ub9b0\uc0f7" loading="lazy" ' +
+        'onerror="this.parentElement.classList.add(\'no-img\')">' +
+        "</div>"
+      : "";
+
     return (
       '<article class="card">' +
+      thumb +
       '<div class="card-top">' +
       '<span class="badge ' +
       p.type +

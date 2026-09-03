@@ -9,12 +9,14 @@
  *            "wasm" = 파이썬을 웹으로 빌드한 것 (브라우저에서 실행)
  *            "py"   = 파이썬 원본만 제공 (소스 보기 + 다운로드)
  *  path    : 실행/열람 대상 경로
+ *  thumb   : 카드에 표시할 썸네일 이미지 경로 (플레이 화면 캡처)
  *  tags    : 필터·검색용 태그
  *  desc    : 한 줄 소개
  */
 window.PROGRAMS = [
   {
     slug: "gangchanyeong",
+    thumb: "assets/thumbs/gangchanyeong_play.jpg",
     student: "강찬영",
     title: "병맛 날라차기: 우주 끝까지!",
     type: "web",
@@ -24,6 +26,7 @@ window.PROGRAMS = [
   },
   {
     slug: "gwonhyeonwoo",
+    thumb: "assets/thumbs/gwonhyeonwoo_play.jpg",
     student: "권현우",
     title: "ARK: Dinosaur Survival 3D",
     type: "web",
@@ -33,6 +36,7 @@ window.PROGRAMS = [
   },
   {
     slug: "gwonhyeonwoo-fpschess",
+    thumb: "assets/thumbs/gwonhyeonwoo-fpschess_play.jpg",
     student: "권현우",
     title: "3D FPS 체스 (FPS Chess Arena)",
     type: "web",
@@ -42,6 +46,7 @@ window.PROGRAMS = [
   },
   {
     slug: "gwonhyeonwoo-rps",
+    thumb: "assets/thumbs/gwonhyeonwoo-rps_play.jpg",
     student: "권현우",
     title: "가위바위보 생태계 배틀 시뮬레이션",
     type: "web",
@@ -51,6 +56,7 @@ window.PROGRAMS = [
   },
   {
     slug: "gwonhyeonwoo-brawl",
+    thumb: "assets/thumbs/gwonhyeonwoo-brawl_play.jpg",
     student: "권현우",
     title: "3인칭 브롤 스타즈 3D (Brawl Stars 3D)",
     type: "web",
@@ -60,6 +66,7 @@ window.PROGRAMS = [
   },
   {
     slug: "kimbaul",
+    thumb: "assets/thumbs/kimbaul_play.jpg",
     student: "김바울",
     title: "3D 섬 생존 게임: 3일간의 사투",
     type: "web",
@@ -69,6 +76,7 @@ window.PROGRAMS = [
   },
   {
     slug: "kimseongmin-battleground",
+    thumb: "assets/thumbs/kimseongmin-battleground_play.jpg",
     student: "김성민",
     title: "배틀그라운드 2D - Battle Royale",
     type: "web",
@@ -78,6 +86,7 @@ window.PROGRAMS = [
   },
   {
     slug: "kimseongmin-blackjack",
+    thumb: "assets/thumbs/kimseongmin-blackjack_play.jpg",
     student: "김성민",
     title: "블랙잭 게임",
     type: "web",
@@ -87,6 +96,7 @@ window.PROGRAMS = [
   },
   {
     slug: "kimchaein",
+    thumb: "assets/thumbs/kimchaein_play.jpg",
     student: "김채인",
     title: "Data CEO: Rhythm Data Matrix",
     type: "web",
@@ -96,6 +106,7 @@ window.PROGRAMS = [
   },
   {
     slug: "kimhyeonjun",
+    thumb: "assets/thumbs/kimhyeonjun_play.jpg",
     student: "김현준",
     title: "소방차 긴급출동 주행 시뮬레이터 Pro",
     type: "web",
@@ -105,6 +116,7 @@ window.PROGRAMS = [
   },
   {
     slug: "shineunchan",
+    thumb: "assets/thumbs/shineunchan_play.jpg",
     student: "신은찬",
     title: "열차 제동 마스터 - 리얼 물리 에디션",
     type: "web",
@@ -114,6 +126,7 @@ window.PROGRAMS = [
   },
   {
     slug: "yunyerin",
+    thumb: "assets/thumbs/yunyerin_play.jpg",
     student: "윤예린",
     title: "체중 및 음료 맞춤형 카페인 반감기 예측 프로그램",
     type: "web",
@@ -123,6 +136,7 @@ window.PROGRAMS = [
   },
   {
     slug: "leejeonghoon",
+    thumb: "assets/thumbs/leejeonghoon_play.jpg",
     student: "이정훈",
     title: "CYBER RHYTHM - 4Key Rhythm Game",
     type: "web",
@@ -132,6 +146,7 @@ window.PROGRAMS = [
   },
   {
     slug: "inyonghee",
+    thumb: "assets/thumbs/inyonghee_play.jpg",
     student: "인용희",
     title: "반짝반짝 숲의 비밀 대전 (Shining Forest Fighter)",
     type: "web",
@@ -141,6 +156,7 @@ window.PROGRAMS = [
   },
   {
     slug: "jeondojun",
+    thumb: "assets/thumbs/jeondojun_play.jpg",
     student: "전도준",
     title: "PROJECT: ESCAPE - 파이썬 코딩 탈출 게임",
     type: "web",
@@ -150,6 +166,7 @@ window.PROGRAMS = [
   },
   {
     slug: "jeoningyu",
+    thumb: "assets/thumbs/jeoningyu_play.jpg",
     student: "전인규",
     title: "2D Spaceflight Simulator",
     type: "web",
@@ -159,6 +176,7 @@ window.PROGRAMS = [
   },
   {
     slug: "parkjihoon",
+    thumb: "assets/thumbs/parkjihoon_play.jpg",
     student: "박지훈",
     title: "프런트오피스: 리드 더 리그",
     type: "web",
@@ -168,6 +186,7 @@ window.PROGRAMS = [
   },
   {
     slug: "team-rhythm",
+    thumb: "assets/thumbs/team-rhythm_play.jpg",
     student: "정세윤·송태하·박지훈·이정훈",
     title: "Cyber Beat Rhythm Game",
     type: "web",
@@ -177,6 +196,7 @@ window.PROGRAMS = [
   },
   {
     slug: "chess",
+    thumb: "assets/thumbs/chess_play.jpg",
     student: "공용",
     title: "체스 완전판 - Ultimate Chess Engine",
     type: "web",
@@ -186,6 +206,7 @@ window.PROGRAMS = [
   },
   {
     slug: "hongseongho",
+    thumb: "assets/thumbs/hongseongho_play.jpg",
     student: "홍성호",
     title: "수박게임 (Watermelon Game)",
     type: "web",
@@ -195,6 +216,7 @@ window.PROGRAMS = [
   },
   {
     slug: "songjiwoo",
+    thumb: "assets/thumbs/songjiwoo_menu.jpg",
     student: "송지우",
     title: "2D 건축 설계 시뮬레이터",
     type: "wasm",
@@ -204,6 +226,7 @@ window.PROGRAMS = [
   },
   {
     slug: "leeyewon-tetris",
+    thumb: "assets/thumbs/leeyewon-tetris_play.jpg",
     student: "이예원",
     title: "테트리스 - 1P / 2P 배틀",
     type: "web",
@@ -213,6 +236,7 @@ window.PROGRAMS = [
   },
   {
     slug: "leehyeonseung",
+    thumb: "assets/thumbs/leehyeonseung_play.jpg",
     student: "이현승",
     title: "외교 방탈출: Diplomatic Breach",
     type: "web",

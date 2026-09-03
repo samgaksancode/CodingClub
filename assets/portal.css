@@ -229,6 +229,25 @@ body::after {
   animation: wobble 0.5s ease-in-out;
 }
 
+.card-thumb {
+  position: relative;
+  margin: -18px -18px 12px;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 11px 11px 0 0;
+  border-bottom: 3px solid var(--border);
+  background: var(--bg-deep);
+}
+.card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.2s;
+}
+.card:hover .card-thumb img { transform: scale(1.05); }
+.card-thumb.no-img { display: none; }
+
 .card-top {
   display: flex;
   align-items: center;
