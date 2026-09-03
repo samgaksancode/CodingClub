@@ -219,14 +219,5 @@ window.PROGRAMS = [
     path: "apps/leehyeonseung/index.html",
     tags: ["게임", "파이썬", "방탈출"],
     desc: "대사관을 무대로 한 잠입·방탈출 어드벤처. (pygame)"
-  },
-  {
-    slug: "leeyewon-rlcar",
-    student: "이예원",
-    title: "강화학습 자동차 시뮬레이터",
-    type: "py",
-    path: "py/leeyewon-rlcar.py",
-    tags: ["시뮬레이터", "파이썬", "AI"],
-    desc: "강화학습(PyTorch)으로 스스로 주행을 배우는 자동차. 무거워서 소스만 제공."
   }
 ];

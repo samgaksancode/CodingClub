@@ -148,7 +148,6 @@
       var runbox = document.getElementById("runbox");
       runbox.style.display = "";
       var pkgs = "pygame";
-      if (prog.slug === "leeyewon-rlcar") pkgs = "pygame pymunk numpy torch";
       document.getElementById("pipcmd").textContent = "pip install " + pkgs;
       document.getElementById("runcmd").textContent = "python " + prog.slug + ".py";
 
