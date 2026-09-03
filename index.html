@@ -4,14 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>코딩동아리 작품 포털</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Do+Hyeon&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/portal.css" />
 </head>
 <body>
   <div class="wrap">
     <header class="site-header">
-      <h1>코딩동아리 작품 포털</h1>
-      <span class="sub">학생들이 만든 프로그램을 눌러서 실행해 보세요</span>
+      <h1>코딩동아리 오락실</h1>
+      <span class="sub">동전 없이 무한 플레이 · 골라서 눌러 봐</span>
       <span class="count" id="count"></span>
+      <div class="marquee">
+        <span>🕹️ 코딩동아리 오락실 · 동전 넣지 마세요 · 세이브 기능 없음 · 학생 직접 제작 · 무한 컨티뉴 · 환불 불가 · </span>
+      </div>
     </header>
 
     <div class="controls">
@@ -19,12 +25,12 @@
         type="search"
         id="search"
         class="search"
-        placeholder="제목 · 제작자 · 태그 검색"
+        placeholder="🪙 게임 이름 · 만든 사람 · 태그"
         autocomplete="off"
       />
       <div class="filters">
-        <button class="filter-btn active" data-filter="all">전체</button>
-        <button class="filter-btn" data-filter="web">웹</button>
+        <button class="filter-btn active" data-filter="all">전부 다</button>
+        <button class="filter-btn" data-filter="web">웹게임</button>
         <button class="filter-btn" data-filter="python">파이썬</button>
       </div>
     </div>
@@ -32,7 +38,7 @@
     <main class="grid" id="grid"></main>
 
     <footer class="site-footer">
-      각 프로그램의 저작권은 제작한 학생에게 있습니다.
+      각 프로그램의 저작권은 제작한 학생에게 있습니다 · GAME OVER? 다시 눌러
     </footer>
   </div>
 

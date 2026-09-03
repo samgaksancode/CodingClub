@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var TYPE_LABEL = { web: "WEB", wasm: "PYTHON", py: "PYTHON" };
+  var TYPE_LABEL = { web: "웹게임", wasm: "파이썬", py: "파이썬" };
   var programs = window.PROGRAMS || [];
 
   var gridEl = document.getElementById("grid");
@@ -32,17 +32,17 @@
     var primary = isRun
       ? '<a class="btn primary" href="view.html?app=' +
         encodeURIComponent(p.slug) +
-        '">실행하기</a>'
+        '">▶ 플레이</a>'
       : '<a class="btn primary" href="code.html?file=' +
         encodeURIComponent(p.slug) +
-        '">코드 보기</a>';
+        '">{ } 코드</a>';
 
     var secondary = "";
     if (p.type === "wasm") {
       secondary =
         '<a class="btn" href="code.html?file=' +
         encodeURIComponent(p.slug) +
-        '">코드 보기</a>';
+        '">{ } 코드</a>';
     }
 
     var tags = (p.tags || [])
@@ -94,10 +94,11 @@
 
   function render() {
     var list = programs.filter(matches);
-    countEl.textContent = list.length + " / " + programs.length + "개";
+    countEl.textContent = list.length + " / " + programs.length + "개 입고";
 
     if (!list.length) {
-      gridEl.innerHTML = '<div class="empty">조건에 맞는 프로그램이 없습니다.</div>';
+      gridEl.innerHTML =
+        '<div class="empty">그런 게임은 입고 안 됐는데요? 🕹️</div>';
       return;
     }
     gridEl.innerHTML = list.map(cardHTML).join("");

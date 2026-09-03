@@ -4,46 +4,79 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>실행 - 코딩동아리 포털</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Do+Hyeon&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0f1116;
-      --bar: #1a1d26;
-      --border: #2b2f3c;
-      --text: #e6e8ee;
+      --bg: #0f172a;
+      --bg-deep: #030712;
+      --bar: #030712;
+      --border: #f59e0b;
+      --text: #f8fafc;
       --text-dim: #9aa0ae;
-      --accent: #5b8cff;
+      --accent: #facc15;
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; }
     body {
       background: var(--bg);
       color: var(--text);
-      font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont,
+      font-family: "Jua", "Noto Sans KR", -apple-system, BlinkMacSystemFont,
         "Segoe UI", Roboto, sans-serif;
       display: flex;
       flex-direction: column;
     }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      pointer-events: none;
+      background: radial-gradient(
+        ellipse at center,
+        transparent 60%,
+        rgba(0, 0, 0, 0.4)
+      );
+    }
     .bar {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       padding: 10px 16px;
       background: var(--bar);
-      border-bottom: 1px solid var(--border);
+      border-bottom: 3px solid var(--border);
       flex: 0 0 auto;
     }
     .bar a, .bar button {
-      font: inherit;
-      color: var(--text);
-      background: #14171f;
-      border: 1px solid var(--border);
+      font-family: "Do Hyeon", sans-serif;
+      font-size: 0.9rem;
+      color: var(--accent);
+      background: var(--bg-deep);
+      border: 2px solid #000;
       border-radius: 8px;
       padding: 7px 12px;
       cursor: pointer;
       text-decoration: none;
       white-space: nowrap;
+      box-shadow: 2px 2px 0 #000;
     }
-    .bar a:hover, .bar button:hover { border-color: var(--accent); }
+    .bar a:hover, .bar button:hover { animation: throb 0.3s ease-in-out; }
+    .bar a:active, .bar button:active {
+      transform: translate(2px, 2px);
+      box-shadow: none;
+    }
+    @keyframes throb {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.3; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .bar a:hover, .bar button:hover, .loading { animation: none !important; }
+    }
     .title {
       flex: 1;
       min-width: 0;
@@ -53,8 +86,21 @@
       color: var(--text-dim);
       font-size: 0.9rem;
     }
-    .title b { color: var(--text); }
-    .frame-wrap { flex: 1; position: relative; }
+    .title b {
+      color: var(--accent);
+      font-family: "Do Hyeon", sans-serif;
+      -webkit-text-stroke: 1px #000;
+      text-shadow: 2px 2px 0 #000;
+      paint-order: stroke fill;
+    }
+    .frame-wrap {
+      flex: 1;
+      position: relative;
+      border: 4px solid var(--accent);
+      border-radius: 12px;
+      margin: 10px;
+      overflow: hidden;
+    }
     iframe {
       position: absolute;
       inset: 0;
@@ -69,19 +115,26 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--text-dim);
+      color: var(--accent);
       background: var(--bg);
-      font-size: 0.95rem;
+      font-family: "Do Hyeon", sans-serif;
+      font-size: 1rem;
+      animation: blink 1s step-end infinite;
     }
-    .missing { padding: 40px; text-align: center; color: var(--text-dim); }
+    .missing {
+      padding: 40px;
+      text-align: center;
+      color: var(--accent);
+      font-family: "Do Hyeon", sans-serif;
+    }
     .missing a { color: var(--accent); }
   </style>
 </head>
 <body>
   <div class="bar">
-    <a href="index.html">← 목록으로</a>
+    <a href="index.html">← 오락실로</a>
     <span class="title" id="title"></span>
-    <button id="fs">⛶ 전체화면</button>
+    <button id="fs">⛶ 크게</button>
     <a id="newtab" href="#" target="_blank" rel="noopener">↗ 새 탭</a>
   </div>
   <div class="frame-wrap" id="wrap"></div>
@@ -117,8 +170,8 @@
       loading.className = "loading";
       loading.textContent =
         prog.type === "wasm"
-          ? "파이썬 실행 환경을 불러오는 중입니다… (처음엔 10~30초 걸릴 수 있어요)"
-          : "불러오는 중…";
+          ? "🪙 코인 인식 중… 파이썬 로딩 (처음엔 10~30초 걸려요)"
+          : "🪙 코인 삽입 중…";
       wrap.appendChild(loading);
 
       var frame = document.createElement("iframe");
