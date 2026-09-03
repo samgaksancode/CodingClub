@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>3인칭 브롤 스타즈 3D (Brawl Stars 3D)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts for Brawl Stars aesthetic -->
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0d1117;
+            font-family: 'Jua', sans-serif;
+        }
+
+        .brawl-font {
+            font-family: 'Black Han Sans', sans-serif;
+            text-shadow: 3px 3px 0px #000, -2px -2px 0px #000, 2px -2px 0px #000, -2px 2px 0px #000, 0px 4px 10px rgba(0,0,0,0.5);
+        }
+
+        .brawl-btn {
+            transition: all 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 8px 0 rgba(0, 0, 0, 0.4), inset 0 3px 0 rgba(255, 255, 255, 0.4);
+        }
+
+        .brawl-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+        }
+
+        .brawl-card {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 4px solid #38bdf8;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+        }
+
+        .ammo-bar {
+            transition: width 0.1s linear;
+        }
+
+        .joystick-container {
+            touch-action: none;
+        }
+
+        /* Health & ammo floaters over characters */
+        .nameplate {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            pointer-events: none;
+            white-space: nowrap;
+            transition: opacity 0.2s ease;
+        }
+
+        /* Pulse glow for Super button */
+        @keyframes superGlow {
+            0% { box-shadow: 0 0 15px #f59e0b, 0 8px 0 rgba(0, 0, 0, 0.4); }
+            50% { box-shadow: 0 0 35px #fef08a, 0 8px 0 rgba(0, 0, 0, 0.4); }
+            100% { box-shadow: 0 0 15px #f59e0b, 0 8px 0 rgba(0, 0, 0, 0.4); }
+        }
+
+        .super-active {
+            animation: superGlow 1.2s infinite ease-in-out;
+        }
+
+        /* Floating Damage Text */
+        .dmg-float {
+            position: absolute;
+            font-family: 'Black Han Sans', sans-serif;
+            font-size: 26px;
+            font-weight: bold;
+            pointer-events: none;
+            animation: floatUp 0.8s ease-out forwards;
+            text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(0.8); }
+            30% { transform: translate(-50%, -25px) scale(1.3); }
+            100% { opacity: 0; transform: translate(-50%, -60px) scale(1); }
+        }
+    </style>
+</head>
+<body class="select-none bg-slate-900 text-white overflow-hidden">
+
+    <!-- WebGL Canvas -->
+    <div id="canvas-container" class="w-full h-full absolute top-0 left-0"></div>
+
+    <!-- UI Overlay Layer for Floating Nameplates & Damage Numbers -->
+    <div id="ui-layer" class="w-full h-full absolute top-0 left-0 pointer-events-none z-10 overflow-hidden"></div>
+
+    <!-- START & BRAWLER SELECT SCREEN -->
+    <div id="start-screen" class="absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-md flex flex-col justify-between p-4 md:p-8">
+        <!-- Title Banner -->
+        <div class="text-center mt-4">
+            <h1 class="brawl-font text-5xl md:text-7xl text-yellow-400 tracking-wider drop-shadow-lg">
+                3인칭 브롤 스타즈
+            </h1>
+            <p class="text-sky-300 text-lg md:text-xl font-bold mt-2">
+                <i class="fa-solid font-bold fa-trophy text-yellow-300 mr-2"></i>3D 솔로 쇼다운 (Solo Showdown)
+            </p>
+        </div>
+
+        <!-- Brawler Selection Cards -->
+        <div class="max-w-6xl mx-auto w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 my-auto">
+            <!-- Shelly -->
+            <div id="card-shelly" onclick="selectBrawler('shelly')" class="brawl-card rounded-2xl p-4 cursor-pointer transform hover:scale-105 transition-all border-amber-400 relative overflow-hidden group">
+                <div class="absolute -right-6 -bottom-6 opacity-20 text-yellow-500 text-8xl group-hover:scale-110 transition-transform">
+                    <i class="fa-solid fa-crosshair"></i>
+                </div>
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="w-12 h-12 rounded-2xl bg-purple-600 border-2 border-white flex items-center justify-center text-2xl shadow-lg">
+                        🤠
+                    </div>
+                    <div>
+                        <h2 class="brawl-font text-2xl text-yellow-300">쉘리 (Shelly)</h2>
+                        <span class="bg-purple-900 text-purple-200 text-xs px-2 py-0.5 rounded-full font-bold">근/중거리 쉘터</span>
+                    </div>
+                </div>
+                <p class="text-slate-300 text-xs mb-3 leading-relaxed">
+                    산탄총으로 부채꼴 폭발 사격을 가합니다. 궁극기는 장애물을 파괴합니다!
+                </p>
+                <div class="space-y-1 text-xs">
+                    <div class="flex justify-between font-bold text-slate-300">
+                        <span>체력:</span> <span class="text-green-400">4200</span>
+                    </div>
+                    <div class="flex justify-between font-bold text-slate-300">
+                        <span>공격:</span> <span class="text-amber-300">5발 펠릿 산탄</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Colt -->
+            <div id="card-colt" onclick="selectBrawler('colt')" class="brawl-card rounded-2xl p-4 cursor-pointer transform hover:scale-105 transition-all border-slate-700 opacity-80 hover:opacity-100 relative overflow-hidden group">
+                <div class="absolute -right-6 -bottom-6 opacity-20 text-sky-500 text-8xl group-hover:scale-110 transition-transform">
+                    <i class="fa-solid fa-gun"></i>
+                </div>
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="w-12 h-12 rounded-2xl bg-sky-600 border-2 border-white flex items-center justify-center text-2xl shadow-lg">
+                        🔫
+                    </div>
+                    <div>
+                        <h2 class="brawl-font text-2xl text-sky-300">콜트 (Colt)</h2>
+                        <span class="bg-sky-900 text-sky-200 text-xs px-2 py-0.5 rounded-full font-bold">장거리 연사</span>
+                    </div>
+                </div>
+                <p class="text-slate-300 text-xs mb-3 leading-relaxed">
+                    쌍권총 탄환을 발사합니다. 궁극기는 관통 폭풍을 쏟아붓습니다.
+                </p>
+                <div class="space-y-1 text-xs">
+                    <div class="flex justify-between font-bold text-slate-300">
+                        <span>체력:</span> <span class="text-green-400">3200</span>
+                    </div>
+                    <div class="flex justify-between font-bold text-slate-300">
+                        <span>공격:</span> <span class="text-sky-300">6연발 고속 정밀 총격</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- El Primo -->
+            <div id="card-elprimo" onclick="selectBrawler('elprimo')" class="brawl-card rounded-2xl p-4 cursor-pointer transform hover:scale-105 transition-all border-slate-700 opacity-80 hover:opacity-100 relative overflow-hidden group">
+                <div class="absolute -right-6 -bottom-6 opacity-20 text-rose-500 text-8xl group-hover:scale-110 transition-transform">
+                    <i class="fa-solid fa-hand-fist"></i>
+                </div>
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="w-12 h-12 rounded-2xl bg-rose-600 border-2 border-white flex items-center justify-center text-2xl shadow-lg">
+                        🥊
+                    </div>
+                    <div>
+                        <h2 class="brawl-font text-2xl text-rose-300">엘 프리모</h2>
+                        <span class="bg-rose-900 text-rose-200 text-xs px-2 py-0.5 rounded-full font-bold">근육 탱커</span>
+                    </div>
+                </div>
+                <p class="text-slate-300 text-xs mb-3 leading-relaxed">
+                    높은 체력과 주먹 폭풍! 궁극기로 공중에서 찍어누릅니다.
+                </p>
+                <div class="space-y-1 text-xs">
+                    <div class="flex justify-between font-bold text-slate-300">
+                        <span>체력:</span> <span class="text-green-400">6000</span>
+                    </div>
+                    <div class="flex justify-between font-bold text-slate-300">
+                        <span>공격:</span> <span class="text-rose-300">4연타 펀치 폭풍</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mortis (신규 추가) -->
+            <div id="card-mortis" onclick="selectBrawler('mortis')" class="brawl-card rounded-2xl p-4 cursor-pointer transform hover:scale-105 transition-all border-slate-700 opacity-80 hover:opacity-100 relative overflow-hidden group">
+                <div class="absolute -right-6 -bottom-6 opacity-20 text-purple-400 text-8xl group-hover:scale-110 transition-transform">
+                    <i class="fa-solid fa-skull"></i>
+                </div>
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="w-12 h-12 rounded-2xl bg-indigo-900 border-2 border-purple-400 flex items-center justify-center text-2xl shadow-lg">
+                        🦇
+                    </div>
+                    <div>
+                        <h2 class="brawl-font text-2xl text-purple-300">모티스 (Mortis)</h2>
+                        <span class="bg-purple-950 text-purple-300 text-xs px-2 py-0.5 rounded-full font-bold">돌진 어쌔신</span>
+                    </div>
+                </div>
+                <p class="text-slate-300 text-xs mb-3 leading-relaxed">
+                    전방으로 돌진하여 쌉니다! 궁극기 박쥐 떼는 피해를 주고 체력을 회복합니다.
+                </p>
+                <div class="space-y-1 text-xs">
+                    <div class="flex justify-between font-bold text-slate-300">
+                        <span>체력:</span> <span class="text-green-400">3800</span>
+                    </div>
+                    <div class="flex justify-between font-bold text-slate-300">
+                        <span>공격:</span> <span class="text-purple-300">전방 돌진 슬래시</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Start Controls Info & Play Button -->
+        <div class="flex flex-col md:flex-row items-center justify-between max-w-4xl mx-auto w-full gap-4 bg-slate-900/80 p-4 rounded-2xl border border-slate-800">
+            <div class="text-xs md:text-sm text-slate-300 flex flex-wrap gap-4 justify-center">
+                <span><kbd class="bg-slate-800 px-2 py-1 rounded border border-slate-600 text-amber-300 font-mono">WASD</kbd> 이동</span>
+                <span><kbd class="bg-slate-800 px-2 py-1 rounded border border-slate-600 text-amber-300 font-mono">마우스 조준</kbd> 조준</span>
+                <span><kbd class="bg-slate-800 px-2 py-1 rounded border border-slate-600 text-amber-300 font-mono">좌클릭</kbd> 기본 공격</span>
+                <span><kbd class="bg-slate-800 px-2 py-1 rounded border border-slate-600 text-amber-300 font-mono">Space / 우클릭</kbd> 궁극기</span>
+            </div>
+            <button onclick="startGame()" class="brawl-btn w-full md:w-64 bg-amber-500 hover:bg-amber-400 text-slate-950 brawl-font text-3xl py-3 px-8 rounded-2xl border-2 border-yellow-200">
+                게임 시작!
+            </button>
+        </div>
+    </div>
+
+    <!-- IN-GAME HUD -->
+    <div id="game-hud" class="hidden absolute inset-0 pointer-events-none z-20 flex flex-col justify-between p-4">
+        <!-- Top Info Header -->
+        <div class="flex justify-between items-start">
+            <!-- Alive Count -->
+            <div class="bg-slate-900/90 border-2 border-amber-400 rounded-2xl px-5 py-2 flex items-center gap-3 backdrop-blur shadow-xl pointer-events-auto">
+                <i class="fa-solid fa-user-ninja text-amber-400 text-2xl"></i>
+                <div>
+                    <div class="text-xs text-slate-400 font-bold">생존 브롤러</div>
+                    <div id="hud-alive-count" class="brawl-font text-2xl text-yellow-300">6 / 6</div>
+                </div>
+            </div>
+
+            <!-- Poison Storm Warning -->
+            <div id="hud-poison-warning" class="bg-purple-900/90 border-2 border-purple-400 rounded-2xl px-5 py-2 flex items-center gap-3 backdrop-blur shadow-xl">
+                <i class="fa-solid fa-skull-crossbones text-purple-300 text-2xl animate-bounce"></i>
+                <div>
+                    <div class="text-xs text-purple-200 font-bold">독구름 경고</div>
+                    <div id="hud-poison-timer" class="brawl-font text-xl text-purple-100">자기장 축소 중...</div>
+                </div>
+            </div>
+
+            <!-- Kills & Power Cubes -->
+            <div class="bg-slate-900/90 border-2 border-emerald-400 rounded-2xl px-5 py-2 flex items-center gap-4 backdrop-blur shadow-xl">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">💎</span>
+                    <div>
+                        <div class="text-xs text-emerald-300 font-bold">파워 큐브</div>
+                        <div id="hud-cube-count" class="brawl-font text-2xl text-emerald-400">0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Kill Feed Notification -->
+        <div id="kill-feed" class="self-center text-center font-bold text-amber-300 brawl-font text-2xl drop-shadow-md transition-all duration-300 opacity-0 transform -translate-y-4">
+            쉘리 님이 엘 프리모 님을 처치했습니다!
+        </div>
+
+        <!-- Bottom Controls & Character Status -->
+        <div class="flex flex-col md:flex-row justify-between items-end gap-4">
+            <!-- Mobile Virtual Movement Joystick (Left) -->
+            <div id="touch-joystick-zone" class="pointer-events-auto w-36 h-36 rounded-full bg-slate-800/40 border-2 border-slate-600/50 relative flex items-center justify-center md:hidden">
+                <div id="joystick-knob" class="w-16 h-16 rounded-full bg-amber-400/80 border-2 border-yellow-200 absolute shadow-lg"></div>
+            </div>
+
+            <!-- Player Ammo & Super Indicator (Center Bottom) -->
+            <div class="mx-auto flex flex-col items-center gap-2 w-full max-w-md pointer-events-auto">
+                <!-- Ammo Bars (3 Segmented slots) -->
+                <div class="w-full flex gap-2 h-4 bg-slate-950/80 p-1 rounded-full border border-slate-700 shadow-inner">
+                    <div class="flex-1 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="ammo-1" class="ammo-bar h-full bg-amber-400 w-full"></div>
+                    </div>
+                    <div class="flex-1 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="ammo-2" class="ammo-bar h-full bg-amber-400 w-full"></div>
+                    </div>
+                    <div class="flex-1 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="ammo-3" class="ammo-bar h-full bg-amber-400 w-full"></div>
+                    </div>
+                </div>
+
+                <!-- Super Ability Button (Click or Space) -->
+                <div class="flex items-center gap-4 w-full">
+                    <button id="btn-super" onclick="triggerPlayerSuper()" class="brawl-btn flex-1 bg-slate-700 opacity-50 border-2 border-slate-500 rounded-2xl py-3 flex items-center justify-center gap-3 brawl-font text-xl text-yellow-300 cursor-not-allowed transition-all">
+                        <i class="fa-solid fa-bolt text-2xl text-yellow-400"></i>
+                        <span>궁극기 [SPACE / 우클릭]</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Attack Buttons (Right) -->
+            <div class="pointer-events-auto flex md:hidden gap-3">
+                <button id="btn-touch-attack" class="w-20 h-20 rounded-full bg-rose-600 border-2 border-white brawl-font text-xl text-white shadow-xl active:scale-95 flex items-center justify-center">
+                    💥
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAME OVER / VICTORY MODAL -->
+    <div id="end-modal" class="hidden absolute inset-0 z-50 bg-slate-950/95 backdrop-blur-lg flex items-center justify-center p-4">
+        <div class="brawl-card max-w-md w-full rounded-3xl p-6 text-center border-4 border-amber-400 shadow-2xl animate-fade-in">
+            <div id="end-rank-badge" class="w-24 h-24 mx-auto rounded-full bg-amber-500 border-4 border-white flex items-center justify-center text-5xl shadow-xl mb-4">
+                🏆
+            </div>
+
+            <h2 id="end-title" class="brawl-font text-5xl text-yellow-400 mb-2">1위 승리!</h2>
+            <p id="end-subtitle" class="text-slate-300 font-bold mb-6">최후의 1인으로 전장을 지배했습니다!</p>
+
+            <div class="bg-slate-900/90 rounded-2xl p-4 mb-6 space-y-3 text-sm font-bold border border-slate-800">
+                <div class="flex justify-between border-b border-slate-800 pb-2">
+                    <span class="text-slate-400">처치한 브롤러:</span>
+                    <span id="end-kills" class="text-amber-400 text-base">0 명</span>
+                </div>
+                <div class="flex justify-between border-b border-slate-800 pb-2">
+                    <span class="text-slate-400">획득한 파워 큐브:</span>
+                    <span id="end-cubes" class="text-emerald-400 text-base">0 개</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">최종 등급:</span>
+                    <span id="end-rank-text" class="text-sky-300 text-base">Rank #1</span>
+                </div>
+            </div>
+
+            <button onclick="resetToMenu()" class="brawl-btn w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 brawl-font text-2xl py-3 rounded-2xl border-2 border-emerald-200">
+                메뉴로 돌아가기
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN GAME SCRIPT -->
+    <script>
+        // Game State Variables
+        let scene, camera, renderer;
+        let selectedBrawlerType = 'shelly';
+        let isGameRunning = false;
+        let animationFrameId = null;
+        let inputsBound = false;
+        let clock = new THREE.Clock();
+
+        // Audio System (Synthesized Web Audio API)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'shoot') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(80, now + 0.15);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'hit') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.12);
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            } else if (type === 'super') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.linearRampToValueAtTime(600, now + 0.3);
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            } else if (type === 'pickup') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, now); // C5
+                osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
+                osc.frequency.setValueAtTime(783.99, now + 0.16); // G5
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            } else if (type === 'boxBreak') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(100, now);
+                osc.frequency.exponentialRampToValueAtTime(30, now + 0.2);
+                gain.gain.setValueAtTime(0.5, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+        }
+
+        // World Parameters
+        const MAP_SIZE = 80;
+        let poisonRadius = MAP_SIZE * 0.9;
+        let poisonMesh;
+        let totalMatchBrawlers = 10;
+
+        // Game Entities Arrays
+        let brawlers = [];
+        let player = null;
+        let bullets = [];
+        let boxes = [];
+        let powerCubes = [];
+        let bushes = [];
+        let walls = [];
+
+        // Controls
+        const keys = { w: false, a: false, s: false, d: false };
+        let mousePos = { x: 0, y: 0 };
+        let raycaster = new THREE.Raycaster();
+        let groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+        let aimDirection = new THREE.Vector3(0, 0, 1);
+
+        // Brawler Stats
+        const BRAWLER_STATS = {
+            shelly: { name: '쉘리', hp: 4200, speed: 12, color: 0x9333ea, reloadTime: 1.2, type: 'shelly' },
+            colt: { name: '콜트', hp: 3200, speed: 13.5, color: 0x0284c7, reloadTime: 1.1, type: 'colt' },
+            elprimo: { name: '엘 프리모', hp: 6000, speed: 13, color: 0xe11d48, reloadTime: 1.0, type: 'elprimo' },
+            mortis: { name: '모티스', hp: 3800, speed: 15.5, color: 0x5b21b6, reloadTime: 1.6, type: 'mortis' }
+        };
+
+        function selectBrawler(type) {
+            selectedBrawlerType = type;
+            ['shelly', 'colt', 'elprimo', 'mortis'].forEach(b => {
+                const card = document.getElementById(`card-${b}`);
+                if (!card) return;
+                if (b === type) {
+                    card.classList.add('border-amber-400', 'opacity-100');
+                    card.classList.remove('border-slate-700', 'opacity-80');
+                } else {
+                    card.classList.remove('border-amber-400', 'opacity-100');
+                    card.classList.add('border-slate-700', 'opacity-80');
+                }
+            });
+            playSound('pickup');
+        }
+
+        function startGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-hud').classList.remove('hidden');
+
+            initThree();
+            createMapEnvironment();
+            spawnMatchEntities();
+            setupInputListeners();
+
+            isGameRunning = true;
+            clock.start();
+            animate();
+        }
+
+        function initThree() {
+            const container = document.getElementById('canvas-container');
+            container.innerHTML = '';
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb);
+            scene.fog = new THREE.FogExp2(0x87ceeb, 0.012);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 300);
+            camera.position.set(0, 32, 28);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const sunLight = new THREE.DirectionalLight(0xfffaed, 0.8);
+            sunLight.position.set(40, 60, 20);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 0.5;
+            sunLight.shadow.camera.far = 150;
+            const d = 50;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            scene.add(sunLight);
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function createMapEnvironment() {
+            const groundGeo = new THREE.PlaneGeometry(260, 260, 32, 32);
+            const groundMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.8 });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            for (let i = 0; i < 50; i++) {
+                const patchGeo = new THREE.BoxGeometry(3 + Math.random() * 5, 0.05, 3 + Math.random() * 5);
+                const patchMat = new THREE.MeshStandardMaterial({ color: Math.random() > 0.5 ? 0x4d7c0f : 0x84cc16 });
+                const patch = new THREE.Mesh(patchGeo, patchMat);
+                patch.position.set((Math.random() - 0.5) * (MAP_SIZE - 10), 0.02, (Math.random() - 0.5) * (MAP_SIZE - 10));
+                scene.add(patch);
+            }
+
+            poisonRadius = MAP_SIZE * 0.9;
+            const poisonGeo = new THREE.CylinderGeometry(poisonRadius, poisonRadius, 20, 48, 1, true);
+            const poisonMat = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+            poisonMesh = new THREE.Mesh(poisonGeo, poisonMat);
+            poisonMesh.position.y = 10;
+            scene.add(poisonMesh);
+
+            createWalls();
+            createBushes();
+            createBoxes();
+            createOuterStructures();
+        }
+
+        function createOuterStructures() {
+            // 1. 외곽 협곡 절벽 바위산 Ring
+            const rockMat = new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.9, flatShading: true });
+            const darkRockMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.9, flatShading: true });
+            
+            const numRocks = 36;
+            const outerRadius = 84;
+            for (let i = 0; i < numRocks; i++) {
+                const angle = (i / numRocks) * Math.PI * 2 + (Math.random() * 0.1);
+                const r = outerRadius + (Math.random() - 0.5) * 8;
+                const x = Math.cos(angle) * r;
+                const z = Math.sin(angle) * r;
+                
+                const height = 14 + Math.random() * 18;
+                const radiusTop = 3 + Math.random() * 4;
+                const radiusBottom = 7 + Math.random() * 6;
+                
+                const rockGeo = new THREE.CylinderGeometry(radiusTop, radiusBottom, height, 7);
+                const rockMesh = new THREE.Mesh(rockGeo, Math.random() > 0.4 ? rockMat : darkRockMat);
+                rockMesh.position.set(x, height / 2, z);
+                rockMesh.rotation.y = Math.random() * Math.PI;
+                rockMesh.rotation.z = (Math.random() - 0.5) * 0.2;
+                rockMesh.castShadow = true;
+                rockMesh.receiveShadow = true;
+                scene.add(rockMesh);
+            }
+
+            // 2. 외곽 고대 성벽, 감시탑 (Watchtowers & Fortress Walls)
+            const towerMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 });
+            const roofMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 });
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.8, roughness: 0.2 });
+
+            const towerAngles = [0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, 5 * Math.PI / 4, 3 * Math.PI / 2, 7 * Math.PI / 4];
+            towerAngles.forEach((angle, idx) => {
+                const tx = Math.cos(angle) * 78;
+                const tz = Math.sin(angle) * 78;
+
+                // 감시탑 기둥
+                const towerGeo = new THREE.CylinderGeometry(3.5, 4.5, 18, 8);
+                const tower = new THREE.Mesh(towerGeo, towerMat);
+                tower.position.set(tx, 9, tz);
+                tower.castShadow = true;
+                tower.receiveShadow = true;
+                scene.add(tower);
+
+                // 감시탑 지붕
+                const roofGeo = new THREE.ConeGeometry(5, 6, 8);
+                const roof = new THREE.Mesh(roofGeo, roofMat);
+                roof.position.set(tx, 21, tz);
+                roof.castShadow = true;
+                scene.add(roof);
+
+                // 깃대 & 깃발
+                const poleGeo = new THREE.CylinderGeometry(0.1, 0.1, 6, 6);
+                const pole = new THREE.Mesh(poleGeo, goldMat);
+                pole.position.set(tx, 26, tz);
+                scene.add(pole);
+
+                const flagGeo = new THREE.BoxGeometry(2.2, 1.2, 0.1);
+                const flagMat = new THREE.MeshBasicMaterial({ color: idx % 2 === 0 ? 0xef4444 : 0x3b82f6 });
+                const flag = new THREE.Mesh(flagGeo, flagMat);
+                flag.position.set(tx + 1.1, 27.8, tz);
+                scene.add(flag);
+
+                // 탑 사이를 잇는 성벽
+                const nextAngle = towerAngles[(idx + 1) % towerAngles.length];
+                const midAngle = (angle + nextAngle) / 2 + (idx === towerAngles.length - 1 ? Math.PI : 0);
+                const wx = Math.cos(midAngle) * 78;
+                const wz = Math.sin(midAngle) * 78;
+
+                const wallGeo = new THREE.BoxGeometry(24, 10, 3);
+                const wall = new THREE.Mesh(wallGeo, towerMat);
+                wall.position.set(wx, 5, wz);
+                wall.rotation.y = -midAngle + Math.PI / 2;
+                wall.castShadow = true;
+                wall.receiveShadow = true;
+                scene.add(wall);
+            });
+
+            // 3. 경기장 조명 타워 (Stadium Floodlight Towers)
+            const lightPolesCount = 4;
+            for (let i = 0; i < lightPolesCount; i++) {
+                const angle = (i / lightPolesCount) * Math.PI * 2 + Math.PI / 4;
+                const px = Math.cos(angle) * 72;
+                const pz = Math.sin(angle) * 72;
+
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 24, 8), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7 }));
+                pole.position.set(px, 12, pz);
+                scene.add(pole);
+
+                const head = new THREE.Mesh(new THREE.BoxGeometry(3.5, 2.2, 1.2), new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xfef08a, emissiveIntensity: 0.9 }));
+                head.position.set(px, 24, pz);
+                head.rotation.y = -angle + Math.PI;
+                scene.add(head);
+
+                const spot = new THREE.SpotLight(0xfffbeb, 1.2, 130, Math.PI / 4, 0.5);
+                spot.position.set(px, 24, pz);
+                spot.target.position.set(px * 0.3, 0, pz * 0.3);
+                scene.add(spot);
+                scene.add(spot.target);
+            }
+
+            // 4. 동서남북 대형 젬 트로피 동상 (Giant Gem Trophy Monuments)
+            const statueAngles = [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2];
+            statueAngles.forEach((angle) => {
+                const sx = Math.cos(angle) * 65;
+                const sz = Math.sin(angle) * 65;
+
+                // 좌대
+                const ped = new THREE.Mesh(new THREE.BoxGeometry(4.5, 3.5, 4.5), towerMat);
+                ped.position.set(sx, 1.75, sz);
+                scene.add(ped);
+
+                // 대형 보석 (Gem)
+                const gemGeo = new THREE.OctahedronGeometry(2.5);
+                const gemMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, roughness: 0.2, metalness: 0.3 });
+                const gem = new THREE.Mesh(gemGeo, gemMat);
+                gem.position.set(sx, 5.8, sz);
+                scene.add(gem);
+            });
+        }
+
+        function createWalls() {
+            walls = [];
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 });
+
+            // 맵 둘러싸는 외곽 테두리 벽을 제거하고 맵 내부 장애물 벽만 생성
+            for (let i = 0; i < 12; i++) {
+                const cx = (Math.random() - 0.5) * (MAP_SIZE - 24);
+                const cz = (Math.random() - 0.5) * (MAP_SIZE - 24);
+                const sizeX = 2 + Math.floor(Math.random() * 3) * 2;
+                const sizeZ = 2 + Math.floor(Math.random() * 3) * 2;
+
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(sizeX, 3.5, sizeZ), wallMat);
+                mesh.position.set(cx, 1.75, cz);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                scene.add(mesh);
+                walls.push(mesh);
+            }
+        }
+
+        function createBushes() {
+            bushes = [];
+            const bushGeo = new THREE.SphereGeometry(1.6, 8, 8);
+            const bushMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.9, transparent: true, opacity: 0.85 });
+
+            for (let c = 0; c < 16; c++) {
+                const cx = (Math.random() - 0.5) * (MAP_SIZE - 20);
+                const cz = (Math.random() - 0.5) * (MAP_SIZE - 20);
+                for (let i = 0; i < 5; i++) {
+                    const bush = new THREE.Mesh(bushGeo, bushMat.clone());
+                    bush.position.set(cx + (Math.random() - 0.5) * 4, 1.2, cz + (Math.random() - 0.5) * 4);
+                    bush.scale.set(1.2, 0.9, 1.2);
+                    scene.add(bush);
+                    bushes.push(bush);
+                }
+            }
+        }
+
+        function createBoxes() {
+            boxes = [];
+            const boxGeo = new THREE.BoxGeometry(2.2, 2.2, 2.2);
+            const boxMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.5 });
+
+            for (let i = 0; i < 10; i++) {
+                const boxMesh = new THREE.Mesh(boxGeo, boxMat.clone());
+                let bx, bz;
+                do {
+                    bx = (Math.random() - 0.5) * (MAP_SIZE - 28);
+                    bz = (Math.random() - 0.5) * (MAP_SIZE - 28);
+                } while(walls.some(w => new THREE.Vector3(bx, 0, bz).distanceTo(w.position) < 4));
+
+                boxMesh.position.set(bx, 1.1, bz);
+                boxMesh.castShadow = true;
+                boxMesh.receiveShadow = true;
+
+                const boxObj = { mesh: boxMesh, hp: 3000, maxHp: 3000, id: Math.random(), isBox: true };
+                scene.add(boxMesh);
+                boxes.push(boxObj);
+                createNameplate(boxObj, "파워 상자", false);
+            }
+        }
+
+        function createBrawlerModel(type) {
+            const group = new THREE.Group();
+            const config = BRAWLER_STATS[type];
+
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.5, 1.8, 12), new THREE.MeshStandardMaterial({ color: config.color, roughness: 0.4 }));
+            body.position.y = 0.9;
+            body.castShadow = true;
+            group.add(body);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 12), new THREE.MeshStandardMaterial({ color: 0xffdbac, roughness: 0.5 }));
+            head.position.y = 2.0;
+            head.castShadow = true;
+            group.add(head);
+
+            if (type === 'shelly') {
+                const hair = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 8), new THREE.MeshStandardMaterial({ color: 0x7e22ce }));
+                hair.position.set(0, 2.2, -0.1);
+                group.add(hair);
+                const gun = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 1.2), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+                gun.position.set(0.6, 1.1, 0.6);
+                group.add(gun);
+            } else if (type === 'colt') {
+                const hair = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.4, 0.7), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+                hair.position.set(0, 2.4, 0);
+                group.add(hair);
+                const gunMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0 });
+                const gun1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.8), gunMat);
+                gun1.position.set(0.6, 1.1, 0.5);
+                const gun2 = gun1.clone();
+                gun2.position.set(-0.6, 1.1, 0.5);
+                group.add(gun1);
+                group.add(gun2);
+            } else if (type === 'elprimo') {
+                const mask = new THREE.Mesh(new THREE.SphereGeometry(0.57, 12, 12), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+                mask.position.y = 2.0;
+                group.add(mask);
+                const gloveMat = new THREE.MeshStandardMaterial({ color: 0xd97706 });
+                const gloveR = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), gloveMat);
+                gloveR.position.set(0.7, 1.0, 0.5);
+                const gloveL = gloveR.clone();
+                gloveL.position.set(-0.7, 1.0, 0.5);
+                group.add(gloveR);
+                group.add(gloveL);
+            } else if (type === 'mortis') {
+                const hatMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b });
+                const hatBase = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.1, 12), hatMat);
+                hatBase.position.set(0, 2.5, 0);
+                const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.8, 12), hatMat);
+                hatTop.position.set(0, 2.9, 0);
+                group.add(hatBase);
+                group.add(hatTop);
+                const cape = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, 0.1), new THREE.MeshStandardMaterial({ color: 0x4c1d95 }));
+                cape.position.set(0, 1.1, -0.4);
+                group.add(cape);
+            }
+
+            return group;
+        }
+
+        function createNameplate(entity, nameText, isPlayer = false) {
+            const div = document.createElement('div');
+            div.className = 'nameplate flex flex-col items-center';
+            const showCube = entity.powerCubes !== undefined;
+            div.innerHTML = `
+                <div class="flex items-center gap-1 mb-0.5">
+                    <span class="text-xs font-bold text-white drop-shadow">${nameText}</span>
+                    ${showCube ? `<span class="cube-badge hidden bg-slate-900/90 text-emerald-300 border border-emerald-500/50 rounded px-1 text-[10px] font-black flex items-center gap-0.5 shadow">💎<span class="cube-count">0</span></span>` : ''}
+                </div>
+                <div class="w-16 h-2.5 bg-slate-950/80 rounded-full p-0.5 border border-slate-700 overflow-hidden flex">
+                    <div class="hp-fill h-full ${isPlayer ? 'bg-emerald-400' : 'bg-rose-500'} rounded-full w-full transition-all"></div>
+                </div>
+            `;
+            document.getElementById('ui-layer').appendChild(div);
+            entity.nameplateEl = div;
+            entity.hpFillEl = div.querySelector('.hp-fill');
+            entity.cubeBadgeEl = div.querySelector('.cube-badge');
+            entity.cubeCountEl = div.querySelector('.cube-count');
+        }
+
+        function spawnMatchEntities() {
+            brawlers = [];
+            const spawnPoints = [];
+            // 스폰 원형 반지름을 기존 33에서 68로 확대하여 브롤러 간 스폰 거리를 훨씬 늘림
+            const radius = 68;
+            for (let i = 0; i < 20; i++) {
+                const angle = (i / 20) * Math.PI * 2;
+                spawnPoints.push({
+                    x: Math.cos(angle) * radius,
+                    z: Math.sin(angle) * radius
+                });
+            }
+
+            // 20개의 스폰 지점 중 플레이어 스폰 위치를 무작위 선택
+            const playerIndex = Math.floor(Math.random() * 20);
+
+            const typesList = ['shelly', 'colt', 'elprimo', 'mortis'];
+            const brawlerTypes = Array.from({ length: 20 }, (_, i) => typesList[i % typesList.length]);
+            const aiNames = [
+                '블레이즈', '독수리', '그림자 모티스', '골리앗', '스톰', '바이퍼', '드라큘라', '타이탄', '팬텀',
+                '섀도우', '블레이드', '스파이더', '볼트', '크라켄', '파이로', '제로', '에이펙스', '카오스', '바이킹'
+            ];
+
+            let aiNameIdx = 0;
+
+            spawnPoints.forEach((pt, index) => {
+                const isPlayer = (index === playerIndex);
+                const type = isPlayer ? selectedBrawlerType : brawlerTypes[index];
+                const stats = BRAWLER_STATS[type];
+
+                const mesh = createBrawlerModel(type);
+                mesh.position.set(pt.x, 0, pt.z);
+                scene.add(mesh);
+
+                // 일반 AI 5 : 존버 AI 1 (비율 5:1 적용)
+                const isCamper = !isPlayer && (index % 6 === 1);
+                const brawlerName = isPlayer ? '나 (Player)' : (aiNames[aiNameIdx++] + (isCamper ? ' [존버]' : ''));
+
+                const brawlerObj = {
+                    id: index,
+                    isPlayer: isPlayer,
+                    isCamper: isCamper,
+                    name: brawlerName,
+                    type: type,
+                    mesh: mesh,
+                    hp: stats.hp,
+                    maxHp: stats.hp,
+                    speed: stats.speed,
+                    reloadTime: stats.reloadTime,
+                    ammo: 3,
+                    ammoTimer: 0,
+                    superGauge: 0,
+                    powerCubes: 0,
+                    inBush: false,
+                    lastDamageTime: 0,
+                    lastAttackTime: 0,
+                    aiTarget: null,
+                    aiMoveTimer: 0,
+                    aiDir: new THREE.Vector3(),
+                    campBushTarget: null
+                };
+
+                if (isPlayer) player = brawlerObj;
+                brawlers.push(brawlerObj);
+                createNameplate(brawlerObj, brawlerObj.name, isPlayer);
+            });
+
+            totalMatchBrawlers = brawlers.length;
+            document.getElementById('hud-alive-count').innerText = `${totalMatchBrawlers} / ${totalMatchBrawlers}`;
+            updatePlayerHUD();
+        }
+
+        function setupInputListeners() {
+            if (inputsBound) return;
+            inputsBound = true;
+
+            window.addEventListener('keydown', (e) => {
+                const k = e.key.toLowerCase();
+                if (k === 'w' || k === 'arrowup') keys.w = true;
+                if (k === 'a' || k === 'arrowleft') keys.a = true;
+                if (k === 's' || k === 'arrowdown') keys.s = true;
+                if (k === 'd' || k === 'arrowright') keys.d = true;
+
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    triggerPlayerSuper();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                const k = e.key.toLowerCase();
+                if (k === 'w' || k === 'arrowup') keys.w = false;
+                if (k === 'a' || k === 'arrowleft') keys.a = false;
+                if (k === 's' || k === 'arrowdown') keys.s = false;
+                if (k === 'd' || k === 'arrowright') keys.d = false;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                mousePos.x = (e.clientX / window.innerWidth) * 2 - 1;
+                mousePos.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            });
+
+            window.addEventListener('mousedown', (e) => {
+                if (!isGameRunning || !player || player.hp <= 0) return;
+                if (e.button === 0) {
+                    fireBrawlerAttack(player, false);
+                } else if (e.button === 2) {
+                    e.preventDefault();
+                    triggerPlayerSuper();
+                }
+            });
+
+            window.addEventListener('contextmenu', e => e.preventDefault());
+            window.addEventListener('resize', onWindowResize);
+            setupTouchControls();
+        }
+
+        function setupTouchControls() {
+            const joystickZone = document.getElementById('touch-joystick-zone');
+            const knob = document.getElementById('joystick-knob');
+            const attackBtn = document.getElementById('btn-touch-attack');
+
+            let touchId = null;
+            let center = { x: 0, y: 0 };
+            if (!joystickZone || !knob) return;
+
+            joystickZone.addEventListener('touchstart', (e) => {
+                const touch = e.changedTouches[0];
+                touchId = touch.identifier;
+                const rect = joystickZone.getBoundingClientRect();
+                center = { x: rect.left + rect.width/2, y: rect.top + rect.height/2 };
+            });
+
+            window.addEventListener('touchmove', (e) => {
+                if (touchId === null) return;
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === touchId) {
+                        const touch = e.changedTouches[i];
+                        const dx = touch.clientX - center.x;
+                        const dy = touch.clientY - center.y;
+                        const dist = Math.min(50, Math.hypot(dx, dy));
+                        const angle = Math.atan2(dy, dx);
+
+                        knob.style.transform = `translate(${Math.cos(angle)*dist}px, ${Math.sin(angle)*dist}px)`;
+                        keys.a = dx < -15;
+                        keys.d = dx > 15;
+                        keys.w = dy < -15;
+                        keys.s = dy > 15;
+                    }
+                }
+            });
+
+            const resetTouch = () => {
+                touchId = null;
+                knob.style.transform = `translate(0px, 0px)`;
+                keys.w = keys.a = keys.s = keys.d = false;
+            };
+
+            window.addEventListener('touchend', resetTouch);
+            window.addEventListener('touchcancel', resetTouch);
+
+            if (attackBtn) {
+                attackBtn.addEventListener('click', () => {
+                    if (player && isGameRunning) fireBrawlerAttack(player, false);
+                });
+            }
+        }
+
+        function triggerPlayerSuper() {
+            if (player && player.hp > 0 && player.superGauge >= 100) {
+                fireBrawlerAttack(player, true);
+            }
+        }
+
+        function fireBrawlerAttack(brawler, isSuper = false) {
+            if (brawler.hp <= 0) return;
+            brawler.lastAttackTime = clock.getElapsedTime();
+
+            if (!isSuper) {
+                if (brawler.ammo < 1) return;
+                brawler.ammo -= 1;
+            } else {
+                if (brawler.superGauge < 100) return;
+                brawler.superGauge = 0;
+            }
+
+            playSound(isSuper ? 'super' : 'shoot');
+
+            const origin = brawler.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+            const dir = brawler.isPlayer ? aimDirection.clone() : brawler.mesh.getWorldDirection(new THREE.Vector3());
+
+            if (brawler.type === 'shelly') {
+                const pellets = isSuper ? 9 : 5;
+                const spreadAngle = isSuper ? 0.6 : 0.4;
+                const baseDmg = (isSuper ? 600 : 380) * (1 + brawler.powerCubes * 0.1);
+
+                for (let i = 0; i < pellets; i++) {
+                    const angleOffset = (i / (pellets - 1) - 0.5) * spreadAngle;
+                    const pDir = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), angleOffset);
+                    bullets.push({
+                        owner: brawler, pos: origin.clone(), dir: pDir, speed: 28, range: isSuper ? 18 : 12,
+                        distTraveled: 0, damage: baseDmg, isSuper: isSuper, radius: isSuper ? 0.5 : 0.35, color: isSuper ? 0xf59e0b : 0xfacc15
+                    });
+                }
+            } else if (brawler.type === 'colt') {
+                const bulletCount = isSuper ? 12 : 6;
+                const baseDmg = (isSuper ? 450 : 320) * (1 + brawler.powerCubes * 0.1);
+
+                for (let i = 0; i < bulletCount; i++) {
+                    setTimeout(() => {
+                        if (brawler.hp <= 0 || !isGameRunning) return;
+                        bullets.push({
+                            owner: brawler, pos: brawler.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), dir: dir.clone(),
+                            speed: 36, range: isSuper ? 25 : 18, distTraveled: 0, damage: baseDmg, isSuper: isSuper, radius: isSuper ? 0.4 : 0.25, color: isSuper ? 0x38bdf8 : 0x0284c7
+                        });
+                    }, i * 60);
+                }
+            } else if (brawler.type === 'elprimo') {
+                if (isSuper) {
+                    const targetPos = origin.clone().add(dir.clone().multiplyScalar(12));
+                    const startPos = brawler.mesh.position.clone();
+                    let jumpProgress = 0;
+
+                    const jumpInterval = setInterval(() => {
+                        if (!isGameRunning) { clearInterval(jumpInterval); return; }
+                        jumpProgress += 0.08;
+                        if (jumpProgress >= 1) {
+                            clearInterval(jumpInterval);
+                            brawler.mesh.position.copy(targetPos);
+                            brawler.mesh.position.y = 0;
+                            createExplosionEffect(targetPos, 0xef4444, 4);
+                            playSound('boxBreak');
+
+                            const aoeDmg = 1800 * (1 + brawler.powerCubes * 0.1);
+                            [...brawlers, ...boxes].forEach(target => {
+                                if (target !== brawler && target.hp > 0 && target.mesh.position.distanceTo(targetPos) < 5) {
+                                    applyDamage(target, aoeDmg, brawler);
+                                }
+                            });
+                        } else {
+                            brawler.mesh.position.lerpVectors(startPos, targetPos, jumpProgress);
+                            brawler.mesh.position.y = Math.sin(jumpProgress * Math.PI) * 8;
+                        }
+                    }, 20);
+                } else {
+                    for (let i = 0; i < 4; i++) {
+                        setTimeout(() => {
+                            if (brawler.hp <= 0 || !isGameRunning) return;
+                            const punchDir = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random()-0.5)*0.2);
+                            bullets.push({
+                                owner: brawler, pos: brawler.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), dir: punchDir,
+                                speed: 22, range: 6, distTraveled: 0, damage: 420 * (1 + brawler.powerCubes * 0.1), isSuper: false, radius: 0.6, color: 0xf43f5e
+                            });
+                        }, i * 50);
+                    }
+                }
+            } else if (brawler.type === 'mortis') {
+                if (isSuper) {
+                    bullets.push({
+                        owner: brawler, pos: origin.clone(), dir: dir.clone(), speed: 28, range: 25,
+                        distTraveled: 0, damage: 1100 * (1 + brawler.powerCubes * 0.1), isSuper: true, isLifesteal: true, radius: 2.0, color: 0xa855f7
+                    });
+                } else {
+                    const startPos = brawler.mesh.position.clone();
+                    const dashDist = 8.5;
+                    let safePos = brawler.mesh.position.clone();
+                    for (let step = 1; step <= 5; step++) {
+                        const checkPoint = brawler.mesh.position.clone().add(dir.clone().multiplyScalar((dashDist / 5) * step));
+                        if (!walls.some(w => checkPoint.distanceTo(w.position) < 2.0)) {
+                            safePos.copy(checkPoint);
+                        } else {
+                            break;
+                        }
+                    }
+
+                    brawler.mesh.position.copy(safePos);
+                    createExplosionEffect(brawler.mesh.position, 0xc084fc, 3.5);
+
+                    const slashDmg = 950 * (1 + brawler.powerCubes * 0.1);
+                    // 돌진 경로 전체 및 도착지 주변 넓은 범위를 타격 판정으로 계산
+                    [...brawlers, ...boxes].forEach(target => {
+                        if (target !== brawler && target.hp > 0) {
+                            const distToEnd = target.mesh.position.distanceTo(brawler.mesh.position);
+                            const distToStart = target.mesh.position.distanceTo(startPos);
+                            const closestPt = new THREE.Line3(startPos, safePos).closestPointToPoint(target.mesh.position, true, new THREE.Vector3());
+                            const distToPath = closestPt.distanceTo(target.mesh.position);
+                            
+                            if (distToEnd < 5.2 || distToStart < 3.2 || distToPath < 3.5) {
+                                applyDamage(target, slashDmg, brawler);
+                            }
+                        }
+                    });
+                }
+            }
+
+            if (brawler.isPlayer) updatePlayerHUD();
+        }
+
+        function applyDamage(target, damage, attacker) {
+            target.hp = Math.max(0, target.hp - damage);
+            target.lastDamageTime = clock.getElapsedTime();
+            spawnDamageText(target.mesh.position, Math.round(damage));
+            playSound('hit');
+
+            if (attacker && attacker.superGauge !== undefined) {
+                attacker.superGauge = Math.min(100, attacker.superGauge + (damage / target.maxHp) * 35);
+                if (attacker.isPlayer) updatePlayerHUD();
+            }
+
+            if (target.hp <= 0) {
+                if (target.isBox) {
+                    createPowerCubeItem(target.mesh.position);
+                    scene.remove(target.mesh);
+                    if (target.nameplateEl) target.nameplateEl.remove();
+                    playSound('boxBreak');
+                } else {
+                    createPowerCubeItem(target.mesh.position);
+                    createPowerCubeItem(target.mesh.position.clone().add(new THREE.Vector3(1, 0, 1)));
+                    scene.remove(target.mesh);
+                    if (target.nameplateEl) target.nameplateEl.remove();
+
+                    if (attacker) {
+                        showKillFeed(`${attacker.name} 님이 ${target.name} 님을 처치했습니다!`);
+                    }
+                    checkRemainingBrawlers();
+                }
+            }
+        }
+
+        function createPowerCubeItem(pos) {
+            const geo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
+            const mat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669 });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.copy(pos);
+            mesh.position.y = 0.6;
+            scene.add(mesh);
+            powerCubes.push({ mesh: mesh, pos: mesh.position });
+        }
+
+        function updatePowerCubes() {
+            for (let i = powerCubes.length - 1; i >= 0; i--) {
+                const pc = powerCubes[i];
+                pc.mesh.rotation.y += 0.03;
+
+                for (let b of brawlers) {
+                    if (b.hp > 0 && b.mesh.position.distanceTo(pc.pos) < 2.0) {
+                        b.powerCubes += 1;
+                        b.maxHp += 400;
+                        b.hp += 400;
+                        playSound('pickup');
+                        if (b.isPlayer) updatePlayerHUD();
+                        scene.remove(pc.mesh);
+                        powerCubes.splice(i, 1);
+                        break;
+                    }
+                }
+            }
+        }
+
+        function spawnDamageText(pos, text) {
+            const tempV = pos.clone();
+            tempV.y += 2.5;
+            tempV.project(camera);
+            const x = (tempV.x * .5 + .5) * window.innerWidth;
+            const y = (-(tempV.y * .5) + .5) * window.innerHeight;
+
+            const div = document.createElement('div');
+            div.className = 'dmg-float text-amber-300';
+            div.style.left = `${x}px`;
+            div.style.top = `${y}px`;
+            div.innerText = text;
+            document.getElementById('ui-layer').appendChild(div);
+
+            setTimeout(() => div.remove(), 800);
+        }
+
+        function createExplosionEffect(pos, color, scale) {
+            const geo = new THREE.SphereGeometry(scale * 0.5, 12, 12);
+            const mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.8 });
+            const p = new THREE.Mesh(geo, mat);
+            p.position.copy(pos);
+            p.position.y += 1.0;
+            scene.add(p);
+
+            let t = 0;
+            const expInterval = setInterval(() => {
+                t += 0.1;
+                p.scale.addScalar(0.15);
+                p.material.opacity -= 0.1;
+                if (t >= 1) {
+                    clearInterval(expInterval);
+                    scene.remove(p);
+                }
+            }, 30);
+        }
+
+        function showKillFeed(msg) {
+            const feed = document.getElementById('kill-feed');
+            if (!feed) return;
+            feed.innerText = msg;
+            feed.classList.remove('opacity-0', '-translate-y-4');
+            feed.classList.add('opacity-100', 'translate-y-0');
+            setTimeout(() => {
+                feed.classList.remove('opacity-100', 'translate-y-0');
+                feed.classList.add('opacity-0', '-translate-y-4');
+            }, 2500);
+        }
+
+        function updateBullets(delta) {
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                const moveDist = b.speed * delta;
+                b.pos.add(b.dir.clone().multiplyScalar(moveDist));
+                b.distTraveled += moveDist;
+
+                if (!b.mesh) {
+                    const geo = new THREE.SphereGeometry(b.radius, 8, 8);
+                    const mat = new THREE.MeshBasicMaterial({ color: b.color });
+                    b.mesh = new THREE.Mesh(geo, mat);
+                    scene.add(b.mesh);
+                }
+                b.mesh.position.copy(b.pos);
+
+                if (b.distTraveled >= b.range) {
+                    scene.remove(b.mesh);
+                    bullets.splice(i, 1);
+                    continue;
+                }
+
+                let hitWall = false;
+                for (let w of walls) {
+                    if (b.pos.distanceTo(w.position) < b.radius + 1.5) {
+                        if (!b.isSuper) hitWall = true;
+                        break;
+                    }
+                }
+                if (hitWall) {
+                    scene.remove(b.mesh);
+                    bullets.splice(i, 1);
+                    continue;
+                }
+
+                let hitTarget = false;
+                for (let box of boxes) {
+                    if (box.hp > 0 && b.pos.distanceTo(box.mesh.position) < b.radius + 2.0) {
+                        applyDamage(box, b.damage, b.owner);
+                        hitTarget = true;
+                        break;
+                    }
+                }
+
+                if (!hitTarget) {
+                    for (let target of brawlers) {
+                        if (target !== b.owner && target.hp > 0 && b.pos.distanceTo(target.mesh.position) < b.radius + 1.8) {
+                            applyDamage(target, b.damage, b.owner);
+                            if (b.isLifesteal && b.owner && b.owner.hp > 0) {
+                                b.owner.hp = Math.min(b.owner.maxHp, b.owner.hp + b.damage);
+                                spawnDamageText(b.owner.mesh.position, `+${Math.round(b.damage)}`);
+                            }
+                            hitTarget = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (hitTarget) {
+                    createExplosionEffect(b.pos, b.color, 1.2);
+                    scene.remove(b.mesh);
+                    bullets.splice(i, 1);
+                }
+            }
+        }
+
+        function updateAI(delta) {
+            const now = clock.getElapsedTime();
+
+            brawlers.forEach(b => {
+                if (b.hp <= 0) return;
+
+                // 비전투 상태 시 체력 자동 회복 (AI의 경우 최대 체력의 20%/초로 회복 속도 상향)
+                if ((now - (b.lastDamageTime || 0) > 2.5) && (now - (b.lastAttackTime || 0) > 2.5) && b.hp < b.maxHp) {
+                    const regenPercent = b.isPlayer ? 0.10 : 0.20;
+                    b.hp = Math.min(b.maxHp, b.hp + b.maxHp * regenPercent * delta);
+                }
+
+                if (b.ammo < 3) {
+                    b.ammoTimer += delta;
+                    if (b.ammoTimer >= b.reloadTime) {
+                        b.ammo += 1;
+                        b.ammoTimer = 0;
+                        if (b.isPlayer) updatePlayerHUD();
+                    }
+                }
+
+                if (b.isPlayer) return;
+
+                // 존버(Camper) AI 특수 행동 알고리즘
+                if (b.isCamper) {
+                    const currentDistFromCenter = Math.hypot(b.mesh.position.x, b.mesh.position.z);
+                    const isOutsidePoison = currentDistFromCenter > poisonRadius * 0.85;
+
+                    // 안전지대 내의 풀숲(부시) 안이라면 은신 매복
+                    if (b.inBush && !isOutsidePoison) {
+                        let closeEnemy = null;
+                        let closeDist = 999;
+                        brawlers.forEach(other => {
+                            if (other !== b && other.hp > 0) {
+                                const dist = b.mesh.position.distanceTo(other.mesh.position);
+                                if (dist < 5.5 && dist < closeDist) {
+                                    closeDist = dist;
+                                    closeEnemy = other;
+                                }
+                            }
+                        });
+
+                        // 초근접 시 기습 사격
+                        if (closeEnemy) {
+                            const dirToTarget = closeEnemy.mesh.position.clone().sub(b.mesh.position);
+                            dirToTarget.y = 0;
+                            dirToTarget.normalize();
+                            b.mesh.rotation.y = Math.atan2(dirToTarget.x, dirToTarget.z);
+
+                            if (b.ammo >= 1) {
+                                if (!b.lastAiShot || now - b.lastAiShot > 0.8) {
+                                    b.lastAiShot = now;
+                                    fireBrawlerAttack(b, b.superGauge >= 100);
+                                }
+                            }
+                        }
+                        return; // 이동하지 않고 풀숲에서 계속 존버
+                    }
+
+                    // 안전지대 내부의 부시 찾기 및 이동
+                    if (!b.campBushTarget || b.campBushTarget.position.distanceTo(b.mesh.position) > 40 || Math.hypot(b.campBushTarget.position.x, b.campBushTarget.position.z) > poisonRadius * 0.8) {
+                        let bestBush = null;
+                        let minBushDist = 999;
+                        bushes.forEach(bush => {
+                            const bushDistFromCenter = Math.hypot(bush.position.x, bush.position.z);
+                            if (bushDistFromCenter < poisonRadius * 0.8) {
+                                const distToBrawler = b.mesh.position.distanceTo(bush.position);
+                                if (distToBrawler < minBushDist) {
+                                    minBushDist = distToBrawler;
+                                    bestBush = bush;
+                                }
+                            }
+                        });
+                        b.campBushTarget = bestBush;
+                    }
+
+                    if (b.campBushTarget) {
+                        const dirToBush = b.campBushTarget.position.clone().sub(b.mesh.position);
+                        dirToBush.y = 0;
+                        if (dirToBush.length() > 0.5) {
+                            dirToBush.normalize();
+                            b.mesh.position.add(dirToBush.multiplyScalar(b.speed * delta * 0.85));
+                            b.mesh.rotation.y = Math.atan2(dirToBush.x, dirToBush.z);
+                        }
+                        return;
+                    }
+                }
+
+                let nearest = null;
+                let minDist = 999;
+                const attackRange = b.type === 'elprimo' ? 6.0 : (b.type === 'mortis' ? 8.5 : (b.type === 'shelly' ? 12.0 : 18.0));
+
+                brawlers.forEach(other => {
+                    if (other !== b && other.hp > 0) {
+                        const dist = b.mesh.position.distanceTo(other.mesh.position);
+                        const isStealthed = other.inBush && (dist > 3.5) && (!other.lastAttackTime || (now - other.lastAttackTime > 1.5));
+                        if (isStealthed) return;
+
+                        // AI끼리의 교전 탐지 가중치 조정 (AI끼리 무조건 멀리서 교전하는 빈도 축소)
+                        const aiWeight = other.isPlayer ? 0.25 : 0.85;
+                        let effectiveDist = dist <= attackRange + 2.0 ? dist * aiWeight : dist * 1.4;
+                        if (effectiveDist < minDist) {
+                            minDist = effectiveDist;
+                            nearest = other;
+                        }
+                    }
+                });
+
+                if (!nearest) {
+                    boxes.forEach(box => {
+                        if (box.hp > 0) {
+                            const dist = b.mesh.position.distanceTo(box.mesh.position) * 0.7;
+                            if (dist < minDist) {
+                                minDist = dist;
+                                nearest = box;
+                            }
+                        }
+                    });
+                }
+
+                b.aiTarget = nearest;
+
+                if (nearest) {
+                    const dirToTarget = nearest.mesh.position.clone().sub(b.mesh.position);
+                    dirToTarget.y = 0;
+                    const distToTarget = dirToTarget.length();
+
+                    if (distToTarget > 0.1) {
+                        dirToTarget.normalize();
+                        b.mesh.rotation.y = Math.atan2(dirToTarget.x, dirToTarget.z);
+                        const idealDist = b.type === 'elprimo' ? 3.5 : (b.type === 'mortis' ? 4.5 : (b.type === 'shelly' ? 6.5 : 11.0));
+                        
+                        // 체력이 낮은 AI는 AI간 전투 시 후퇴하여 체력을 회복하도록 유도
+                        const isLowHp = (b.hp / b.maxHp) < 0.45;
+                        const isOtherAI = !nearest.isPlayer && !nearest.isBox;
+
+                        if (isLowHp && isOtherAI) {
+                            b.mesh.position.sub(dirToTarget.clone().multiplyScalar(b.speed * delta * 0.5));
+                        } else if (distToTarget > idealDist) {
+                            b.mesh.position.add(dirToTarget.multiplyScalar(b.speed * delta * 0.65));
+                        }
+                    }
+
+                    if (distToTarget <= attackRange && b.ammo >= 1) {
+                        // AI 대 AI 교전 시 공격 쿨타임을 늘려 난전 빈도 감축
+                        const isOtherAI = !nearest.isPlayer && !nearest.isBox;
+                        const attackCooldown = isOtherAI ? (1.8 + Math.random() * 1.2) : (0.9 + Math.random() * 0.8);
+
+                        if (!b.lastAiShot || now - b.lastAiShot > attackCooldown) {
+                            b.lastAiShot = now;
+                            fireBrawlerAttack(b, b.superGauge >= 100);
+                        }
+                    }
+                } else {
+                    if (now > b.aiMoveTimer) {
+                        b.aiMoveTimer = now + 1.2 + Math.random();
+                        b.aiDir = new THREE.Vector3((Math.random()-0.5)*2, 0, (Math.random()-0.5)*2).normalize();
+                    }
+                    if (b.aiDir) {
+                        b.mesh.position.add(b.aiDir.clone().multiplyScalar(b.speed * delta * 0.6));
+                        b.mesh.rotation.y = Math.atan2(b.aiDir.x, b.aiDir.z);
+                    }
+                }
+            });
+        }
+
+        function updatePlayerMovement(delta) {
+            if (!player || player.hp <= 0) return;
+
+            const moveDir = new THREE.Vector3();
+            if (keys.w) moveDir.z -= 1;
+            if (keys.s) moveDir.z += 1;
+            if (keys.a) moveDir.x -= 1;
+            if (keys.d) moveDir.x += 1;
+
+            if (moveDir.lengthSq() > 0) {
+                moveDir.normalize();
+                const nextPos = player.mesh.position.clone().add(moveDir.clone().multiplyScalar(player.speed * delta));
+                if (!walls.some(w => nextPos.distanceTo(w.position) < 2.0)) {
+                    player.mesh.position.copy(nextPos);
+                }
+            }
+
+            raycaster.setFromCamera(mousePos, camera);
+            const targetPt = new THREE.Vector3();
+            raycaster.ray.intersectPlane(groundPlane, targetPt);
+            if (targetPt) {
+                aimDirection = targetPt.clone().sub(player.mesh.position);
+                aimDirection.y = 0;
+                if (aimDirection.lengthSq() > 0.01) {
+                    aimDirection.normalize();
+                    player.mesh.rotation.y = Math.atan2(aimDirection.x, aimDirection.z);
+                }
+            }
+
+            camera.position.x = player.mesh.position.x;
+            camera.position.z = player.mesh.position.z + 28;
+
+            brawlers.forEach(b => {
+                if (b.hp > 0) {
+                    b.inBush = bushes.some(bush => b.mesh.position.distanceTo(bush.position) < 1.8);
+                }
+            });
+        }
+
+        function updatePoisonStorm(delta) {
+            if (poisonRadius > 6) {
+                poisonRadius -= delta * 0.85;
+                poisonMesh.scale.set(poisonRadius / (MAP_SIZE * 0.9), 1, poisonRadius / (MAP_SIZE * 0.9));
+            }
+
+            brawlers.forEach(b => {
+                if (b.hp > 0) {
+                    const distFromCenter = Math.hypot(b.mesh.position.x, b.mesh.position.z);
+                    if (distFromCenter > poisonRadius) {
+                        applyDamage(b, 300 * delta, null);
+                    }
+                }
+            });
+        }
+
+        function updatePlayerHUD() {
+            if (!player) return;
+
+            for (let i = 1; i <= 3; i++) {
+                const bar = document.getElementById(`ammo-${i}`);
+                if (!bar) continue;
+                if (player.ammo >= i) {
+                    bar.style.width = '100%';
+                } else if (player.ammo === i - 1) {
+                    bar.style.width = `${(player.ammoTimer / player.reloadTime) * 100}%`;
+                } else {
+                    bar.style.width = '0%';
+                }
+            }
+
+            const superBtn = document.getElementById('btn-super');
+            if (superBtn) {
+                if (player.superGauge >= 100) {
+                    superBtn.classList.add('super-active', 'bg-amber-500', 'opacity-100');
+                    superBtn.classList.remove('bg-slate-700', 'opacity-50');
+                } else {
+                    superBtn.classList.remove('super-active', 'bg-amber-500', 'opacity-100');
+                    superBtn.classList.add('bg-slate-700', 'opacity-50');
+                }
+            }
+
+            const cubeCount = document.getElementById('hud-cube-count');
+            if (cubeCount) cubeCount.innerText = player.powerCubes;
+        }
+
+        function updateNameplates() {
+            const tempV = new THREE.Vector3();
+            brawlers.forEach(b => {
+                if (!b.mesh || b.hp <= 0) {
+                    if (b.nameplateEl) b.nameplateEl.style.display = 'none';
+                    return;
+                }
+                b.mesh.getWorldPosition(tempV);
+                tempV.y += 3.2;
+                tempV.project(camera);
+                const x = (tempV.x * .5 + .5) * window.innerWidth;
+                const y = (-(tempV.y * .5) + .5) * window.innerHeight;
+
+                if (tempV.z < 1) {
+                    b.nameplateEl.style.display = 'flex';
+                    b.nameplateEl.style.left = `${x}px`;
+                    b.nameplateEl.style.top = `${y}px`;
+                    b.hpFillEl.style.width = `${Math.max(0, (b.hp / b.maxHp) * 100)}%`;
+                    b.nameplateEl.style.opacity = (b.inBush && !b.isPlayer) ? '0' : '1';
+
+                    if (b.cubeBadgeEl && b.cubeCountEl) {
+                        if (b.powerCubes > 0) {
+                            b.cubeBadgeEl.classList.remove('hidden');
+                            b.cubeCountEl.innerText = b.powerCubes;
+                        } else {
+                            b.cubeBadgeEl.classList.add('hidden');
+                        }
+                    }
+                } else {
+                    b.nameplateEl.style.display = 'none';
+                }
+            });
+
+            boxes.forEach(box => {
+                if (!box.mesh || box.hp <= 0) {
+                    if (box.nameplateEl) box.nameplateEl.style.display = 'none';
+                    return;
+                }
+                box.mesh.getWorldPosition(tempV);
+                tempV.y += 2.2;
+                tempV.project(camera);
+                const x = (tempV.x * .5 + .5) * window.innerWidth;
+                const y = (-(tempV.y * .5) + .5) * window.innerHeight;
+
+                if (tempV.z < 1) {
+                    box.nameplateEl.style.display = 'flex';
+                    box.nameplateEl.style.left = `${x}px`;
+                    box.nameplateEl.style.top = `${y}px`;
+                    box.hpFillEl.style.width = `${Math.max(0, (box.hp / box.maxHp) * 100)}%`;
+                } else {
+                    box.nameplateEl.style.display = 'none';
+                }
+            });
+        }
+
+        function checkRemainingBrawlers() {
+            const alive = brawlers.filter(b => b.hp > 0);
+            const hudAlive = document.getElementById('hud-alive-count');
+            if (hudAlive) hudAlive.innerText = `${alive.length} / ${totalMatchBrawlers}`;
+
+            if (player && player.hp <= 0) {
+                endGame(false, alive.length + 1);
+                return;
+            }
+
+            if (alive.length === 1 && alive[0].isPlayer) {
+                endGame(true, 1);
+            }
+        }
+
+        function endGame(isVictory, rank) {
+            isGameRunning = false;
+            const modal = document.getElementById('end-modal');
+            const title = document.getElementById('end-title');
+            const subtitle = document.getElementById('end-subtitle');
+            const badge = document.getElementById('end-rank-badge');
+
+            if (isVictory) {
+                title.innerText = "1위 승리!";
+                title.className = "brawl-font text-5xl text-yellow-400 mb-2";
+                subtitle.innerText = "전장의 최후의 브롤러가 되었습니다!";
+                badge.innerText = "🏆";
+                playSound('super');
+            } else {
+                title.innerText = `패배 (${rank}위)`;
+                title.className = "brawl-font text-5xl text-rose-500 mb-2";
+                subtitle.innerText = "다음 기회에 전장을 제패해보세요!";
+                badge.innerText = "💀";
+                playSound('boxBreak');
+            }
+
+            document.getElementById('end-kills').innerText = `${totalMatchBrawlers - brawlers.filter(b => b.hp > 0).length} 명`;
+            document.getElementById('end-cubes').innerText = `${player ? player.powerCubes : 0} 개`;
+            document.getElementById('end-rank-text').innerText = `Rank #${rank}`;
+
+            modal.classList.remove('hidden');
+        }
+
+        function clearPreviousState() {
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+            if (scene) {
+                while(scene.children.length > 0) { 
+                    scene.remove(scene.children[0]); 
+                }
+            }
+            brawlers = [];
+            bullets = [];
+            boxes = [];
+            powerCubes = [];
+            bushes = [];
+            walls = [];
+            player = null;
+
+            const uiLayer = document.getElementById('ui-layer');
+            if (uiLayer) uiLayer.innerHTML = '';
+        }
+
+        function resetToMenu() {
+            clearPreviousState();
+            document.getElementById('end-modal').classList.add('hidden');
+            document.getElementById('game-hud').classList.add('hidden');
+            document.getElementById('start-screen').classList.remove('hidden');
+
+            if (renderer) {
+                renderer.dispose();
+                renderer = null;
+            }
+        }
+
+        function animate() {
+            if (!isGameRunning) return;
+            animationFrameId = requestAnimationFrame(animate);
+
+            const delta = Math.min(clock.getDelta(), 0.1);
+
+            updatePlayerMovement(delta);
+            updateAI(delta);
+            updateBullets(delta);
+            updatePowerCubes();
+            updatePoisonStorm(delta);
+            updateNameplates();
+
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>

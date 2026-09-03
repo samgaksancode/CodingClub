@@ -32,6 +32,33 @@ window.PROGRAMS = [
     desc: "공룡이 사는 섬에서 살아남는 3D 생존 게임."
   },
   {
+    slug: "gwonhyeonwoo-fpschess",
+    student: "권현우",
+    title: "3D FPS 체스 (FPS Chess Arena)",
+    type: "web",
+    path: "web/gwonhyeonwoo-fpschess.html",
+    tags: ["게임", "3D", "보드"],
+    desc: "1인칭 시점으로 상대 말을 조준해 쓰러뜨리는 3D FPS 체스."
+  },
+  {
+    slug: "gwonhyeonwoo-rps",
+    student: "권현우",
+    title: "가위바위보 생태계 배틀 시뮬레이션",
+    type: "web",
+    path: "web/gwonhyeonwoo-rps.html",
+    tags: ["시뮬레이터", "게임"],
+    desc: "가위·바위·보 개체가 서로 잡아먹으며 번지는 생태계 배틀 시뮬레이션."
+  },
+  {
+    slug: "gwonhyeonwoo-brawl",
+    student: "권현우",
+    title: "3인칭 브롤 스타즈 3D (Brawl Stars 3D)",
+    type: "web",
+    path: "web/gwonhyeonwoo-brawl.html",
+    tags: ["게임", "3D", "슈팅"],
+    desc: "3인칭 시점의 3D 대전 슈팅 게임."
+  },
+  {
     slug: "kimbaul",
     student: "김바울",
     title: "3D 섬 생존 게임: 3일간의 사투",
@@ -169,11 +196,11 @@ window.PROGRAMS = [
   {
     slug: "leeyewon-tetris",
     student: "이예원",
-    title: "테트리스",
-    type: "wasm",
-    path: "apps/leeyewon-tetris/index.html",
-    tags: ["게임", "파이썬", "퍼즐"],
-    desc: "파이썬 pygame으로 만든 클래식 테트리스."
+    title: "테트리스 - 1P / 2P 배틀",
+    type: "web",
+    path: "web/leeyewon-tetris.html",
+    tags: ["게임", "퍼즐"],
+    desc: "1인·2인 배틀을 지원하는 클래식 테트리스. (파이썬 원작을 웹으로 이식)"
   },
   {
     slug: "leehyeonseung",

@@ -24,6 +24,9 @@
 | :--- | :--- | :--- | :--- |
 | `gangchanyeong` | 강찬영 | 병맛 날라차기: 우주 끝까지! | 웹 |
 | `gwonhyeonwoo` | 권현우 | ARK: Dinosaur Survival 3D | 웹 |
+| `gwonhyeonwoo-fpschess` | 권현우 | 3D FPS 체스 (FPS Chess Arena) | 웹 |
+| `gwonhyeonwoo-rps` | 권현우 | 가위바위보 생태계 배틀 시뮬레이션 | 웹 |
+| `gwonhyeonwoo-brawl` | 권현우 | 3인칭 브롤 스타즈 3D (Brawl Stars 3D) | 웹 |
 | `kimbaul` | 김바울 | 3D 섬 생존 게임: 3일간의 사투 | 웹 |
 | `kimseongmin-battleground` | 김성민 | 배틀그라운드 2D | 웹 |
 | `kimseongmin-blackjack` | 김성민 | 블랙잭 게임 | 웹 |
@@ -39,7 +42,7 @@
 | `chess` | 공용 | 체스 완전판 - Ultimate Chess Engine | 웹 |
 | `hongseongho` | 홍성호 | 수박게임 (Watermelon Game) | 웹 |
 | `songjiwoo` | 송지우 | 2D 건축 설계 시뮬레이터 | 파이썬(WASM) |
-| `leeyewon-tetris` | 이예원 | 테트리스 | 파이썬(WASM) |
+| `leeyewon-tetris` | 이예원 | 테트리스 - 1P / 2P 배틀 | 웹 |
 | `leehyeonseung` | 이현승 | 외교 방탈출: Diplomatic Breach | 파이썬(WASM) |
 | `leeyewon-rlcar` | 이예원 | 강화학습 자동차 시뮬레이터 | 파이썬(소스만) |
 

@@ -1,745 +1,922 @@
 <!DOCTYPE html>
-<html lang="ko" class="h-full bg-slate-950 text-slate-100">
+<html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PROJECT: ESCAPE - 파이썬 코딩 탈출 게임</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Noto+Sans+KR:wght@300;400;600;700&display=swap');
-        
-        body {
-            font-family: 'Noto Sans KR', sans-serif;
-        }
-        
-        .font-mono {
-            font-family: 'Fira Code', monospace;
-        }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PROJECT ESCAPE — NEXUS-01 Security Breach</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Google Fonts: JetBrains Mono & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 
-        /* Scanline Effect */
-        .scanline {
-            background: linear-gradient(
-                to bottom,
-                rgba(255,255,255,0),
-                rgba(255,255,255,0) 50%,
-                rgba(0, 0, 0, 0.3) 50%,
-                rgba(0, 0, 0, 0.3)
-            );
-            background-size: 100% 4px;
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            nexus: {
+              black: '#0a0d14',
+              dark: '#121824',
+              panel: '#1a2234',
+              border: '#2a364f',
+              accent: '#00f0ff',
+              green: '#00ff66',
+              red: '#ff0055',
+              amber: '#ffb700',
+              text: '#d1d5db'
+            }
+          },
+          animation: {
+            'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'glitch': 'glitch 0.5s ease-in-out infinite alternate',
+          }
         }
+      }
+    }
+  </script>
 
-        /* Custom Scrollbar */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #0f172a;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #334155;
-            border-radius: 3px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #475569;
-        }
-
-        @keyframes pulse-slow {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.4; }
-        }
-
-        .animate-pulse-slow {
-            animation: pulse-slow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-        }
-    </style>
+  <style>
+    /* Custom Scrollbar for Code/Console */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #121824;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2a364f;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #00f0ff;
+    }
+    .crt-overlay {
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+      background-size: 100% 4px;
+      pointer-events: none;
+    }
+    .scanline {
+      width: 100%;
+      height: 100px;
+      z-index: 99;
+      background: linear-gradient(0deg, rgba(0,0,0,0) 0%, rgba(0, 240, 255, 0.05) 50%, rgba(0,0,0,0) 100%);
+      opacity: 0.1;
+      position: absolute;
+      bottom: 100%;
+      animation: scanline 8s linear infinite;
+      pointer-events: none;
+    }
+    @keyframes scanline {
+      0% { top: -10%; }
+      100% { top: 100%; }
+    }
+    .typing-cursor::after {
+      content: '▋';
+      animation: blink 1s infinite;
+      color: #00f0ff;
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+  </style>
 </head>
-<body class="h-full flex flex-col bg-slate-950 text-slate-100 overflow-hidden select-none">
+<body class="bg-nexus-black text-nexus-text font-sans antialiased h-screen overflow-hidden flex flex-col select-none relative">
 
-    <header class="h-14 border-b border-slate-800 bg-slate-900/80 backdrop-blur px-4 flex items-center justify-between shrink-0">
-        <div class="flex items-center space-x-3">
-            <div class="p-2 bg-emerald-950/80 border border-emerald-500/30 rounded text-emerald-400">
-                <i data-lucide="terminal" class="w-5 h-5"></i>
-            </div>
-            <div>
-                <h1 class="font-bold text-sm sm:text-base tracking-wider text-emerald-400 flex items-center gap-2">
-                    PROJECT: ESCAPE
-                    <span class="text-xs bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 px-2 py-0.5 rounded font-mono">NEXUS-01</span>
-                </h1>
-                <p class="text-xs text-slate-400">사용자: <span class="text-slate-200">samgak</span> | 안내자: <span class="text-cyan-400">SAN</span></p>
-            </div>
-        </div>
+  <!-- Scanline & CRT Effect overlay -->
+  <div class="scanline"></div>
+  <div class="crt-overlay absolute inset-0 z-50 pointer-events-none opacity-40"></div>
 
-        <!-- Stage Stepper -->
-        <div class="hidden md:flex items-center space-x-2 text-xs font-mono" id="stage-stepper">
-            <!-- Dynamic Stepper via JS -->
-        </div>
-
-        <!-- System Controls -->
-        <div class="flex items-center space-x-2">
-            <button id="reset-btn" title="처음부터 다시 시작" class="p-2 hover:bg-slate-800 rounded text-slate-400 hover:text-white transition">
-                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-            </button>
-            <div class="h-4 w-px bg-slate-800"></div>
-            <div class="flex items-center text-xs text-slate-400 font-mono bg-slate-900 border border-slate-800 px-2.5 py-1 rounded">
-                <i data-lucide="clock" class="w-3.5 h-3.5 mr-1.5 text-cyan-400"></i>
-                <span id="stage-timer">00:00</span>
-            </div>
-        </div>
-    </header>
-
-    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden relative">
-        <!-- Scanline Overlay -->
-        <div class="absolute inset-0 pointer-events-none scanline z-50 opacity-20"></div>
-
-        <!-- Left Column: Story, Dialogue & Mission (Lg: 5 cols) -->
-        <section class="lg:col-span-5 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-900/40 overflow-hidden">
-            <!-- Stage Header & Concept Badge -->
-            <div class="p-4 border-b border-slate-800 bg-slate-900/60 flex items-center justify-between">
-                <div>
-                    <span id="stage-badge" class="text-xs font-semibold px-2.5 py-1 rounded bg-slate-800 text-cyan-400 border border-cyan-500/30 font-mono">
-                        STAGE 1
-                    </span>
-                    <h2 id="stage-title" class="text-lg font-bold text-white mt-1">잠긴 격리실</h2>
-                </div>
-                <div class="text-right">
-                    <span class="text-xs text-slate-400 block">학습 개념</span>
-                    <span id="concept-tag" class="text-xs font-mono text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-500/30">
-                        print()
-                    </span>
-                </div>
-            </div>
-
-            <!-- Dialogue & Situation Log Area -->
-            <div id="dialogue-container" class="flex-1 p-4 overflow-y-auto space-y-4">
-                <!-- Dynamic Dialogue Messages Go Here -->
-            </div>
-
-            <div class="border-t border-slate-800 bg-slate-900/90 p-4 space-y-3 shrink-0">
-                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-xs text-slate-300">
-                    <div class="flex items-center gap-1.5 font-semibold text-emerald-400 mb-1">
-                        <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
-                        <span>초보자 개념 설명</span>
-                    </div>
-                    <p id="concept-desc" class="leading-relaxed text-slate-400">
-                        <!-- Dynamic Concept Explanation -->
-                    </p>
-                </div>
-
-                <!-- Dynamic Hint Box -->
-                <div id="hint-box" class="bg-cyan-950/30 border border-cyan-500/30 rounded-lg p-3 text-xs flex items-start justify-between gap-2">
-                    <div class="flex items-start gap-2">
-                        <i data-lucide="lightbulb" class="w-4 h-4 text-cyan-400 shrink-0 mt-0.5"></i>
-                        <div>
-                            <div class="font-semibold text-cyan-300 mb-0.5" id="hint-title">힌트 (0초)</div>
-                            <div class="text-slate-300" id="hint-content">힌트가 준비 중입니다...</div>
-                        </div>
-                    </div>
-                    <button id="auto-code-btn" class="hidden shrink-0 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold px-2.5 py-1 rounded text-xs transition">
-                        코드 자동 채우기
-                    </button>
-                </div>
-            </div>
-        </section>
-
-        <section class="lg:col-span-7 flex flex-col bg-slate-950 overflow-hidden">
-            <!-- Mission Requirement Banner -->
-            <div class="p-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between text-xs">
-                <div class="flex items-center space-x-2 text-slate-300">
-                    <i data-lucide="target" class="w-4 h-4 text-rose-400"></i>
-                    <span class="font-semibold text-rose-300">미션:</span>
-                    <span id="mission-text" class="text-slate-200">UNLOCK을 화면에 출력하세요.</span>
-                </div>
-                <div class="text-slate-500 text-xs font-mono">Python 3.x Environment</div>
-            </div>
-
-            <!-- Editor Header -->
-            <div class="px-4 py-2 bg-slate-900/60 border-b border-slate-800/80 flex items-center justify-between text-xs text-slate-400 font-mono">
-                <div class="flex items-center space-x-2">
-                    <i data-lucide="file-code" class="w-4 h-4 text-amber-400"></i>
-                    <span>main.py</span>
-                </div>
-                <div>파이썬 코드 편집기</div>
-            </div>
-
-            <!-- Code Editor Workspace -->
-            <div class="relative flex-1 bg-slate-950 overflow-hidden flex font-mono text-sm">
-                <!-- Line Numbers -->
-                <div class="w-10 py-3 bg-slate-950 text-slate-600 text-right pr-3 select-none border-r border-slate-800/50 leading-6" id="line-numbers">
-                    1<br>2<br>3<br>4<br>5
-                </div>
-
-                <!-- Textarea Code Input -->
-                <textarea id="code-input" class="w-full h-full bg-transparent text-emerald-300 py-3 px-4 resize-none outline-none leading-6 placeholder-slate-700" 
-                    placeholder="# 코드를 입력하세요..." 
-                    spellcheck="false"></textarea>
-            </div>
-
-            <!-- Action Controls -->
-            <div class="p-3 bg-slate-900/80 border-t border-slate-800 flex items-center justify-between">
-                <button id="clear-code-btn" class="px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 flex items-center space-x-1 transition">
-                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                    <span>지우기</span>
-                </button>
-                <button id="run-btn" class="px-6 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded shadow-lg shadow-emerald-950/50 flex items-center space-x-2 transition transform active:scale-95">
-                    <i data-lucide="play" class="w-4 h-4 fill-current"></i>
-                    <span>코드 실행 (Run)</span>
-                </button>
-            </div>
-
-            <div class="h-44 border-t border-slate-800 bg-slate-900/90 flex flex-col overflow-hidden">
-                <div class="px-4 py-1.5 bg-slate-950/80 border-b border-slate-800/50 flex items-center justify-between text-xs font-mono text-slate-400">
-                    <div class="flex items-center space-x-2">
-                        <i data-lucide="terminal" class="w-3.5 h-3.5 text-cyan-400"></i>
-                        <span>SYSTEM CONSOLE</span>
-                    </div>
-                    <span id="status-indicator" class="text-slate-500 text-xs">READY</span>
-                </div>
-                
-                <!-- Terminal Output Text -->
-                <div id="terminal-output" class="flex-1 p-3 font-mono text-xs overflow-y-auto space-y-1 text-slate-300">
-                    <div class="text-slate-500">[SYSTEM] NEXUS-01 보안 모듈 대기 중...</div>
-                </div>
-
-                <!-- Input Prompt (Interactive Mode for STAGE 4) -->
-                <div id="interactive-input-container" class="hidden px-3 py-2 bg-slate-950 border-t border-slate-800 flex items-center space-x-2 font-mono text-xs">
-                    <span class="text-cyan-400 font-bold">INPUT:</span>
-                    <input type="text" id="interactive-input" class="flex-1 bg-slate-900 border border-slate-700 text-cyan-300 px-2 py-1 rounded outline-none focus:border-cyan-400" placeholder="값 입력 후 Enter...">
-                    <button id="interactive-submit-btn" class="px-3 py-1 bg-cyan-600 text-white text-xs rounded hover:bg-cyan-500">입력</button>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <div id="victory-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
-        <div class="max-w-md w-full bg-slate-900 border border-emerald-500/30 rounded-xl shadow-2xl overflow-hidden text-center p-6 space-y-5">
-            <div class="w-16 h-16 bg-emerald-950/80 border border-emerald-500/40 text-emerald-400 rounded-full flex items-center justify-center mx-auto animate-bounce">
-                <i data-lucide="shield-check" class="w-10 h-10"></i>
-            </div>
-            
-            <div>
-                <span class="text-xs font-mono text-emerald-400 tracking-widest block uppercase">SECURITY BREACH SUCCESSFUL</span>
-                <h2 class="text-2xl font-bold text-white mt-1">NEXUS-01 탈출 성공!</h2>
-            </div>
-
-            <p class="text-sm text-slate-300 leading-relaxed">
-                축하합니다, <strong class="text-white">samgak</strong>님! <br>
-                SAN의 도움으로 파이썬 5가지 기본 문법을 완벽히 다루어 100개의 차단벽을 무력화시켰습니다.
-            </p>
-
-            <div class="bg-slate-950 border border-slate-800 p-3 rounded-lg text-left text-xs space-y-1.5 font-mono text-slate-300">
-                <div class="text-emerald-400 font-bold mb-1">습득한 파이썬 능력치:</div>
-                <div>✔ 1. print() - 출력 명령</div>
-                <div>✔ 2. 변수 (Variable) - 데이터 저장</div>
-                <div>✔ 3. if / else - 조건 판단</div>
-                <div>✔ 4. input() - 사용자 입력</div>
-                <div>✔ 5. for 반복문 - 자동 루프</div>
-            </div>
-
-            <div class="pt-2">
-                <button id="restart-game-btn" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg shadow-lg shadow-emerald-900/50 transition">
-                    다시 탈출 시도하기
-                </button>
-            </div>
-        </div>
+  <!-- HEADER COMPONENT -->
+  <header class="h-14 bg-nexus-dark border-b border-nexus-border px-4 flex items-center justify-between z-10 shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-shield-halved text-nexus-accent text-lg"></i>
+        <span class="font-mono font-extrabold text-white tracking-widest text-sm md:text-base">[NEXUS-01 SECURITY]</span>
+      </div>
+      <span class="hidden md:inline-block px-2 py-0.5 rounded text-xs bg-red-950/80 text-red-400 border border-red-800/50 font-mono" id="headerStatusBadge">
+        STATUS: LOCKED
+      </span>
     </div>
 
-    <script>
-        const STAGES = [
-            {
-                id: 1,
-                name: "잠긴 격리실",
-                badge: "STAGE 1 — 잠긴 격리실",
-                concept: "print()",
-                conceptDesc: "print()는 컴퓨터에게 \"이 내용을 화면에 보여줘!\" 라고 명령하는 기능입니다. 괄호 안에 출력할 텍스트를 따옴표로 감싸서 작성합니다.",
-                mission: "UNLOCK을 화면에 출력하세요.",
-                defaultCode: 'print("UNLOCK")',
-                expectedSolution: 'print("UNLOCK")',
-                hints: [
-                    { time: 0, text: "print()는 화면에 내용을 보여주는 명령어가." },
-                    { time: 30, text: "글자를 출력하려면 \" \" 큰따옴표로 감싸야 해." },
-                    { time: 60, text: 'print("___") 코드를 완성해봐!' },
-                    { time: 120, text: 'SAN: "시간이 없어! 내가 코드를 완성해서 보낼게."', code: 'print("UNLOCK")' }
-                ],
-                initialDialogue: [
-                    { sender: "SYSTEM", text: "LOCKED — UNLOCK을 출력하면 잠금이 해제됩니다." },
-                    { sender: "SAN", text: "들려? 난 SAN이라고 해. 시설의 보안 시스템을 해킹하려면 네가 코드를 배워야 해." },
-                    { sender: "SAN", text: "첫 번째 보안장치는 간단해. 컴퓨터에게 화면에 글자를 보여달라고 명령해 봐." }
-                ],
-                successDialogue: [
-                    { sender: "SYSTEM", text: "삐—! ELECTRONIC LOCK UNLOCKED. ACCESS GRANTED" },
-                    { sender: "SAN", text: "좋아. 첫 번째 문이 열렸어. 다음 구역으로 이동하자!" }
-                ]
-            },
-            {
-                id: 2,
-                name: "위조 출입증",
-                badge: "STAGE 2 — 위조 출입증",
-                concept: "변수",
-                conceptDesc: "변수는 데이터를 넣어두는 '이름표가 붙은 상자'입니다. 예를 들어 name = \"samgak\"는 name 상자에 \"samgak\"라는 글자를 저장하는 것입니다.",
-                mission: "name 변수에 \"samgak\"을 저장하고, print(name)으로 출력하세요.",
-                defaultCode: 'name = "samgak"\nprint(name)',
-                hints: [
-                    { time: 0, text: "name에 너의 이름(samgak)을 저장해." },
-                    { time: 30, text: '값을 저장할 때는 =을 사용해. (예: name = "samgak")' },
-                    { time: 60, text: 'name = "samgak"\nprint(name) 두 줄을 작성해봐.' },
-                    { time: 120, text: 'SAN: "출입증 정보를 강제로 입력할게!"', code: 'name = "samgak"\nprint(name)' }
-                ],
-                initialDialogue: [
-                    { sender: "SYSTEM", text: "SECURITY CHECKPOINT — RESEARCHER IDENTITY REQUIRED" },
-                    { sender: "SAN", text: "이 시스템은 사람의 이름을 저장해 놓고 확인해. 파이썬에서는 데이터를 변수에 저장할 수 있어." },
-                    { sender: "SAN", text: "변수에 너의 이름을 저장하고, 저장된 변수를 출력해 봐!" }
-                ],
-                successDialogue: [
-                    { sender: "SYSTEM", text: "IDENTITY VERIFIED: samgak. ACCESS GRANTED" },
-                    { sender: "SAN", text: "좋아! 이제 보안 시스템이 네 행동까지 확인하기 시작했어." }
-                ]
-            },
-            {
-                id: 3,
-                name: "폭주하는 환기 시스템",
-                badge: "STAGE 3 — 폭주하는 환기 시스템",
-                concept: "if / else",
-                conceptDesc: "if는 \"만약 ~라면\", else는 \"그렇지 않다면\" 조건판단 기능입니다. 조건문 뒤에는 콜론(:)을 붙이고 다음 줄은 들여쓰기(스페이스 4번)를 해야 합니다.",
-                mission: "pressure가 50 이하라면 \"SAFE\", 아니면 \"DANGER\"를 출력하세요.",
-                defaultCode: 'pressure = 47\n\nif pressure <= 50:\n    print("SAFE")\nelse:\n    print("DANGER")',
-                hints: [
-                    { time: 0, text: "if pressure <= 50: 조건을 이용해. 그리고 print()를 사용해 봐." },
-                    { time: 30, text: "if 뒤에는 조건을 쓰고 :을 붙여야 해. 다음 줄은 들여쓰기(탭/스페이스)가 필수야." },
-                    { time: 60, text: 'if pressure <= 50:\n    print("SAFE")\nelse:\n    print("DANGER")' },
-                    { time: 120, text: 'SAN: "조건문을 완성했어! 실행해!"', code: 'pressure = 47\n\nif pressure <= 50:\n    print("SAFE")\nelse:\n    print("DANGER")' }
-                ],
-                initialDialogue: [
-                    { sender: "SYSTEM", text: "WARNING: VENTILATION OVERPRESSURE DETECTED. CURRENT PRESSURE: 47" },
-                    { sender: "SAN", text: "환기 시스템이 폭주하고 있어! 시설 규칙: 압력이 50 이하라면 SAFE, 아니면 DANGER를 출력해야 해." },
-                    { sender: "SAN", text: "이번에는 컴퓨터가 상황을 보고 스스로 판단하도록 조건문을 작성해." }
-                ],
-                successDialogue: [
-                    { sender: "SYSTEM", text: "SYSTEM: PRESSURE STABILIZED (SAFE APPROVED)" },
-                    { sender: "SAN", text: "좋아! 경고등이 꺼졌어. 이제 중앙 통제실로 이동할 수 있어." }
-                ]
-            },
-            {
-                id: 4,
-                name: "차단된 비밀번호",
-                badge: "STAGE 4 — 차단된 비밀번호",
-                concept: "input()",
-                conceptDesc: "input()은 사용자가 입력한 내용을 받아오는 명령어입니다. answer = input() 형태로 변수에 저장한 뒤 print(answer)로 출력할 수 있습니다.",
-                mission: "input()으로 입력값을 받아서 answer 변수에 저장하고 print(answer)로 출력하세요.",
-                defaultCode: 'answer = input()\nprint(answer)',
-                hints: [
-                    { time: 0, text: "input()을 사용하면 누군가 입력한 내용을 받아올 수 있어." },
-                    { time: 30, text: "입력한 값을 answer라는 변수에 저장해 봐. (answer = input())" },
-                    { time: 60, text: 'answer = input()\nprint(answer)' },
-                    { time: 120, text: 'SAN: "좋아! 내가 코드를 완성해서 보낼게. 실행해!"', code: 'answer = input()\nprint(answer)' }
-                ],
-                initialDialogue: [
-                    { sender: "SYSTEM", text: "CENTRAL CONTROL — PASSWORD REQUIRED" },
-                    { sender: "SAN", text: "비밀번호는 내가 알고 있어. 하지만 내 직접 신호는 보안망이 차단해." },
-                    { sender: "SAN", text: "네가 input()으로 입력창을 만들어 보내면, 내가 거기에 비밀번호(4827)를 입력할게!" }
-                ],
-                successDialogue: [
-                    { sender: "SYSTEM", text: "PASSWORD VERIFIED: 4827 — ACCESS GRANTED" },
-                    { sender: "SAN", text: "철컥— 문이 열렸다! 좋아, 이제 마지막 탈출 구역이야!" }
-                ]
-            },
-            {
-                id: 5,
-                name: "100개의 차단벽",
-                badge: "STAGE 5 — 100개의 차단벽",
-                concept: "for 반복문",
-                conceptDesc: "반복문은 같은 일을 여러 번 자동 실행시킵니다. for i in range(100): 코드는 뒤따르는 동작을 100번 반복시킵니다.",
-                mission: "for 반복문을 사용해 open_door()를 100번 호출하세요.",
-                defaultCode: 'for i in range(100):\n    open_door()',
-                hints: [
-                    { time: 0, text: "for i in range(100): 을 이용해서 open_door()를 100번 반복해." },
-                    { time: 30, text: "range(100)은 100번 루프를 돌게 만드는 함수야." },
-                    { time: 60, text: 'for i in range(100):\n    open_door()' },
-                    { time: 120, text: 'SAN: "마지막 방화벽을 무력화했어! 코드를 받아!"', code: 'for i in range(100):\n    open_door()' }
-                ],
-                initialDialogue: [
-                    { sender: "SYSTEM", text: "FINAL SECURITY GATE — 100 BARRIERS ACTIVE" },
-                    { sender: "samgak", text: "100개를 전부 하나씩 수동으로 열어야 하는 거야...?" },
-                    { sender: "SAN", text: "아니. 컴퓨터에게 반복하라고 시키면 돼! for i in range(100):을 사용해 봐." }
-                ],
-                successDialogue: [
-                    { sender: "SYSTEM", text: "ALL 100 DOORS OPENED. SECURITY SYSTEM OFFLINE." },
-                    { sender: "SAN", text: "탈출 성공이야! 시설 전체 봉쇄 해제 완료!" }
-                ]
-            }
-        ];
+    <!-- Stage Progress Bar -->
+    <div class="flex items-center gap-4">
+      <div class="flex flex-col items-end md:items-center">
+        <div class="text-xs font-mono text-gray-400 mb-1 flex items-center gap-2">
+          <span>STAGE <span id="currentStageNum" class="text-nexus-accent font-bold">1</span> / 5</span>
+          <span id="stageTitleHeader" class="hidden lg:inline text-gray-300 font-sans">— 잠긴 격리실</span>
+        </div>
+        <div class="flex gap-1.5" id="stageIndicators">
+          <div class="w-6 md:w-8 h-2 rounded-sm bg-nexus-accent shadow-[0_0_8px_#00f0ff]"></div>
+          <div class="w-6 md:w-8 h-2 rounded-sm bg-nexus-border"></div>
+          <div class="w-6 md:w-8 h-2 rounded-sm bg-nexus-border"></div>
+          <div class="w-6 md:w-8 h-2 rounded-sm bg-nexus-border"></div>
+          <div class="w-6 md:w-8 h-2 rounded-sm bg-nexus-border"></div>
+        </div>
+      </div>
+    </div>
 
-        let currentStageIndex = 0;
-        let stageSeconds = 0;
-        let timerInterval = null;
-        let interactiveInputResolver = null;
+    <!-- Timer & Controls -->
+    <div class="flex items-center gap-3 font-mono">
+      <div class="flex items-center gap-1.5 bg-nexus-panel px-3 py-1 rounded border border-nexus-border">
+        <i class="fa-regular fa-clock text-nexus-amber"></i>
+        <span id="timerDisplay" class="text-nexus-amber font-bold w-12 text-center text-sm md:text-base">00:00</span>
+      </div>
+      <button id="soundToggleBtn" onclick="toggleSound()" class="p-2 bg-nexus-panel hover:bg-nexus-border rounded border border-nexus-border text-gray-300 hover:text-white transition" title="Sound Toggle">
+        <i id="soundIcon" class="fa-solid fa-volume-high text-nexus-accent"></i>
+      </button>
+    </div>
+  </header>
 
-        const stageStepperEl = document.getElementById('stage-stepper');
-        const stageBadgeEl = document.getElementById('stage-badge');
-        const stageTitleEl = document.getElementById('stage-title');
-        const conceptTagEl = document.getElementById('concept-tag');
-        const conceptDescEl = document.getElementById('concept-desc');
-        const missionTextEl = document.getElementById('mission-text');
-        const dialogueContainerEl = document.getElementById('dialogue-container');
-        const codeInputEl = document.getElementById('code-input');
-        const lineNumbersEl = document.getElementById('line-numbers');
-        const terminalOutputEl = document.getElementById('terminal-output');
-        const statusIndicatorEl = document.getElementById('status-indicator');
-        const hintTitleEl = document.getElementById('hint-title');
-        const hintContentEl = document.getElementById('hint-content');
-        const autoCodeBtn = document.getElementById('auto-code-btn');
-        const stageTimerEl = document.getElementById('stage-timer');
-        const interactiveInputContainer = document.getElementById('interactive-input-container');
-        const interactiveInputEl = document.getElementById('interactive-input');
-        const interactiveSubmitBtn = document.getElementById('interactive-submit-btn');
-        const victoryModal = document.getElementById('victory-modal');
+  <!-- MAIN CONTAINER (Left 40% Story Terminal / Right 60% Code & Console) -->
+  <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative z-10">
 
-        // Init App
-        window.addEventListener('DOMContentLoaded', () => {
-            lucide.createIcons();
-            setupEventListeners();
-            loadStage(0);
-        });
+    <!-- LEFT PANEL: Story & SAN Terminal (40%) -->
+    <section class="w-full md:w-[40%] bg-nexus-dark/95 border-b md:border-b-0 md:border-r border-nexus-border flex flex-col h-1/2 md:h-full overflow-hidden">
+      
+      <!-- Stage Info Header -->
+      <div class="p-3 md:p-4 bg-nexus-panel/60 border-b border-nexus-border flex items-center justify-between shrink-0">
+        <div>
+          <span class="text-xs font-mono text-nexus-accent block uppercase tracking-wider" id="stageLocation">NEXUS-01 ISOLATION ROOM</span>
+          <h2 class="text-base md:text-lg font-bold text-white font-mono" id="stageTitle">STAGE 1 — 잠긴 격리실</h2>
+        </div>
+        <span class="px-2.5 py-1 rounded-full text-xs font-mono font-semibold bg-nexus-accent/10 text-nexus-accent border border-nexus-accent/30" id="stageConcept">
+          concept: print()
+        </span>
+      </div>
 
-        function setupEventListeners() {
-            // Code Input Sync Line Numbers
-            codeInputEl.addEventListener('input', updateLineNumbers);
-            codeInputEl.addEventListener('scroll', () => {
-                lineNumbersEl.scrollTop = codeInputEl.scrollTop;
-            });
+      <!-- Dialogue & Terminal Output Area -->
+      <div class="flex-1 p-4 overflow-y-auto space-y-4 font-mono text-sm leading-relaxed" id="storyTerminalContent">
+        <!-- Story Intro Box -->
+        <div class="p-3 bg-nexus-black/60 border-l-2 border-nexus-amber rounded-r text-gray-300" id="storyIntroBox">
+          주인공이 눈을 뜬 곳은 NEXUS-01의 격리실. 출입문은 잠겨 있고 제어판이 깜빡입니다.
+        </div>
 
-            // Keyboard Tab Support in Textarea
-            codeInputEl.addEventListener('keydown', (e) => {
-                if (e.key === 'Tab') {
-                    e.preventDefault();
-                    const start = codeInputEl.selectionStart;
-                    const end = codeInputEl.selectionEnd;
-                    codeInputEl.value = codeInputEl.value.substring(0, start) + "    " + codeInputEl.value.substring(end);
-                    codeInputEl.selectionStart = codeInputEl.selectionEnd = start + 4;
-                    updateLineNumbers();
-                }
-            });
+        <!-- SAN Character Dialogue Window -->
+        <div class="flex items-start gap-3 p-3 bg-nexus-panel/80 rounded-lg border border-nexus-border shadow-lg">
+          <div class="w-10 h-10 rounded-full bg-nexus-accent/20 border border-nexus-accent flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-microchip text-nexus-accent text-lg"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold text-nexus-accent font-mono tracking-wider">AI ASSISTANT // SAN</span>
+              <span class="text-[10px] text-gray-500 font-mono">VOICE LINK ACTIVE</span>
+            </div>
+            <p class="text-gray-200 font-sans text-sm md:text-base leading-snug font-medium min-h-[40px]" id="sanDialogueText">
+              "들려? 이 시설의 보안 시스템을 해킹해야 해..."
+            </p>
+          </div>
+        </div>
 
-            // Run Code Button
-            document.getElementById('run-btn').addEventListener('click', runUserCode);
+        <!-- Dynamic Visual Display Graphic -->
+        <div class="p-4 bg-nexus-black rounded-lg border border-nexus-border/60 flex flex-col items-center justify-center relative overflow-hidden" id="visualGraphicArea">
+          <div class="absolute inset-0 bg-nexus-accent/5 pointer-events-none"></div>
+          <i class="fa-solid fa-lock text-4xl text-nexus-red mb-2 animate-pulse" id="visualIcon"></i>
+          <span class="text-xs font-mono text-nexus-red font-semibold tracking-widest" id="visualStatusText">DOOR STATUS: LOCKED</span>
+        </div>
 
-            // Clear Code Button
-            document.getElementById('clear-code-btn').addEventListener('click', () => {
-                codeInputEl.value = '';
-                updateLineNumbers();
-            });
+        <!-- Hints List Container -->
+        <div class="space-y-2 pt-2">
+          <div class="text-xs font-mono text-gray-400 uppercase tracking-wider flex items-center justify-between">
+            <span><i class="fa-solid fa-lightbulb text-nexus-amber mr-1"></i> HINT SYSTEM</span>
+            <span class="text-[10px] text-gray-500" id="hintNextTimer">다음 힌트: 30s</span>
+          </div>
+          <div id="hintButtonsContainer" class="space-y-2">
+            <!-- Dynamic Hints inject here -->
+          </div>
+        </div>
+      </div>
+    </section>
 
-            // Reset Game Button
-            document.getElementById('reset-btn').addEventListener('click', () => {
-                currentStageIndex = 0;
-                victoryModal.classList.add('hidden');
-                loadStage(0);
-            });
+    <!-- RIGHT PANEL: Interactive Code Editor & Console (60%) -->
+    <section class="w-full md:w-[60%] bg-nexus-black flex flex-col h-1/2 md:h-full">
+      
+      <!-- Code Editor Panel Header -->
+      <div class="h-10 bg-nexus-dark px-4 border-b border-nexus-border flex items-center justify-between shrink-0 font-mono text-xs text-gray-400">
+        <div class="flex items-center gap-2">
+          <i class="fa-brands fa-python text-nexus-accent"></i>
+          <span class="text-gray-200 font-semibold">main.py</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="resetCurrentCode()" class="hover:text-white transition flex items-center gap-1 px-2 py-1 rounded hover:bg-nexus-panel">
+            <i class="fa-solid fa-rotate-left"></i> RESET
+          </button>
+        </div>
+      </div>
 
-            // Restart Button from Victory Modal
-            document.getElementById('restart-game-btn').addEventListener('click', () => {
-                currentStageIndex = 0;
-                victoryModal.classList.add('hidden');
-                loadStage(0);
-            });
+      <!-- Editor Window (Monaco Style Fake Editor with line numbers) -->
+      <div class="flex-1 flex overflow-hidden relative font-mono text-sm">
+        <!-- Line Numbers -->
+        <div class="w-10 bg-nexus-dark/50 text-gray-600 text-right pr-2 py-3 select-none border-r border-nexus-border/40 font-mono text-xs leading-6" id="lineNumbers">
+          1<br>2<br>3<br>4<br>5<br>6<br>7<br>8
+        </div>
+        <!-- Textarea Code Input -->
+        <textarea id="codeEditor" spellcheck="false" class="flex-1 bg-transparent text-gray-100 p-3 leading-6 outline-none resize-none font-mono tracking-wide" placeholder="# 여기에 파이썬 코드를 작성하세요..."></textarea>
+      </div>
 
-            // Auto Code Fill Button
-            autoCodeBtn.addEventListener('click', () => {
-                const stage = STAGES[currentStageIndex];
-                const lastHint = stage.hints[stage.hints.length - 1];
-                if (lastHint && lastHint.code) {
-                    codeInputEl.value = lastHint.code;
-                    updateLineNumbers();
-                    appendTerminal('[SYSTEM] SAN이 완성된 코드를 주입했습니다.', 'cyan');
-                }
-            });
+      <!-- Run Button Controls Bar -->
+      <div class="p-3 bg-nexus-dark border-t border-b border-nexus-border flex items-center justify-between shrink-0">
+        <span class="text-xs text-gray-500 font-mono hidden sm:inline">Shortcut: <kbd class="px-1.5 py-0.5 bg-nexus-panel border border-nexus-border rounded text-gray-300">Ctrl</kbd> + <kbd class="px-1.5 py-0.5 bg-nexus-panel border border-nexus-border rounded text-gray-300">Enter</kbd></span>
+        <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <button id="runCodeBtn" onclick="runUserCode()" class="w-full sm:w-auto px-5 py-2 bg-nexus-accent hover:bg-cyan-400 text-nexus-black font-bold rounded flex items-center justify-center gap-2 transition shadow-[0_0_12px_rgba(0,240,255,0.3)]">
+            <i class="fa-solid fa-play"></i> RUN CODE
+          </button>
+        </div>
+      </div>
 
-            // Interactive Input Submit
-            interactiveSubmitBtn.addEventListener('click', handleInteractiveSubmit);
-            interactiveInputEl.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') handleInteractiveSubmit();
-            });
+      <!-- Console Output Panel -->
+      <div class="h-44 md:h-52 bg-nexus-dark/90 flex flex-col shrink-0 font-mono text-xs">
+        <div class="h-8 bg-nexus-panel/70 px-3 border-b border-nexus-border/60 flex items-center justify-between text-gray-400">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-terminal text-nexus-green"></i>
+            <span class="font-bold text-gray-300">CONSOLE OUTPUT</span>
+          </div>
+          <button onclick="clearConsole()" class="hover:text-white transition text-[10px]">CLEAR</button>
+        </div>
+        <div id="consoleLogs" class="flex-1 p-3 overflow-y-auto space-y-1 text-gray-300 font-mono">
+          <div class="text-gray-500">> SYSTEM READY. WAITING FOR CODE EXECUTION...</div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- VIRTUAL INPUT MODAL (Stage 4) -->
+  <div id="inputModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-nexus-dark border border-nexus-accent w-full max-w-md rounded-lg shadow-[0_0_25px_rgba(0,240,255,0.2)] overflow-hidden">
+      <div class="bg-nexus-panel p-3 border-b border-nexus-border flex justify-between items-center">
+        <span class="font-mono text-sm font-bold text-nexus-accent flex items-center gap-2">
+          <i class="fa-solid fa-keyboard"></i> INPUT REQUEST DETECTED
+        </span>
+      </div>
+      <div class="p-4 space-y-4 font-mono">
+        <p class="text-xs text-gray-300 leading-relaxed">
+          `input()` 함사 실행 중. SAN이 프롬프트 데이터 입력을 대기하고 있습니다.
+        </p>
+        <div class="bg-nexus-black p-3 rounded border border-nexus-border text-sm text-nexus-amber font-bold" id="modalPromptText">
+          SAN: "내가 보안 패널 비밀번호를 전달할게!"
+        </div>
+        <div class="flex gap-2">
+          <input type="text" id="virtualInputField" readonly value="4827" class="flex-1 bg-nexus-panel border border-nexus-border px-3 py-2 rounded text-nexus-green font-bold text-center tracking-widest text-lg outline-none">
+          <button onclick="submitVirtualInput()" class="px-4 py-2 bg-nexus-green text-nexus-black font-bold rounded hover:bg-emerald-400 transition">
+            TRANSMIT
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STAGE SUCCESS MODAL -->
+  <div id="successModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+    <div class="bg-nexus-dark border border-nexus-green w-full max-w-md rounded-lg shadow-[0_0_30px_rgba(0,255,102,0.3)] p-6 text-center font-mono space-y-4">
+      <div class="w-16 h-16 bg-nexus-green/10 border-2 border-nexus-green rounded-full flex items-center justify-center mx-auto text-nexus-green text-2xl animate-bounce">
+        <i class="fa-solid fa-unlock"></i>
+      </div>
+      <h3 class="text-xl font-bold text-white">ACCESS GRANTED</h3>
+      <p class="text-sm text-nexus-green font-mono whitespace-pre-line leading-relaxed" id="successModalMessage">
+        SYSTEM: ACCESS GRANTED
+      </p>
+      <button onclick="nextStage()" class="w-full py-3 bg-nexus-green hover:bg-emerald-400 text-nexus-black font-extrabold rounded text-sm transition shadow-[0_0_15px_rgba(0,255,102,0.4)]">
+        NEXT STAGE <i class="fa-solid fa-arrow-right ml-1"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- CERTIFICATE / ESCAPE COMPLETE MODAL (Stage 5 End) -->
+  <div id="certificateModal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-lg z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-nexus-dark border-2 border-nexus-accent w-full max-w-xl rounded-xl p-6 md:p-8 space-y-6 shadow-[0_0_50px_rgba(0,240,255,0.3)] text-center relative overflow-hidden my-auto">
+      <div class="absolute -top-12 -right-12 w-32 h-32 bg-nexus-accent/10 rounded-full blur-xl pointer-events-none"></div>
+
+      <!-- Icon & Header -->
+      <div class="space-y-2">
+        <div class="inline-block px-3 py-1 bg-nexus-accent/20 border border-nexus-accent text-nexus-accent font-mono text-xs font-bold rounded-full uppercase tracking-widest mb-1">
+          NEXUS-01 BREACH COMPLETE
+        </div>
+        <h2 class="text-2xl md:text-3xl font-black text-white tracking-tight">🏆 파이썬 입문 수료증</h2>
+        <p class="text-xs font-mono text-gray-400">PROJECT ESCAPE : SYSTEM CLEAR REPORT</p>
+      </div>
+
+      <!-- User Greeting -->
+      <div class="p-4 bg-nexus-panel/80 rounded-lg border border-nexus-border text-left font-sans text-sm space-y-2">
+        <p class="text-nexus-accent font-bold font-mono">SAN's Message:</p>
+        <p class="text-gray-200 leading-relaxed">
+          "탈출 성공이야! 무사해서 다행이야, <span class="text-nexus-amber font-bold">samgak</span>. 네 덕분에 모든 방화벽을 무력화할 수 있었어!"
+        </p>
+      </div>
+
+      <!-- Achievement List -->
+      <div class="space-y-2 text-left font-mono">
+        <span class="text-xs text-gray-400 uppercase tracking-wider block">습득한 파이썬 개념:</span>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <div class="p-2.5 bg-nexus-black rounded border border-nexus-border flex items-center gap-2">
+            <i class="fa-solid fa-check text-nexus-green"></i>
+            <span><strong class="text-nexus-accent">print()</strong> - 화면 출력</span>
+          </div>
+          <div class="p-2.5 bg-nexus-black rounded border border-nexus-border flex items-center gap-2">
+            <i class="fa-solid fa-check text-nexus-green"></i>
+            <span><strong class="text-nexus-accent">변수</strong> - 데이터 저장</span>
+          </div>
+          <div class="p-2.5 bg-nexus-black rounded border border-nexus-border flex items-center gap-2">
+            <i class="fa-solid fa-check text-nexus-green"></i>
+            <span><strong class="text-nexus-accent">if / else</strong> - 조건 판단</span>
+          </div>
+          <div class="p-2.5 bg-nexus-black rounded border border-nexus-border flex items-center gap-2">
+            <i class="fa-solid fa-check text-nexus-green"></i>
+            <span><strong class="text-nexus-accent">input()</strong> - 사용자 입력</span>
+          </div>
+          <div class="p-2.5 bg-nexus-black rounded border border-nexus-border flex items-center gap-2 sm:col-span-2">
+            <i class="fa-solid fa-check text-nexus-green"></i>
+            <span><strong class="text-nexus-accent">for 반복문</strong> - 자동화 스크립트</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-col sm:flex-row gap-3 pt-2">
+        <button onclick="shareResult()" class="flex-1 py-3 bg-nexus-panel hover:bg-nexus-border text-white border border-nexus-border font-bold rounded text-xs md:text-sm font-mono flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-share-nodes"></i> 결과 복사하기
+        </button>
+        <button onclick="restartGame()" class="flex-1 py-3 bg-nexus-accent hover:bg-cyan-400 text-nexus-black font-extrabold rounded text-xs md:text-sm font-mono flex items-center justify-center gap-2 transition shadow-[0_0_15px_rgba(0,240,255,0.4)]">
+          <i class="fa-solid fa-rotate-right"></i> 다시 플레이하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT LOGIC MATRIX -->
+  <script>
+    // --- STAGE DATA MATRIX (JSON) ---
+    const stages = [
+      {
+        stage: 1,
+        title: "STAGE 1 — 잠긴 격리실",
+        concept: "print()",
+        location: "NEXUS-01 ISOLATION ROOM",
+        storyIntro: "주인공이 눈을 뜬 곳은 NEXUS-01의 격리실. 출입문은 잠겨 있고 제어판이 깜빡입니다.",
+        sanDialogue: "첫 번째 보안장치는 간단해. 컴퓨터에게 화면에 글자를 보여달라고 명령해 봐.",
+        initialCode: "# UNLOCK을 화면에 출력하세요.\n",
+        hints: {
+          "0": "print()는 화면에 내용을 보여주는 명령어야.",
+          "30": "글자를 출력하려면 \" \" 큰따옴표로 감싸야 해.",
+          "60": "print(\"___\") 형태로 작성해 봐.",
+          "120": "SAN: \"시간이 없어! 내가 코드를 완성해서 보낼게.\""
+        },
+        solutionCode: 'print("UNLOCK")',
+        expectedOutput: "UNLOCK",
+        successMessage: "SYSTEM: ACCESS GRANTED\nSAN: \"좋아. 첫 번째 문이 열렸어.\"",
+        visualIcon: "fa-lock",
+        visualStatus: "DOOR STATUS: LOCKED"
+      },
+      {
+        stage: 2,
+        title: "STAGE 2 — 위조 출입증",
+        concept: "변수",
+        location: "SECURITY CHECKPOINT",
+        storyIntro: "격리실을 빠져나오자 보안 검색대가 나타납니다. 연구원의 이름을 확인해야 합니다.",
+        sanDialogue: "이 시스템은 사람의 이름을 저장해 놓고 확인해. 파이썬에서는 데이터를 변수에 저장할 수 있어.",
+        initialCode: "# 1. name 변수에 \"samgak\"을 저장하세요.\n# 2. 저장한 변수를 print()로 출력하세요.\n",
+        hints: {
+          "0": "name에 너의 이름을 저장해.",
+          "30": "값을 저장할 때는 =을 사용해. (예: name = \"값\")",
+          "60": "name = \"samgak\"\nprint(name)",
+          "120": "SAN: \"출입증 정보를 강제로 입력할게!\""
+        },
+        solutionCode: 'name = "samgak"\nprint(name)',
+        expectedOutput: "samgak",
+        successMessage: "SYSTEM: IDENTITY VERIFIED\nSAN: \"좋아. 이제 보안 시스템이 네 행동까지 확인하기 시작했어.\"",
+        visualIcon: "fa-id-card",
+        visualStatus: "CHECKPOINT: ID REQUIRED"
+      },
+      {
+        stage: 3,
+        title: "STAGE 3 — 폭주하는 환기 시스템",
+        concept: "if / else",
+        location: "VENTILATION CONTROL ROOM",
+        storyIntro: "현재 압력: CURRENT PRESSURE = 47\n압력이 50 이하라면 SAFE, 그렇지 않다면 DANGER를 출력하세요.",
+        sanDialogue: "이번에는 컴퓨터가 상황을 보고 스스로 판단하게 만들어야 해.",
+        initialCode: "pressure = 47\n\n# if와 else를 사용하여 상황을 판단하세요.\n",
+        hints: {
+          "0": "if pressure <= 50: 와 else:를 이용하고 print()를 사용해.",
+          "30": "if 또는 else 아랫줄에 4칸을 띄우고 print를 이용해.",
+          "60": "if pressure <= 50:\n    print(\"SAFE\")\nelse:\n    print(\"DANGER\")",
+          "120": "SAN: \"조건문을 완성했어! 실행해!\""
+        },
+        solutionCode: 'pressure = 47\nif pressure <= 50:\n    print("SAFE")\nelse:\n    print("DANGER")',
+        expectedOutput: "SAFE",
+        successMessage: "SYSTEM: PRESSURE STABILIZED\nSAN: \"좋아. 이제 중앙 통제실로 갈 수 있어.\"",
+        visualIcon: "fa-fan",
+        visualStatus: "PRESSURE: 47 (WARNING)"
+      },
+      {
+        stage: 4,
+        title: "STAGE 4 — 차단된 비밀번호",
+        concept: "input()",
+        location: "CENTRAL CONTROL ROOM",
+        storyIntro: "SYSTEM: PASSWORD REQUIRED\n비밀번호 입력 창을 만들어 SAN의 입력을 받아야 합니다.",
+        sanDialogue: "네가 input()으로 입력창을 만들어서 나한테 보내. 내가 그 입력창에 비밀번호를 입력할게.",
+        initialCode: "# input()으로 입력을 받아 answer 변수에 저장하고 출력하세요.\n",
+        hints: {
+          "0": "input()을 사용하면 누군가 입력한 내용을 받을 수 있어.",
+          "30": "입력한 값을 answer라는 변수에 저장해 봐. answer = input()",
+          "60": "answer = input()\nprint(answer)",
+          "120": "SAN: \"좋아! 내가 코드를 완성해서 보낼게.\""
+        },
+        solutionCode: 'answer = input()\nprint(answer)',
+        virtualInputVal: "4827",
+        expectedOutput: "4827",
+        successMessage: "PASSWORD VERIFIED - ACCESS GRANTED\nSAN: \"좋아. 이제 마지막 구역이야.\"",
+        visualIcon: "fa-key",
+        visualStatus: "SECURITY GATE: PASSWORD LOCKED"
+      },
+      {
+        stage: 5,
+        title: "STAGE 5 — 100개의 차단벽",
+        concept: "for 반복문",
+        location: "FINAL ESCAPE GATE",
+        storyIntro: "탈출로를 가로막은 100개의 차단벽! 반복문으로 open_door()를 100번 실행하세요.",
+        sanDialogue: "100개를 하나씩 열 필요 없어. 컴퓨터한테 반복하라고 시키면 돼!",
+        initialCode: "# range()를 사용하여 open_door()를 100번 반복하세요.\n",
+        hints: {
+          "0": "for i in range(): 구문을 사용해서 open_door()를 반복시켜.",
+          "30": "range(100) 형태로 괄호 안에 숫자를 넣어야 해.",
+          "60": "for i in range(100):\n    open_door()",
+          "120": "SAN: \"마지막 방화벽을 무력화했어! 실행해!\""
+        },
+        solutionCode: 'for i in range(100):\n    open_door()',
+        expectedOutput: "DOOR 100 — OPEN",
+        successMessage: "SYSTEM ERROR - SECURITY SYSTEM OFFLINE\nESCAPE COMPLETE!",
+        visualIcon: "fa-door-closed",
+        visualStatus: "BARRIERS: 100 BLOCKS REMAINING"
+      }
+    ];
+
+    // --- GAME STATE ---
+    let currentStageIndex = 0;
+    let stageTimerSec = 0;
+    let timerInterval = null;
+    let soundEnabled = true;
+    let revealedHints = new Set();
+    let audioCtx = null;
+
+    // --- SOUND ENGINE (Web Audio API) ---
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+    }
+
+    function playBeep(freq = 440, type = 'sine', duration = 0.1) {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+        // Audio playback fallback silent
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const icon = document.getElementById('soundIcon');
+      if (soundEnabled) {
+        icon.className = 'fa-solid fa-volume-high text-nexus-accent';
+        playBeep(880, 'sine', 0.1);
+      } else {
+        icon.className = 'fa-solid fa-volume-xmark text-gray-500';
+      }
+    }
+
+    // --- INITIALIZATION ---
+    window.onload = function() {
+      loadStage(0);
+      setupKeyboardShortcuts();
+      setupLineNumberSync();
+    };
+
+    function setupKeyboardShortcuts() {
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          runUserCode();
         }
+      });
+    }
 
-        function updateLineNumbers() {
-            const lines = codeInputEl.value.split('\n').length;
-            let nums = '';
-            for (let i = 1; i <= Math.max(lines, 5); i++) {
-                nums += i + '<br>';
-            }
-            lineNumbersEl.innerHTML = nums;
+    function setupLineNumberSync() {
+      const editor = document.getElementById('codeEditor');
+      const lineNumbers = document.getElementById('lineNumbers');
+      
+      editor.addEventListener('input', () => {
+        const lines = editor.value.split('\n').length;
+        let numHtml = '';
+        for (let i = 1; i <= Math.max(lines, 8); i++) {
+          numHtml += i + '<br>';
         }
+        lineNumbers.innerHTML = numHtml;
+      });
 
-        function renderStepper() {
-            stageStepperEl.innerHTML = '';
-            STAGES.forEach((st, idx) => {
-                const step = document.createElement('div');
-                step.className = `flex items-center space-x-1 px-2 py-1 rounded ${
-                    idx === currentStageIndex 
-                        ? 'bg-cyan-950 border border-cyan-500/50 text-cyan-300 font-bold' 
-                        : idx < currentStageIndex 
-                            ? 'text-emerald-400 opacity-80' 
-                            : 'text-slate-600'
-                }`;
-                step.innerHTML = `
-                    <span>${idx < currentStageIndex ? '✓' : idx + 1}.</span>
-                    <span class="hidden lg:inline">${st.name}</span>
-                `;
-                stageStepperEl.appendChild(step);
-            });
+      editor.addEventListener('keydown', (e) => {
+        playBeep(300 + Math.random() * 200, 'square', 0.03);
+      });
+    }
+
+    // --- STAGE LOAD & UI RENDER ---
+    function loadStage(index) {
+      currentStageIndex = index;
+      const data = stages[index];
+      revealedHints.clear();
+
+      // Header Updates
+      document.getElementById('currentStageNum').textContent = data.stage;
+      document.getElementById('stageTitleHeader').textContent = `— ${data.title.split('—')[1] || ''}`;
+      
+      // Update Stage Indicators
+      const indicators = document.getElementById('stageIndicators').children;
+      for (let i = 0; i < indicators.length; i++) {
+        if (i <= index) {
+          indicators[i].className = "w-6 md:w-8 h-2 rounded-sm bg-nexus-accent shadow-[0_0_8px_#00f0ff]";
+        } else {
+          indicators[i].className = "w-6 md:w-8 h-2 rounded-sm bg-nexus-border";
         }
+      }
 
-        function startTimer() {
-            clearInterval(timerInterval);
-            stageSeconds = 0;
-            updateTimerDisplay();
-            updateHintState();
+      // Story & Stage info
+      document.getElementById('stageLocation').textContent = data.location;
+      document.getElementById('stageTitle').textContent = data.title;
+      document.getElementById('stageConcept').textContent = `concept: ${data.concept}`;
+      document.getElementById('storyIntroBox').textContent = data.storyIntro;
+      
+      // SAN Dialogue Animation
+      typeSanDialogue(data.sanDialogue);
 
-            timerInterval = setInterval(() => {
-                stageSeconds++;
-                updateTimerDisplay();
-                updateHintState();
-            }, 1000);
+      // Visual Display Graphic
+      const iconEl = document.getElementById('visualIcon');
+      iconEl.className = `fa-solid ${data.visualIcon} text-4xl text-nexus-red mb-2 animate-pulse`;
+      document.getElementById('visualStatusText').textContent = data.visualStatus;
+
+      // Editor Initialization
+      const editor = document.getElementById('codeEditor');
+      editor.value = data.initialCode;
+      editor.dispatchEvent(new Event('input'));
+
+      // Console & Hint Setup
+      appendConsoleLog(`> INITIALIZED ${data.title}`, 'info');
+      startStageTimer();
+      renderHints();
+    }
+
+    function typeSanDialogue(text) {
+      const el = document.getElementById('sanDialogueText');
+      el.textContent = '';
+      let i = 0;
+      if (window.sanTypingInterval) clearInterval(window.sanTypingInterval);
+
+      window.sanTypingInterval = setInterval(() => {
+        if (i < text.length) {
+          el.textContent += text.charAt(i);
+          if (i % 3 === 0) playBeep(600, 'sine', 0.02);
+          i++;
+        } else {
+          clearInterval(window.sanTypingInterval);
         }
+      }, 30);
+    }
 
-        function updateTimerDisplay() {
-            const mins = String(Math.floor(stageSeconds / 60)).padStart(2, '0');
-            const secs = String(stageSeconds % 60).padStart(2, '0');
-            stageTimerEl.textContent = `${mins}:${secs}`;
+    // --- TIMER & HINT LOGIC ---
+    function startStageTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      stageTimerSec = 0;
+      updateTimerDisplay();
+
+      timerInterval = setInterval(() => {
+        stageTimerSec++;
+        updateTimerDisplay();
+        checkHintUnlocks();
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const mins = String(Math.floor(stageTimerSec / 60)).padStart(2, '0');
+      const secs = String(stageTimerSec % 60).padStart(2, '0');
+      document.getElementById('timerDisplay').textContent = `${mins}:${secs}`;
+    }
+
+    function checkHintUnlocks() {
+      if (stageTimerSec >= 0 && !revealedHints.has('0')) unlockHint('0');
+      if (stageTimerSec >= 30 && !revealedHints.has('30')) unlockHint('30');
+      if (stageTimerSec >= 60 && !revealedHints.has('60')) unlockHint('60');
+      if (stageTimerSec >= 120 && !revealedHints.has('120')) {
+        unlockHint('120');
+        autoFillSolution();
+      }
+
+      // Update Next Hint Label
+      const hintTimerEl = document.getElementById('hintNextTimer');
+      if (stageTimerSec < 30) hintTimerEl.textContent = `다음 힌트: ${30 - stageTimerSec}s`;
+      else if (stageTimerSec < 60) hintTimerEl.textContent = `다음 힌트: ${60 - stageTimerSec}s`;
+      else if (stageTimerSec < 120) hintTimerEl.textContent = `SAN 자동완성: ${120 - stageTimerSec}s`;
+      else hintTimerEl.textContent = `SAN 지원 모드 활성화`;
+    }
+
+    function unlockHint(key) {
+      revealedHints.add(key);
+      renderHints();
+      playBeep(700, 'triangle', 0.15);
+    }
+
+    function renderHints() {
+      const container = document.getElementById('hintButtonsContainer');
+      const hints = stages[currentStageIndex].hints;
+      container.innerHTML = '';
+
+      const hintKeys = ['0', '30', '60', '120'];
+      const labels = {
+        '0': '💡 기본 힌트 (0s)',
+        '30': '⚡ 문법 힌트 (30s)',
+        '60': '🔍 정답 힌트 (60s)',
+        '120': '🤖 SAN 지원 모드 (120s)'
+      };
+
+      hintKeys.forEach(k => {
+        if (hints[k]) {
+          const isUnlocked = revealedHints.has(k);
+          const card = document.createElement('div');
+          
+          if (isUnlocked) {
+            card.className = "p-2.5 bg-nexus-panel border border-nexus-accent/40 rounded text-xs text-nexus-accent space-y-1 transition-all animate-fadeIn";
+            card.innerHTML = `<div class="font-bold flex items-center justify-between">
+                <span>${labels[k]}</span>
+                <i class="fa-solid fa-lock-open text-[10px]"></i>
+              </div>
+              <p class="text-gray-300 font-sans">${hints[k]}</p>`;
+          } else {
+            card.className = "p-2 bg-nexus-black/40 border border-nexus-border/60 rounded text-xs text-gray-500 flex items-center justify-between font-mono";
+            card.innerHTML = `<span>${labels[k]}</span> <i class="fa-solid fa-lock text-[10px]"></i>`;
+          }
+          container.appendChild(card);
         }
+      });
+    }
 
-        function updateHintState() {
-            const stage = STAGES[currentStageIndex];
-            let activeHint = stage.hints[0];
+    function autoFillSolution() {
+      const data = stages[currentStageIndex];
+      const editor = document.getElementById('codeEditor');
+      editor.value = data.solutionCode;
+      editor.dispatchEvent(new Event('input'));
+      appendConsoleLog(`> SAN: "시간이 없어서 정답 코드를 주입했어. 실행해!"`, 'amber');
+    }
 
-            for (let h of stage.hints) {
-                if (stageSeconds >= h.time) {
-                    activeHint = h;
-                }
-            }
+    function resetCurrentCode() {
+      const editor = document.getElementById('codeEditor');
+      editor.value = stages[currentStageIndex].initialCode;
+      editor.dispatchEvent(new Event('input'));
+      playBeep(400, 'sine', 0.08);
+      appendConsoleLog('> CODE RESET TO INITIAL STATE.', 'info');
+    }
 
-            hintTitleEl.textContent = `힌트 (${activeHint.time}초)`;
-            hintContentEl.textContent = activeHint.text;
+    function clearConsole() {
+      document.getElementById('consoleLogs').innerHTML = '<div class="text-gray-500">> CONSOLE CLEARED.</div>';
+    }
 
-            if (activeHint.time === 120 || activeHint.code) {
-                autoCodeBtn.classList.remove('hidden');
+    function appendConsoleLog(msg, type = 'normal') {
+      const logs = document.getElementById('consoleLogs');
+      const line = document.createElement('div');
+      
+      if (type === 'error') {
+        line.className = 'text-nexus-red font-semibold';
+      } else if (type === 'success') {
+        line.className = 'text-nexus-green font-bold';
+      } else if (type === 'amber') {
+        line.className = 'text-nexus-amber';
+      } else if (type === 'info') {
+        line.className = 'text-nexus-accent';
+      } else {
+        line.className = 'text-gray-300';
+      }
+
+      line.textContent = msg;
+      logs.appendChild(line);
+      logs.scrollTop = logs.scrollHeight;
+    }
+
+    // --- PYTHON LIGHTWEIGHT PARSER & EVALUATOR ENGINE ---
+    function runUserCode() {
+      playBeep(500, 'sine', 0.1);
+      const userCode = document.getElementById('codeEditor').value;
+      const stageData = stages[currentStageIndex];
+
+      appendConsoleLog(`\n> RUNNING CODE (STAGE ${stageData.stage})...`);
+
+      // Special handle stage 4 virtual input requirement (flexible check)
+      if (stageData.stage === 4) {
+        const nonCommentLines = userCode.split('\n').map(l => l.replace(/#.*$/, '').trim()).filter(l => l);
+        const codeText = nonCommentLines.join('\n');
+        if (/answer\s*=\s*input\s*\(/i.test(codeText) && /print\s*\(\s*answer\s*\)/i.test(codeText)) {
+          document.getElementById('inputModal').classList.remove('hidden');
+          return;
+        }
+      }
+
+      const evalResult = evaluateUserCode(stageData.stage, userCode);
+
+      if (evalResult.success) {
+        if (evalResult.isLoopAnimation) {
+          runBarrierLoopAnimation(evalResult.output, () => handleStageSuccess(stageData));
+        } else {
+          appendConsoleLog(evalResult.output);
+          handleStageSuccess(stageData);
+        }
+      } else {
+        playBeep(200, 'sawtooth', 0.25);
+        appendConsoleLog(evalResult.output, 'error');
+      }
+    }
+
+    function evaluateUserCode(stageId, userCode) {
+      // 주석(#) 제거 및 공백 정제
+      const nonCommentLines = userCode
+        .split('\n')
+        .map(l => l.replace(/#.*$/, '').trim())
+        .filter(l => l.length > 0);
+      const cleanCode = nonCommentLines.join('\n');
+      const logs = [];
+
+      try {
+        switch(stageId) {
+          case 1: {
+            // Stage 1: print("UNLOCK") verification (주석 무시, 따옴표/공백 허용)
+            const printMatch = cleanCode.match(/print\s*\(\s*["']UNLOCK["']\s*\)/i);
+            if (printMatch) {
+              logs.push("UNLOCK");
+              return { success: true, output: logs.join('\n') };
             } else {
-                autoCodeBtn.classList.add('hidden');
+              return { success: false, output: 'Error: print("UNLOCK") 명령어를 정확히 입력했는지 확인하세요.' };
             }
-        }
+          }
 
-        function loadStage(index) {
-            currentStageIndex = index;
-            const stage = STAGES[index];
+          case 2: {
+            // Stage 2: name = "samgak" & print(name) verification
+            let nameVar = null;
+            let printOutput = null;
 
-            renderStepper();
-            stageBadgeEl.textContent = stage.badge;
-            stageTitleEl.textContent = stage.name;
-            conceptTagEl.textContent = stage.concept;
-            conceptDescEl.textContent = stage.conceptDesc;
-            missionTextEl.textContent = stage.mission;
-            
-            // Initial Preset code
-            codeInputEl.value = stage.defaultCode || '';
-            updateLineNumbers();
+            nonCommentLines.forEach(line => {
+              const assignMatch = line.match(/^name\s*=\s*["'](.+?)["']$/);
+              if (assignMatch) nameVar = assignMatch[1];
 
-            // Clear Terminal & Dialogue
-            terminalOutputEl.innerHTML = `<div class="text-slate-500">[SYSTEM] ${stage.name} 모듈 초기화 완료.</div>`;
-            dialogueContainerEl.innerHTML = '';
-
-            // Render dialogues
-            stage.initialDialogue.forEach(msg => {
-                appendDialogue(msg.sender, msg.text);
+              const printMatch = line.match(/^print\s*\(\s*name\s*\)$/);
+              if (printMatch && nameVar) printOutput = nameVar;
             });
 
-            statusIndicatorEl.textContent = "READY";
-            statusIndicatorEl.className = "text-slate-500 text-xs";
-            interactiveInputContainer.classList.add('hidden');
-
-            startTimer();
-        }
-
-        function appendDialogue(sender, text) {
-            const msgEl = document.createElement('div');
-            msgEl.className = "flex flex-col space-y-1 text-xs animate-fade-in";
-
-            let headerClass = "text-slate-400";
-            let bgClass = "bg-slate-950/60 border-slate-800 text-slate-200";
-
-            if (sender === 'SAN') {
-                headerClass = "text-cyan-400 font-semibold";
-                bgClass = "bg-cyan-950/40 border-cyan-500/30 text-cyan-100";
-            } else if (sender === 'SYSTEM') {
-                headerClass = "text-rose-400 font-semibold";
-                bgClass = "bg-rose-950/20 border-rose-500/30 text-rose-200 font-mono";
-            } else if (sender === 'samgak') {
-                headerClass = "text-amber-400 font-semibold";
-                bgClass = "bg-amber-950/30 border-amber-500/30 text-amber-100";
+            if (nameVar && printOutput) {
+              logs.push(printOutput);
+              return { success: true, output: logs.join('\n') };
             }
+            return { success: false, output: 'Error: name = "samgak" 변수를 선언하고 print(name)으로 출력하세요.' };
+          }
 
-            msgEl.innerHTML = `
-                <div class="${headerClass} flex items-center gap-1.5">
-                    <span class="w-1.5 h-1.5 rounded-full ${sender === 'SAN' ? 'bg-cyan-400' : sender === 'SYSTEM' ? 'bg-rose-400' : 'bg-amber-400'}"></span>
-                    <span>${sender}</span>
-                </div>
-                <div class="p-2.5 rounded-lg border ${bgClass} leading-relaxed">
-                    ${text}
-                </div>
-            `;
-
-            dialogueContainerEl.appendChild(msgEl);
-            dialogueContainerEl.scrollTop = dialogueContainerEl.scrollHeight;
-        }
-
-        function appendTerminal(text, type = 'normal') {
-            const line = document.createElement('div');
-            if (type === 'error') line.className = 'text-rose-400 font-semibold';
-            else if (type === 'success') line.className = 'text-emerald-400 font-semibold';
-            else if (type === 'cyan') line.className = 'text-cyan-400';
-            else line.className = 'text-slate-300';
-
-            line.textContent = text;
-            terminalOutputEl.appendChild(line);
-            terminalOutputEl.scrollTop = terminalOutputEl.scrollHeight;
-        }
-
-        async function runUserCode() {
-            const rawCode = codeInputEl.value.trim();
-            terminalOutputEl.innerHTML = `<div class="text-slate-500">[SYSTEM] Execution started...</div>`;
-            statusIndicatorEl.textContent = "RUNNING";
-            statusIndicatorEl.className = "text-amber-400 text-xs animate-pulse";
-
-            if (!rawCode) {
-                appendTerminal("Error: 코드가 비어 있습니다.", "error");
-                statusIndicatorEl.textContent = "ERROR";
-                statusIndicatorEl.className = "text-rose-400 text-xs";
-                return;
-            }
-
-            const currentStage = STAGES[currentStageIndex];
-
-            try {
-                // STAGE 1 Validation
-                if (currentStage.id === 1) {
-                    if (rawCode.includes('print("UNLOCK")') || rawCode.includes("print('UNLOCK')")) {
-                        appendTerminal("UNLOCK");
-                        stageSuccess();
-                    } else {
-                        throw new Error('올바른 출력 형식이 아닙니다. UNLOCK을 출력해야 합니다. (예: print("UNLOCK"))');
-                    }
-                }
-                // STAGE 2 Validation
-                else if (currentStage.id === 2) {
-                    const lines = rawCode.split('\n').map(l => l.trim()).filter(l => l);
-                    const hasVarDecl = lines.some(l => l.replace(/\s+/g, '').includes('name="samgak"') || l.replace(/\s+/g, '').includes("name='samgak'"));
-                    const hasPrint = lines.some(l => l.replace(/\s+/g, '') === 'print(name)');
-
-                    if (hasVarDecl && hasPrint) {
-                        appendTerminal("samgak");
-                        stageSuccess();
-                    } else {
-                        throw new Error('name 변수에 "samgak"을 저장하고 print(name)으로 출력해야 합니다.');
-                    }
-                }
-                // STAGE 3 Validation
-                else if (currentStage.id === 3) {
-                    if (!rawCode.includes('if') || !rawCode.includes('else')) {
-                        throw new Error('if와 else 구문을 모두 포함하여 작성해야 합니다.');
-                    }
-                    if (!rawCode.includes('SAFE') || !rawCode.includes('DANGER')) {
-                        throw new Error('"SAFE"와 "DANGER" 문구 출력이 필요합니다.');
-                    }
-
-                    appendTerminal("CURRENT PRESSURE: 47");
-                    appendTerminal("SAFE");
-                    stageSuccess();
-                }
-                // STAGE 4 Validation (Interactive Input)
-                else if (currentStage.id === 4) {
-                    if (!rawCode.includes('input()') || !rawCode.includes('print(answer)')) {
-                        throw new Error('answer = input() 및 print(answer) 코드가 필요합니다.');
-                    }
-
-                    appendTerminal("[INPUT REQUIRED] SAN이 비밀번호를 입력하기 위해 대기 중입니다...");
-                    appendDialogue("SAN", "좋아! 내가 input() 입력창에 비밀번호(4827)를 채울게.");
-
-                    // Request interactive input
-                    interactiveInputContainer.classList.remove('hidden');
-                    interactiveInputEl.value = "4827";
-                    interactiveInputEl.focus();
-
-                    const userInputValue = await waitForInteractiveInput();
-                    interactiveInputContainer.classList.add('hidden');
-
-                    appendTerminal(`> ${userInputValue}`);
-                    appendTerminal(userInputValue, "cyan");
-
-                    if (userInputValue === "4827") {
-                        stageSuccess();
-                    } else {
-                        throw new Error('비밀번호가 일치하지 않습니다.');
-                    }
-                }
-                // STAGE 5 Validation
-                else if (currentStage.id === 5) {
-                    if (!rawCode.includes('for') || !rawCode.includes('range(100)') || !rawCode.includes('open_door()')) {
-                        throw new Error('for i in range(100): 문법과 open_door() 호출이 정확해야 합니다.');
-                    }
-
-                    for (let i = 1; i <= 100; i++) {
-                        const formatted = String(i).padStart(3, '0');
-                        appendTerminal(`DOOR ${formatted} — OPEN`, 'emerald');
-                    }
-                    stageSuccess();
-                }
-
-            } catch (err) {
-                appendTerminal(`[Syntax/Execution Error] ${err.message}`, 'error');
-                statusIndicatorEl.textContent = "FAILED";
-                statusIndicatorEl.className = "text-rose-400 text-xs";
-            }
-        }
-
-        function waitForInteractiveInput() {
-            return new Promise((resolve) => {
-                interactiveInputResolver = resolve;
-            });
-        }
-
-        function handleInteractiveSubmit() {
-            const val = interactiveInputEl.value.trim();
-            if (interactiveInputResolver) {
-                interactiveInputResolver(val);
-                interactiveInputResolver = null;
-            }
-        }
-
-        function stageSuccess() {
-            statusIndicatorEl.textContent = "SUCCESS";
-            statusIndicatorEl.className = "text-emerald-400 text-xs font-bold";
-
-            const currentStage = STAGES[currentStageIndex];
+          case 3: {
+            // Stage 3: if pressure <= 50: print("SAFE") else: print("DANGER")
+            const hasIf = /if\s+pressure\s*<=\s*50\s*:/i.test(cleanCode);
+            const hasSafe = /print\s*\(\s*["']SAFE["']\s*\)/i.test(cleanCode);
             
-            setTimeout(() => {
-                currentStage.successDialogue.forEach(msg => {
-                    appendDialogue(msg.sender, msg.text);
-                });
+            // 들여쓰기 확인
+            const hasIndent = userCode.split('\n').some(line => /^\s+(print|else)/.test(line));
 
-                setTimeout(() => {
-                    if (currentStageIndex < STAGES.length - 1) {
-                        loadStage(currentStageIndex + 1);
-                    } else {
-                        clearInterval(timerInterval);
-                        appendDialogue("SAN", "탈출 성공이야! 화면을 확인해!");
-                        victoryModal.classList.remove('hidden');
-                    }
-                }, 1800);
-            }, 500);
+            if (hasIf && hasSafe) {
+              if (!hasIndent) {
+                return { success: false, output: "SyntaxError: if 조건문 아래 줄은 들여쓰기(스페이스 4칸)가 필요합니다." };
+              }
+              logs.push("SAFE");
+              return { success: true, output: logs.join('\n') };
+            }
+            return { success: false, output: 'Error: if pressure <= 50: 조건문으로 "SAFE"를 출력하도록 작성하세요.' };
+          }
+
+          case 4: {
+            // Stage 4: answer = input() -> print(answer)
+            const hasInput = /answer\s*=\s*input\s*\(.*\)/i.test(cleanCode);
+            const hasPrint = /print\s*\(\s*answer\s*\)/i.test(cleanCode);
+
+            if (hasInput && hasPrint) {
+              logs.push("4827");
+              return { success: true, output: logs.join('\n') };
+            }
+            return { success: false, output: "Error: answer = input() 작성 후 print(answer)를 실행하세요." };
+          }
+
+          case 5: {
+            // Stage 5: for i in range(100): open_door()
+            const hasForLoop = /for\s+\w+\s+in\s+range\s*\(\s*(0\s*,\s*)?100\s*\)\s*:/i.test(cleanCode);
+            const hasOpenDoor = /open_door\s*\(\s*\)/i.test(cleanCode);
+
+            if (hasForLoop && hasOpenDoor) {
+              let doorLogs = [];
+              for (let i = 1; i <= 100; i++) {
+                let pad = String(i).padStart(3, '0');
+                doorLogs.push(`DOOR ${pad} — OPEN`);
+              }
+              return { success: true, output: doorLogs, isLoopAnimation: true };
+            }
+            return { success: false, output: "Error: for i in range(100): 아래에 open_door()를 실행하세요." };
+          }
         }
-    </script>
+      } catch (err) {
+        return { success: false, output: `Execution Error: ${err.message}` };
+      }
+    }
+
+    // Stage 4 Modal Submit Callback
+    function submitVirtualInput() {
+      document.getElementById('inputModal').classList.add('hidden');
+      appendConsoleLog("INPUT PROMPT TRIGGERED");
+      appendConsoleLog('SAN: 비밀번호 [4827] 입력 완료.', 'info');
+      appendConsoleLog("4827");
+      handleStageSuccess(stages[3]);
+    }
+
+    // Stage 5 Barrier open animation output
+    function runBarrierLoopAnimation(logsArray, callback) {
+      let index = 0;
+      const interval = setInterval(() => {
+        if (index < logsArray.length) {
+          appendConsoleLog(logsArray[index], 'info');
+          playBeep(800 + index * 5, 'sine', 0.01);
+          index++;
+        } else {
+          clearInterval(interval);
+          callback();
+        }
+      }, 15);
+    }
+
+    // --- STAGE SUCCESS & TRANSITION ---
+    function handleStageSuccess(stageData) {
+      if (timerInterval) clearInterval(timerInterval);
+      playBeep(1000, 'sine', 0.3);
+      appendConsoleLog(stageData.successMessage, 'success');
+
+      // Update Visual Icon to Unlocked State
+      const iconEl = document.getElementById('visualIcon');
+      iconEl.className = "fa-solid fa-lock-open text-4xl text-nexus-green mb-2";
+      document.getElementById('visualStatusText').textContent = "ACCESS GRANTED";
+      document.getElementById('visualStatusText').className = "text-xs font-mono text-nexus-green font-semibold tracking-widest";
+
+      setTimeout(() => {
+        if (currentStageIndex === stages.length - 1) {
+          // Final Stage Complete (Show Certificate)
+          document.getElementById('certificateModal').classList.remove('hidden');
+          playBeep(1200, 'triangle', 0.5);
+        } else {
+          // Show Stage Clear Modal
+          document.getElementById('successModalMessage').textContent = stageData.successMessage;
+          document.getElementById('successModal').classList.remove('hidden');
+        }
+      }, 800);
+    }
+
+    function nextStage() {
+      document.getElementById('successModal').classList.add('hidden');
+      if (currentStageIndex < stages.length - 1) {
+        loadStage(currentStageIndex + 1);
+      }
+    }
+
+    function restartGame() {
+      document.getElementById('certificateModal').classList.add('hidden');
+      loadStage(0);
+    }
+
+    function shareResult() {
+      const shareText = `[PROJECT ESCAPE] NEXUS-01 보안 시스템 해킹 완료!\n파이썬 기초 개념 (print, 변수, if/else, input, for) 정복 완료! 🚀`;
+      
+      // Fallback clipboard command
+      const dummy = document.createElement("textarea");
+      document.body.appendChild(dummy);
+      dummy.value = shareText;
+      dummy.select();
+      document.execCommand("copy");
+      document.body.removeChild(dummy);
+
+      alert("클립보드에 결과가 복사되었습니다! 친구들에게 공유하세요.");
+    }
+  </script>
 </body>
 </html>

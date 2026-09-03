@@ -3,1962 +3,1216 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>ARK: Dinosaur Survival 3D</title>
+    <title>3D ARK: Survival Island</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Three.js 3D Engine -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
-    
     <style>
-        * {
-            user-select: none;
-            -webkit-user-select: none;
-            touch-action: manipulation;
-        }
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+KR:wght@300;500;700&display=swap');
+        
         body {
             margin: 0;
             overflow: hidden;
-            font-family: 'Rajdhani', 'Noto Sans KR', sans-serif;
-            background-color: #030712;
+            font-family: 'Noto Sans KR', sans-serif;
+            user-select: none;
+            background-color: #080c14;
             color: #fff;
         }
-        #game-canvas {
-            width: 100vw;
-            height: 100vh;
-            display: block;
+
+        .font-tech {
+            font-family: 'Orbitron', sans-serif;
         }
-        .ark-glass {
-            background: rgba(8, 20, 36, 0.85);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(0, 240, 255, 0.3);
-            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.6), inset 0 0 15px rgba(0, 240, 255, 0.12);
+
+        .glass-panel {
+            background: rgba(10, 20, 32, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(0, 240, 255, 0.25);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.6);
         }
-        .ark-glow-text {
-            text-shadow: 0 0 12px rgba(0, 240, 255, 0.9);
-        }
-        .ark-btn {
-            background: linear-gradient(135deg, rgba(0, 180, 216, 0.4), rgba(3, 4, 94, 0.7));
-            border: 1px solid rgba(0, 240, 255, 0.4);
+
+        .glass-btn {
+            background: linear-gradient(135deg, rgba(0, 240, 255, 0.2) 0%, rgba(0, 120, 255, 0.4) 100%);
+            border: 1px solid rgba(0, 240, 255, 0.5);
             transition: all 0.2s ease;
         }
-        .ark-btn:hover {
-            background: linear-gradient(135deg, rgba(0, 240, 255, 0.8), rgba(0, 119, 182, 0.9));
-            border-color: #00f0ff;
-            box-shadow: 0 0 15px rgba(0, 240, 255, 0.6);
+        .glass-btn:hover {
+            background: linear-gradient(135deg, rgba(0, 240, 255, 0.4) 0%, rgba(0, 180, 255, 0.6) 100%);
+            border-color: rgba(0, 240, 255, 0.9);
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.5);
         }
-        .stat-bar-fill {
-            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .inv-slot {
-            width: 60px;
-            height: 60px;
-            background: rgba(12, 25, 42, 0.85);
-            border: 1px solid rgba(0, 200, 255, 0.25);
-            position: relative;
-            transition: all 0.15s ease;
-        }
-        .inv-slot.active {
-            border-color: #00f0ff;
-            box-shadow: 0 0 12px #00f0ff, inset 0 0 8px rgba(0, 240, 255, 0.4);
-        }
-        .crosshair {
+
+        #crosshair {
             position: absolute;
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
             pointer-events: none;
         }
-        .float-text {
-            position: absolute;
-            font-weight: 800;
-            pointer-events: none;
-            animation: floatUp 1.2s forwards ease-out;
-            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+
+        ::-webkit-scrollbar {
+            width: 6px;
         }
-        @keyframes floatUp {
-            0% { opacity: 1; transform: translateY(0) scale(1); }
-            100% { opacity: 0; transform: translateY(-45px) scale(1.25); }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.3);
         }
-        .touch-btn {
-            background: rgba(0, 15, 30, 0.6);
-            border: 2px solid rgba(0, 240, 255, 0.6);
-            backdrop-filter: blur(4px);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #fff;
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0,240,255,0.4);
+            border-radius: 3px;
         }
-        #water-overlay {
-            position: absolute;
-            inset: 0;
-            background: radial-gradient(circle, rgba(0, 140, 200, 0.35) 0%, rgba(0, 45, 90, 0.75) 100%);
-            backdrop-filter: blur(3px);
-            pointer-events: none;
-            display: none;
-            z-index: 5;
+
+        .toast {
+            animation: slideIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards, fadeOut 0.5s ease 2.5s forwards;
+        }
+        @keyframes slideIn {
+            from { transform: translateY(-20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
         }
     </style>
 </head>
-<body class="relative min-h-screen overflow-hidden select-none">
+<body>
+    <!-- Game Canvas container -->
+    <div id="canvas-container" class="w-full h-screen absolute inset-0"></div>
 
-    <!-- Underwater View FX -->
-    <div id="water-overlay"></div>
-
-    <!-- 3D Canvas -->
-    <canvas id="game-canvas"></canvas>
-
-    <!-- Center Crosshair -->
-    <div class="crosshair z-10 flex items-center justify-center">
-        <div class="w-2.5 h-2.5 bg-cyan-400 rounded-full opacity-90 border border-black shadow-[0_0_8px_#00f0ff]"></div>
-        <div class="absolute w-7 h-0.5 bg-cyan-400/50"></div>
-        <div class="absolute h-7 w-0.5 bg-cyan-400/50"></div>
+    <!-- Crosshair -->
+    <div id="crosshair" class="z-10 flex items-center justify-center">
+        <div class="w-2.5 h-2.5 bg-cyan-400 rounded-full opacity-90 shadow-[0_0_10px_#00f0ff]"></div>
     </div>
 
-    <!-- Notification Container -->
-    <div id="notifications" class="absolute top-20 right-6 z-20 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
-
-    <!-- Top Bar: Time, Weather, Biome, Level -->
-    <div class="absolute top-4 left-6 z-20 flex flex-wrap items-center gap-3 pointer-events-none">
-        <div class="ark-glass px-4 py-2 rounded-xl flex items-center gap-3">
-            <i class="fa-solid fa-sun text-amber-400 text-xl" id="time-icon"></i>
-            <div>
-                <div class="text-[10px] text-cyan-300 font-bold uppercase tracking-wider">환경 상태</div>
-                <div class="text-sm font-bold text-white" id="time-display">12:00 PM (온화함)</div>
-            </div>
-        </div>
-        <div class="ark-glass px-4 py-2 rounded-xl flex items-center gap-3">
-            <i class="fa-solid fa-gem text-cyan-400 text-xl"></i>
-            <div>
-                <div class="text-[10px] text-cyan-300 font-bold uppercase tracking-wider">생존자 등급</div>
-                <div class="text-sm font-bold text-white" id="player-lvl-display">Lv.1 아일랜드 탐험가</div>
-            </div>
-        </div>
-        <div id="build-mode-indicator" class="ark-glass px-4 py-2 rounded-xl border-amber-400 text-amber-300 font-bold text-xs hidden">
-            <i class="fa-solid fa-hammer mr-1"></i> 건축 설치 모드 (클릭하여 배치 / [B] 취소)
-        </div>
-    </div>
-
-    <!-- Right Controls Header -->
-    <div class="absolute top-4 right-6 z-20 flex gap-2">
-        <button id="btn-toggle-time" class="ark-glass ark-btn px-4 py-2 rounded-xl font-bold text-amber-300 text-sm flex items-center gap-2">
-            <i class="fa-solid fa-sun"></i> 항상 낮 [L]
-        </button>
-        <button id="btn-toggle-inv" class="ark-glass ark-btn px-4 py-2 rounded-xl font-bold text-cyan-300 text-sm flex items-center gap-2">
-            <i class="fa-solid fa-box-open"></i> 인벤토리 [I]
-        </button>
-        <button id="btn-toggle-craft" class="ark-glass ark-btn px-4 py-2 rounded-xl font-bold text-cyan-300 text-sm flex items-center gap-2">
-            <i class="fa-solid fa-screwdriver-wrench"></i> 제작 [V]
-        </button>
-    </div>
-
-    <!-- Bottom Right Vitals HUD -->
-    <div class="absolute bottom-6 right-6 z-20 flex flex-col gap-2 w-60">
-        <!-- HP -->
-        <div class="ark-glass p-2 rounded-xl">
-            <div class="flex justify-between text-xs font-bold mb-1">
-                <span class="text-red-400"><i class="fa-solid fa-heart mr-1"></i> 체력</span>
-                <span id="hp-text" class="text-white">100 / 100</span>
-            </div>
-            <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-red-900">
-                <div id="hp-bar" class="stat-bar-fill h-full bg-gradient-to-r from-red-600 to-rose-400 w-full"></div>
-            </div>
-        </div>
-        <!-- Oxygen -->
-        <div class="ark-glass p-2 rounded-xl">
-            <div class="flex justify-between text-xs font-bold mb-1">
-                <span class="text-teal-300"><i class="fa-solid fa-lungs mr-1"></i> 산소 (숨 참기)</span>
-                <span id="oxygen-text" class="text-white">100 / 100</span>
-            </div>
-            <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-teal-900">
-                <div id="oxygen-bar" class="stat-bar-fill h-full bg-gradient-to-r from-teal-500 to-cyan-300 w-full"></div>
-            </div>
-        </div>
-        <!-- Stamina -->
-        <div class="ark-glass p-2 rounded-xl">
-            <div class="flex justify-between text-xs font-bold mb-1">
-                <span class="text-amber-400"><i class="fa-solid fa-bolt mr-1"></i> 기력</span>
-                <span id="stam-text" class="text-white">100 / 100</span>
-            </div>
-            <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-amber-900">
-                <div id="stam-bar" class="stat-bar-fill h-full bg-gradient-to-r from-amber-500 to-yellow-300 w-full"></div>
-            </div>
-        </div>
-        <!-- Food -->
-        <div class="ark-glass p-2 rounded-xl">
-            <div class="flex justify-between text-xs font-bold mb-1">
-                <span class="text-orange-400"><i class="fa-solid fa-drumstick-bite mr-1"></i> 허기</span>
-                <span id="food-text" class="text-white">100 / 100</span>
-            </div>
-            <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-orange-900">
-                <div id="food-bar" class="stat-bar-fill h-full bg-gradient-to-r from-orange-600 to-amber-400 w-full"></div>
-            </div>
-        </div>
-        <!-- Water -->
-        <div class="ark-glass p-2 rounded-xl">
-            <div class="flex justify-between text-xs font-bold mb-1">
-                <span class="text-blue-400"><i class="fa-solid fa-droplet mr-1"></i> 갈증</span>
-                <span id="water-text" class="text-white">100 / 100</span>
-            </div>
-            <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-blue-900">
-                <div id="water-bar" class="stat-bar-fill h-full bg-gradient-to-r from-blue-600 to-cyan-400 w-full"></div>
-            </div>
-        </div>
-        <!-- Weight -->
-        <div class="ark-glass p-2 rounded-xl">
-            <div class="flex justify-between text-xs font-bold mb-1">
-                <span class="text-emerald-400"><i class="fa-solid fa-weight-hanging mr-1"></i> 인벤토리 무게</span>
-                <span id="weight-text" class="text-white">0 / 120 kg</span>
-            </div>
-            <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-emerald-900">
-                <div id="weight-bar" class="stat-bar-fill h-full bg-gradient-to-r from-emerald-600 to-teal-300 w-0"></div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Hotbar -->
-    <div class="absolute bottom-6 left-1/2 -translate-x-1/2 z-20">
-        <div id="hotbar-container" class="ark-glass p-2 rounded-2xl flex gap-2"></div>
-    </div>
-
-    <!-- Mobile Touch Controls Overlay -->
-    <div id="touch-controls" class="absolute inset-0 pointer-events-none z-20 hidden">
-        <button id="touch-btn-attack" class="touch-btn absolute bottom-24 right-8 w-16 h-16 text-xl pointer-events-auto">
-            <i class="fa-solid fa-hand-fist"></i>
-        </button>
-        <button id="touch-btn-interact" class="touch-btn absolute bottom-24 right-28 w-14 h-14 text-lg pointer-events-auto">
-            <i class="fa-solid fa-hand"></i>
-        </button>
-        <button id="touch-btn-jump" class="touch-btn absolute bottom-44 right-10 w-12 h-12 text-sm pointer-events-auto">
-            <i class="fa-solid fa-angles-up"></i>
-        </button>
-    </div>
-
-    <!-- Dino Target Info Overlay -->
-    <div id="dino-target-hud" class="absolute top-20 left-1/2 -translate-x-1/2 z-20 hidden pointer-events-none">
-        <div class="ark-glass px-6 py-3 rounded-2xl min-w-[300px] text-center border-t-2 border-cyan-400">
-            <div id="dino-target-name" class="text-xl font-bold text-cyan-300">야생 도도 (Lv. 15)</div>
-            <div id="dino-target-state" class="text-xs text-gray-300 mb-2">온순함</div>
-            
-            <div class="text-xs text-left mb-1 flex justify-between">
-                <span class="text-red-400"><i class="fa-solid fa-heart mr-1"></i> 체력</span>
-                <span id="dino-target-hp">200 / 200</span>
-            </div>
-            <div class="w-full h-2 bg-gray-900 rounded-full mb-2 overflow-hidden border border-red-900">
-                <div id="dino-target-hp-bar" class="h-full bg-red-500 w-full"></div>
-            </div>
-
-            <div id="dino-torpor-container" class="text-xs text-left mb-1 flex justify-between hidden">
-                <span class="text-purple-400"><i class="fa-solid fa-moon mr-1"></i> 마비도 (기절)</span>
-                <span id="dino-target-torpor">0 / 100</span>
-            </div>
-            <div id="dino-torpor-bar-box" class="w-full h-2 bg-gray-900 rounded-full mb-2 overflow-hidden border border-purple-900 hidden">
-                <div id="dino-target-torpor-bar" class="h-full bg-purple-500 w-0"></div>
-            </div>
-
-            <div id="dino-tame-container" class="text-xs text-left mb-1 flex justify-between hidden">
-                <span class="text-yellow-400"><i class="fa-solid fa-meat mr-1"></i> 테이밍 진행률</span>
-                <span id="dino-target-tame">0%</span>
-            </div>
-            <div id="dino-tame-bar-box" class="w-full h-2 bg-gray-900 rounded-full overflow-hidden border border-yellow-900 hidden">
-                <div id="dino-target-tame-bar" class="h-full bg-yellow-400 w-0"></div>
-            </div>
-
-            <div id="dino-action-hint" class="text-xs text-cyan-300 mt-2 font-bold hidden">
-                [E] 먹이 주기 (열매 / 고기 / 나르코베리)
-            </div>
-        </div>
-    </div>
-
-    <!-- Inventory & Crafting Modal -->
-    <div id="modal-container" class="absolute inset-0 z-30 bg-black/80 backdrop-blur-md hidden flex items-center justify-center p-6">
-        <div class="ark-glass w-full max-w-5xl h-[82vh] rounded-3xl flex flex-col overflow-hidden border border-cyan-500/40">
-            <div class="flex border-b border-cyan-500/30 bg-slate-950/70 p-4 justify-between items-center">
-                <div class="flex gap-4">
-                    <button id="tab-inv-btn" class="px-6 py-2.5 rounded-xl font-bold text-base ark-btn active">
-                        <i class="fa-solid fa-box-open mr-2"></i>인벤토리
-                    </button>
-                    <button id="tab-craft-btn" class="px-6 py-2.5 rounded-xl font-bold text-base ark-btn">
-                        <i class="fa-solid fa-hammer mr-2"></i>제작 (엔그램)
-                    </button>
+    <!-- Top Left Status Bar -->
+    <div class="absolute top-4 left-4 z-20 flex flex-col gap-2 w-72">
+        <div class="glass-panel p-3 rounded-xl flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-lg bg-cyan-500/20 border border-cyan-400 flex items-center justify-center text-cyan-400 font-tech font-bold text-lg">
+                    <span id="player-level">1</span>
                 </div>
-                <button id="modal-close-btn" class="text-gray-400 hover:text-white text-2xl px-3 transition-colors">
-                    <i class="fa-solid fa-xmark"></i>
+                <div>
+                    <div class="text-xs text-cyan-300 font-tech tracking-wider">SURVIVOR ARK</div>
+                    <div class="text-xs text-gray-400" id="xp-text">EXP 0 / 100</div>
+                </div>
+            </div>
+            <div class="text-right">
+                <div class="text-xs text-amber-400 font-tech"><i class="fa-solid fa-sun mr-1"></i><span id="time-display">12:00</span></div>
+                <div class="text-[10px] text-gray-400">DAY <span id="day-count">1</span></div>
+            </div>
+        </div>
+
+        <div class="glass-panel p-3 rounded-xl space-y-2">
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-red-400 font-bold"><i class="fa-solid fa-heart mr-1"></i> 체력</span>
+                    <span id="hp-val" class="font-tech text-gray-300">100/100</span>
+                </div>
+                <div class="w-full bg-gray-900/80 rounded-full h-2 overflow-hidden border border-red-900/40">
+                    <div id="hp-bar" class="bg-gradient-to-r from-red-600 to-rose-400 h-full w-full transition-all duration-300"></div>
+                </div>
+            </div>
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-amber-400 font-bold"><i class="fa-solid fa-drumstick-bite mr-1"></i> 허기</span>
+                    <span id="hunger-val" class="font-tech text-gray-300">100/100</span>
+                </div>
+                <div class="w-full bg-gray-900/80 rounded-full h-2 overflow-hidden border border-amber-900/40">
+                    <div id="hunger-bar" class="bg-gradient-to-r from-amber-600 to-yellow-400 h-full w-full transition-all duration-300"></div>
+                </div>
+            </div>
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-emerald-400 font-bold"><i class="fa-solid fa-bolt mr-1"></i> 스태미나</span>
+                    <span id="stamina-val" class="font-tech text-gray-300">100/100</span>
+                </div>
+                <div class="w-full bg-gray-900/80 rounded-full h-2 overflow-hidden border border-emerald-900/40">
+                    <div id="stamina-bar" class="bg-gradient-to-r from-emerald-600 to-teal-300 h-full w-full transition-all duration-300"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Center Interaction Prompt -->
+    <div id="interact-prompt" class="absolute top-2/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 hidden">
+        <div class="glass-panel px-6 py-2.5 rounded-full flex items-center space-x-3 border-cyan-400/60 shadow-[0_0_20px_rgba(0,240,255,0.3)]">
+            <span class="px-2 py-0.5 bg-cyan-500 text-black font-tech font-bold rounded text-sm">[E]</span>
+            <span id="interact-text" class="text-sm text-cyan-100 font-medium">상호작용</span>
+        </div>
+    </div>
+
+    <!-- Floating Dino Name Tag Overlay -->
+    <div id="dino-hover-tag" class="absolute z-20 pointer-events-none -translate-x-1/2 -translate-y-full hidden transition-all duration-75">
+        <div class="glass-panel px-3 py-1.5 rounded-xl flex flex-col items-center space-y-1 border-cyan-400/60 shadow-[0_0_15px_rgba(0,240,255,0.3)] min-w-[130px]">
+            <div id="dino-tag-name" class="text-xs font-bold font-tech text-white tracking-wide text-center drop-shadow"></div>
+            <div class="w-full bg-gray-900/80 rounded-full h-1.5 overflow-hidden border border-red-900/40">
+                <div id="dino-tag-hp" class="bg-gradient-to-r from-red-500 to-rose-400 h-full w-full transition-all duration-150"></div>
+            </div>
+            <div class="text-[9px] text-gray-300 font-tech" id="dino-tag-hp-val">100/100</div>
+        </div>
+    </div>
+
+    <!-- Toasts Container -->
+    <div id="toast-container" class="absolute top-20 right-4 z-30 flex flex-col space-y-2 pointer-events-none"></div>
+
+    <!-- Hotbar Bottom -->
+    <div class="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex space-x-2">
+        <div class="glass-panel p-2 rounded-2xl flex space-x-1.5">
+            <div id="slot-1" class="hotbar-slot w-12 h-12 rounded-xl border border-cyan-500/30 bg-black/40 flex flex-col items-center justify-between p-1 relative cursor-pointer hover:border-cyan-400 transition" onclick="selectHotbar(0)">
+                <span class="text-[9px] text-gray-400 font-tech absolute top-0.5 left-1">1</span>
+                <i class="fa-solid fa-hand text-lg text-cyan-400 my-auto"></i>
+                <span class="text-[9px] text-gray-300 truncate w-full text-center">맨손</span>
+            </div>
+            <div id="slot-2" class="hotbar-slot w-12 h-12 rounded-xl border border-cyan-500/30 bg-black/40 flex flex-col items-center justify-between p-1 relative cursor-pointer hover:border-cyan-400 transition" onclick="selectHotbar(1)">
+                <span class="text-[9px] text-gray-400 font-tech absolute top-0.5 left-1">2</span>
+                <i class="fa-solid fa-tree text-lg text-amber-600 my-auto"></i>
+                <span class="text-[9px] text-gray-300 truncate w-full text-center" id="slot-2-label">돌도끼</span>
+            </div>
+            <div id="slot-3" class="hotbar-slot w-12 h-12 rounded-xl border border-cyan-500/30 bg-black/40 flex flex-col items-center justify-between p-1 relative cursor-pointer hover:border-cyan-400 transition" onclick="selectHotbar(2)">
+                <span class="text-[9px] text-gray-400 font-tech absolute top-0.5 left-1">3</span>
+                <i class="fa-solid fa-hammer text-lg text-gray-400 my-auto"></i>
+                <span class="text-[9px] text-gray-300 truncate w-full text-center" id="slot-3-label">돌곡괭이</span>
+            </div>
+            <div id="slot-4" class="hotbar-slot w-12 h-12 rounded-xl border border-cyan-500/30 bg-black/40 flex flex-col items-center justify-between p-1 relative cursor-pointer hover:border-cyan-400 transition" onclick="selectHotbar(3)">
+                <span class="text-[9px] text-gray-400 font-tech absolute top-0.5 left-1">4</span>
+                <i class="fa-solid fa-bow-arrow text-lg text-emerald-400 my-auto"></i>
+                <span class="text-[9px] text-gray-300 truncate w-full text-center">활</span>
+            </div>
+            <div id="slot-5" class="hotbar-slot w-12 h-12 rounded-xl border border-cyan-500/30 bg-black/40 flex flex-col items-center justify-between p-1 relative cursor-pointer hover:border-cyan-400 transition" onclick="selectHotbar(4)">
+                <span class="text-[9px] text-gray-400 font-tech absolute top-0.5 left-1">5</span>
+                <i class="fa-solid fa-gun text-lg text-rose-400 my-auto"></i>
+                <span class="text-[9px] text-gray-300 truncate w-full text-center">장총</span>
+            </div>
+            <div id="slot-6" class="hotbar-slot w-12 h-12 rounded-xl border border-cyan-500/30 bg-black/40 flex flex-col items-center justify-between p-1 relative cursor-pointer hover:border-cyan-400 transition" onclick="selectHotbar(5)">
+                <span class="text-[9px] text-gray-400 font-tech absolute top-0.5 left-1">6</span>
+                <i class="fa-solid fa-flask text-lg text-purple-400 my-auto"></i>
+                <span class="text-[9px] text-gray-300 truncate w-full text-center">마취약</span>
+            </div>
+            <div id="slot-7" class="hotbar-slot w-12 h-12 rounded-xl border border-cyan-500/30 bg-black/40 flex flex-col items-center justify-between p-1 relative cursor-pointer hover:border-cyan-400 transition" onclick="selectHotbar(6)">
+                <span class="text-[9px] text-gray-400 font-tech absolute top-0.5 left-1">7</span>
+                <i class="fa-solid fa-campground text-lg text-amber-500 my-auto"></i>
+                <span class="text-[9px] text-gray-300 truncate w-full text-center">토대</span>
+            </div>
+            <div id="slot-8" class="hotbar-slot w-12 h-12 rounded-xl border border-cyan-500/30 bg-black/40 flex flex-col items-center justify-between p-1 relative cursor-pointer hover:border-cyan-400 transition" onclick="selectHotbar(7)">
+                <span class="text-[9px] text-gray-400 font-tech absolute top-0.5 left-1">8</span>
+                <i class="fa-solid fa-drumstick-bite text-lg text-green-400 my-auto"></i>
+                <span class="text-[9px] text-gray-300 truncate w-full text-center">고기</span>
+            </div>
+        </div>
+        <button onclick="toggleCraftingMenu()" class="glass-btn px-4 py-2 rounded-2xl flex items-center space-x-2 text-cyan-300 font-bold hover:text-white">
+            <i class="fa-solid fa-hammer"></i>
+            <span class="text-xs font-tech">[C] 제작</span>
+        </button>
+    </div>
+
+    <!-- Crafting Modal -->
+    <div id="crafting-modal" class="absolute inset-0 bg-black/70 backdrop-blur-md z-40 hidden flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-4xl h-[80vh] rounded-2xl flex flex-col overflow-hidden border-cyan-500/40">
+            <div class="p-4 border-b border-cyan-500/20 flex justify-between items-center bg-cyan-950/30">
+                <div class="flex items-center space-x-3">
+                    <i class="fa-solid fa-microchip text-cyan-400 text-xl"></i>
+                    <h2 class="text-lg font-tech font-bold text-cyan-200 tracking-wider">아크 생존 제작 단말기 (ARK CRAFTING MATRIX)</h2>
+                </div>
+                <button onclick="toggleCraftingMenu()" class="text-gray-400 hover:text-white px-3 py-1 rounded-lg bg-gray-800/50">
+                    <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
             </div>
 
-            <div class="flex-1 p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div class="md:col-span-2 flex flex-col gap-4">
-                    <div class="flex justify-between items-center">
-                        <h3 class="text-cyan-400 font-bold text-base uppercase tracking-wider"><i class="fa-solid fa-boxes-stacked mr-2"></i>소지품 아이템</h3>
-                        <span id="inv-weight-summary" class="text-xs text-gray-300">무게: 0 / 120 kg</span>
-                    </div>
-                    <div id="inventory-grid" class="grid grid-cols-4 sm:grid-cols-6 gap-3 p-4 bg-slate-950/70 rounded-2xl border border-cyan-900/40 min-h-[320px] align-content-start">
-                    </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 flex-1 overflow-hidden p-4 gap-4">
+                <div class="bg-black/30 p-4 rounded-xl border border-white/5 flex flex-col">
+                    <h3 class="text-xs font-tech text-cyan-400 mb-3 uppercase tracking-wider flex items-center">
+                        <i class="fa-solid fa-box-archive mr-2"></i> 보유 자원
+                    </h3>
+                    <div id="inventory-list" class="space-y-2 overflow-y-auto flex-1 pr-1"></div>
                 </div>
 
-                <div class="flex flex-col gap-4 border-t md:border-t-0 md:border-l border-cyan-900/50 pt-4 md:pt-0 md:pl-6">
-                    <h3 class="text-cyan-400 font-bold text-base uppercase tracking-wider"><i class="fa-solid fa-scroll mr-2"></i>제작 가능 청사진</h3>
-                    <div id="crafting-list" class="flex flex-col gap-2 overflow-y-auto max-h-[440px] pr-1">
-                    </div>
+                <div class="md:col-span-2 bg-black/30 p-4 rounded-xl border border-white/5 flex flex-col">
+                    <h3 class="text-xs font-tech text-cyan-400 mb-3 uppercase tracking-wider flex items-center">
+                        <i class="fa-solid fa-wrench mr-2"></i> 제작 가능 청사진
+                    </h3>
+                    <div id="recipe-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto flex-1 pr-1"></div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Death Screen Modal -->
-    <div id="death-screen" class="absolute inset-0 z-40 bg-red-950/90 backdrop-blur-xl hidden flex flex-col items-center justify-center text-center p-6">
-        <i class="fa-solid fa-skull-crossbones text-7xl text-red-500 mb-4 animate-pulse"></i>
-        <h1 class="text-5xl font-black text-white mb-2 tracking-widest ark-glow-text">사망하셨습니다</h1>
-        <p class="text-gray-300 max-w-md mb-8 text-sm" id="death-reason-text">아일랜드의 위험천만한 생태계에서 목숨을 잃었습니다. 장비를 정비하여 다시 생존에 도전하세요.</p>
-        <button id="respawn-btn" class="ark-glass ark-btn px-8 py-4 rounded-2xl text-lg font-bold text-cyan-300 border-2 border-cyan-400 hover:scale-105 transform">
-            <i class="fa-solid fa-rotate-right mr-2"></i>해변에서 부활하기
-        </button>
+    <!-- Dino Ride HUD -->
+    <div id="dino-hud" class="absolute bottom-24 left-1/2 -translate-x-1/2 z-20 hidden">
+        <div class="glass-panel px-6 py-3 rounded-2xl flex items-center space-x-6 border-emerald-400/50">
+            <div class="flex items-center space-x-3">
+                <i class="fa-solid fa-dragon text-2xl text-emerald-400"></i>
+                <div>
+                    <div id="dino-name" class="font-bold text-sm text-emerald-200">공룡 [길들임]</div>
+                    <div class="text-[11px] text-gray-300">소유자: 생존자</div>
+                </div>
+            </div>
+            <div class="h-8 w-[1px] bg-emerald-500/30"></div>
+            <div class="flex items-center space-x-4 text-xs">
+                <div><span class="text-gray-400">하차:</span><span class="text-emerald-400 font-bold ml-1">[E] 키</span></div>
+            </div>
+        </div>
     </div>
 
-    <div class="absolute bottom-2 left-6 text-[11px] text-cyan-400/60 pointer-events-none hidden md:block">
-        이동: WASD | 수영/상승: Space | 달리기: Shift | 공격/채집: 클릭 | 상호작용: E | 시간: L | 인벤토리: I | 제작: V | 건축 취소: B
+    <!-- Start Overlay Screen -->
+    <div id="start-screen" class="absolute inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-6">
+        <div class="glass-panel max-w-xl w-full p-8 rounded-3xl text-center space-y-6 border-cyan-400/50 shadow-[0_0_50px_rgba(0,240,255,0.2)]">
+            <div class="space-y-2">
+                <div class="inline-block px-3 py-1 bg-cyan-500/20 rounded-full border border-cyan-400/40 text-cyan-300 font-tech text-xs">UNREAL 3D THREE.JS</div>
+                <h1 class="text-4xl font-tech font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-400 to-indigo-400">ARK: SURVIVAL 3D</h1>
+                <p class="text-gray-300 text-sm">미지의 아크 섬에서 자원을 채집하고 공룡을 길들여 살아남으세요!</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 text-left text-xs bg-black/40 p-4 rounded-xl border border-white/5">
+                <div class="space-y-1">
+                    <div class="text-cyan-400 font-bold font-tech">이동 / 조작</div>
+                    <div class="text-gray-300"><span class="text-amber-300">WASD</span> : 이동</div>
+                    <div class="text-gray-300"><span class="text-amber-300">SHIFT</span> : 달리기</div>
+                    <div class="text-gray-300"><span class="text-amber-300">SPACE</span> : 점프</div>
+                    <div class="text-gray-300"><span class="text-amber-300">마우스</span> : 시점 회전</div>
+                </div>
+                <div class="space-y-1">
+                    <div class="text-cyan-400 font-bold font-tech">생존 / 상호작용</div>
+                    <div class="text-gray-300"><span class="text-amber-300">좌클릭</span> : 채집 / 사격 / 공격</div>
+                    <div class="text-gray-300"><span class="text-amber-300">E</span> : 채집 / 마취약 / 공룡 탑승</div>
+                    <div class="text-gray-300"><span class="text-amber-300">C</span> : 제작 창 열기</div>
+                    <div class="text-gray-300"><span class="text-amber-300">1~8</span> : 슬롯 교체</div>
+                </div>
+            </div>
+
+            <button id="start-btn" class="glass-btn w-full py-4 rounded-xl font-tech font-bold text-lg text-cyan-200 tracking-wider uppercase hover:scale-105 transform transition">
+                <i class="fa-solid fa-play mr-2"></i> 아크 섬 탐험 시작
+            </button>
+        </div>
     </div>
 
     <script>
-        class SoundFX {
-            constructor() {
-                this.ctx = null;
-            }
+        // Global Game Engine State
+        let scene, camera, renderer, sunLight, ambientLight;
+        let waterUniforms, terrainMesh;
+        let isPointerLocked = false;
+        const keys = {};
+
+        const player = {
+            position: new THREE.Vector3(0, 15, 30),
+            rotation: new THREE.Euler(0, 0, 0, 'YXZ'),
+            velocity: new THREE.Vector3(0, 0, 0),
+            speed: 12,
+            sprintSpeed: 22,
+            height: 1.8,
+            isGrounded: false
+        };
+
+        const trees = [];
+        const rocks = [];
+        const crystals = [];
+        const dinos = [];
+
+        const gameState = {
+            level: 1,
+            xp: 0,
+            maxXp: 100,
+            hp: 100,
+            maxHp: 100,
+            hunger: 100,
+            maxHunger: 100,
+            stamina: 100,
+            maxStamina: 100,
+            time: 12.0,
+            day: 1,
+            selectedSlot: 0,
+            equippedAxe: 'stone',
+            equippedPick: 'stone',
+            inventory: {
+                wood: 25,
+                stone: 15,
+                metal: 5,
+                fiber: 30,
+                crystal: 5,
+                meat: 3,
+                narcotic: 2
+            },
+            recipes: [
+                { id: 'stone_axe', name: '돌 도끼', icon: 'fa-tree', text: '나무 채집용 기본 돌 도끼입니다.', cost: { wood: 10, stone: 5 } },
+                { id: 'metal_axe', name: '철 도끼', icon: 'fa-axe', text: '나무를 대량으로 매우 빠르게 채집합니다.', cost: { wood: 15, metal: 10 } },
+                { id: 'stone_pick', name: '돌 곡괭이', icon: 'fa-hammer', text: '돌과 크리스탈을 채집하는 기본 곡괭이입니다.', cost: { wood: 5, stone: 10 } },
+                { id: 'metal_pick', name: '철 곡괭이', icon: 'fa-screws-tilting', text: '바위에서 철광석(Metal)을 효율적으로 채집합니다.', cost: { wood: 10, stone: 10, metal: 10 } },
+                { id: 'bow', name: '목재 활', icon: 'fa-bow-arrow', text: '원거리에서 공룡을 공격하는 정밀 활입니다.', cost: { wood: 20, fiber: 15 } },
+                { id: 'gun', name: '장총 (Gun)', icon: 'fa-gun', text: '강력한 화력으로 위협적인 공룡에 대응합니다.', cost: { wood: 25, metal: 20, crystal: 5 } },
+                { id: 'narcotic', name: '마취약 (Narcotic)', icon: 'fa-flask', text: '기절한 공룡에게 투여해 기절 상태를 유지합니다.', cost: { fiber: 10, crystal: 2 } },
+                { id: 'foundation', name: '목재 토대', icon: 'fa-campground', text: '생존 거점을 건축하는 베이스 토대입니다.', cost: { wood: 20, fiber: 10 } },
+                { id: 'cooked_meat', name: '구운 고기', icon: 'fa-drumstick-bite', text: '체력과 허기를 크게 회복합니다.', cost: { meat: 1, wood: 2 } }
+            ],
+            mountedDino: null,
+            structures: []
+        };
+
+        const sounds = {
+            ctx: null,
             init() {
                 if (!this.ctx) {
                     this.ctx = new (window.AudioContext || window.webkitAudioContext)();
                 }
-            }
-            playSwing() {
+            },
+            playHit() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(30, this.ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.15);
+            },
+            playGather() {
                 if (!this.ctx) return;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 osc.type = 'sine';
-                osc.frequency.setValueAtTime(220, this.ctx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(50, this.ctx.currentTime + 0.12);
+                osc.frequency.setValueAtTime(300, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(600, this.ctx.currentTime + 0.1);
                 gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.12);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start();
-                osc.stop(this.ctx.currentTime + 0.12);
-            }
-            playHitWood() {
-                if (!this.ctx) return;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(150, this.ctx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(40, this.ctx.currentTime + 0.1);
-                gain.gain.setValueAtTime(0.35, this.ctx.currentTime);
                 gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
                 osc.connect(gain);
                 gain.connect(this.ctx.destination);
                 osc.start();
                 osc.stop(this.ctx.currentTime + 0.1);
-            }
-            playHitStone() {
+            },
+            playCraft() {
                 if (!this.ctx) return;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
-                osc.type = 'square';
-                osc.frequency.setValueAtTime(320, this.ctx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(70, this.ctx.currentTime + 0.08);
-                gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.08);
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(440, this.ctx.currentTime);
+                osc.frequency.setValueAtTime(880, this.ctx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.25);
                 osc.connect(gain);
                 gain.connect(this.ctx.destination);
                 osc.start();
-                osc.stop(this.ctx.currentTime + 0.08);
-            }
-            playRoar(pitch = 110) {
+                osc.stop(this.ctx.currentTime + 0.25);
+            },
+            playRoar() {
                 if (!this.ctx) return;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(pitch, this.ctx.currentTime);
-                osc.frequency.linearRampToValueAtTime(pitch * 1.4, this.ctx.currentTime + 0.2);
-                osc.frequency.linearRampToValueAtTime(pitch * 0.4, this.ctx.currentTime + 0.6);
-                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                osc.frequency.setValueAtTime(90, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(40, this.ctx.currentTime + 0.6);
+                gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
                 gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.6);
                 osc.connect(gain);
                 gain.connect(this.ctx.destination);
                 osc.start();
                 osc.stop(this.ctx.currentTime + 0.6);
             }
-            playBuild() {
-                if (!this.ctx) return;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(220, this.ctx.currentTime);
-                osc.frequency.setValueAtTime(440, this.ctx.currentTime + 0.08);
-                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.2);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start();
-                osc.stop(this.ctx.currentTime + 0.2);
-            }
-            playLevelUp() {
-                if (!this.ctx) return;
-                const now = this.ctx.currentTime;
-                [261.63, 329.63, 392.00, 523.25].forEach((freq, idx) => {
-                    const osc = this.ctx.createOscillator();
-                    const gain = this.ctx.createGain();
-                    osc.type = 'sine';
-                    osc.frequency.value = freq;
-                    gain.gain.setValueAtTime(0.15, now + idx * 0.08);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.35);
-                    osc.connect(gain);
-                    gain.connect(this.ctx.destination);
-                    osc.start(now + idx * 0.08);
-                    osc.stop(now + idx * 0.08 + 0.35);
-                });
-            }
-        }
-        const sfx = new SoundFX();
-
-        const ITEMS = {
-            wood: { name: '목재', icon: 'fa-tree', color: 'text-amber-700', weight: 0.5 },
-            stone: { name: '돌', icon: 'fa-cubes', color: 'text-gray-400', weight: 0.8 },
-            fiber: { name: '섬유', icon: 'fa-leaf', color: 'text-emerald-500', weight: 0.1 },
-            thatch: { name: '짚', icon: 'fa-wheat-awn', color: 'text-yellow-600', weight: 0.2 },
-            meat_raw: { name: '날고기', icon: 'fa-drumstick-bite', color: 'text-red-500', weight: 0.3 },
-            meat_cooked: { name: '구운 고기', icon: 'fa-bowl-food', color: 'text-amber-500', weight: 0.3, food: 35, hp: 15 },
-            berry: { name: '매조베리', icon: 'fa-apple-whole', color: 'text-purple-400', weight: 0.05, food: 10, water: 5 },
-            narcoberry: { name: '나르코베리', icon: 'fa-seedling', color: 'text-indigo-400', weight: 0.05, torpor: 35 },
-            
-            pick_stone: { name: '돌 곡괭이', icon: 'fa-hammer', type: 'tool', weight: 2, damage: 18, harvestType: 'pick' },
-            axe_stone: { name: '돌 도끼', icon: 'fa-axe', type: 'tool', weight: 2.5, damage: 25, harvestType: 'axe' },
-            spear: { name: '창', icon: 'fa-location-arrow', type: 'tool', weight: 3, damage: 40 },
-            club: { name: '몽둥이 (마비용)', icon: 'fa-gavel', type: 'tool', weight: 2, damage: 10, torporDamage: 30 },
-            
-            found_wood: { name: '나무 토대', icon: 'fa-vector-square', type: 'structure', weight: 5, buildType: 'foundation' },
-            wall_wood: { name: '나무 벽', icon: 'fa-border-all', type: 'structure', weight: 3, buildType: 'wall' },
-            campfire: { name: '모닥불', icon: 'fa-fire-burner', type: 'structure', weight: 4, buildType: 'campfire' }
         };
 
-        const RECIPES = [
-            { id: 'pick_stone', req: { wood: 5, stone: 3, fiber: 10 } },
-            { id: 'axe_stone', req: { wood: 10, stone: 8, fiber: 15 } },
-            { id: 'spear', req: { wood: 12, fiber: 20, stone: 5 } },
-            { id: 'club', req: { wood: 15, fiber: 10 } },
-            { id: 'found_wood', req: { wood: 25, thatch: 15, fiber: 10 } },
-            { id: 'wall_wood', req: { wood: 15, thatch: 10, fiber: 8 } },
-            { id: 'campfire', req: { stone: 15, wood: 10, thatch: 12 } }
-        ];
-
-        const playerState = {
-            hp: 100, maxHp: 100,
-            oxygen: 100, maxOxygen: 100,
-            stam: 100, maxStam: 100,
-            food: 100, maxFood: 100,
-            water: 100, maxWater: 100,
-            weight: 0, maxWeight: 120,
-            lvl: 1, xp: 0,
-            inventory: { wood: 12, stone: 10, fiber: 15, berry: 8, pick_stone: 1 },
-            hotbar: ['pick_stone', null, null, null, null, null],
-            activeHotbarIdx: 0,
-            isRiding: false,
-            ridingDino: null,
-            buildingToPlace: null
-        };
-
-        let scene, camera, renderer, clock;
-        let terrainMesh, waterMesh, foamMesh, obeliskGroup;
-        let resourceObjects = [];
-        let dinosaurs = [];
-        let raycaster = new THREE.Raycaster();
-
-        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false, isSprinting = false, isJumping = false;
-        let velocity = new THREE.Vector3();
-        let direction = new THREE.Vector3();
-        let isPointerLocked = false;
-        let pitchObject, yawObject;
-        let handToolMesh = null;
-        let isSwinging = false;
-        let buildPreviewMesh = null;
-        
-        const WATER_LEVEL = 0.0;
-        let isSubmerged = false;
-
-        let timeOfDay = 0.35;
-        let isDayAlways = false;
-        let dirLight, ambientLight, playerTorch, waterLight;
-
-        window.addEventListener('DOMContentLoaded', () => {
-            initThreeJS();
-            initHotbarUI();
-            initEventListeners();
-            initGameLoop();
-            showNotification("험난한 3D 아일랜드에 오신 것을 환영합니다! 파도치는 바다와 높은 험준한 산악지형을 탐험하세요.");
-        });
-
-        function initThreeJS() {
-            const canvas = document.getElementById('game-canvas');
-            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
-            scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x87ceeb);
-            scene.fog = new THREE.FogExp2(0x87ceeb, 0.005);
-
-            clock = new THREE.Clock();
-
-            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-            
-            pitchObject = new THREE.Object3D();
-            pitchObject.add(camera);
-            pitchObject.position.y = 1.7;
-
-            yawObject = new THREE.Object3D();
-            yawObject.position.set(0, 12, 40);
-            yawObject.add(pitchObject);
-            scene.add(yawObject);
-
-            ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
-            scene.add(ambientLight);
-
-            dirLight = new THREE.DirectionalLight(0xfff5ea, 1.35);
-            dirLight.position.set(140, 180, 80);
-            dirLight.castShadow = true;
-            dirLight.shadow.mapSize.width = 2048;
-            dirLight.shadow.mapSize.height = 2048;
-            dirLight.shadow.camera.near = 0.5;
-            dirLight.shadow.camera.far = 400;
-            const d = 150;
-            dirLight.shadow.camera.left = -d;
-            dirLight.shadow.camera.right = d;
-            dirLight.shadow.camera.top = d;
-            dirLight.shadow.camera.bottom = -d;
-            scene.add(dirLight);
-
-            playerTorch = new THREE.SpotLight(0xfff0dd, 0, 45, Math.PI / 3.5, 0.4, 1);
-            pitchObject.add(playerTorch);
-            playerTorch.position.set(0, 0, 0);
-            playerTorch.target.position.set(0, 0, -10);
-            pitchObject.add(playerTorch.target);
-
-            createIslandTerrain();
-            createArkObelisk();
-            createHandTool();
-            spawnFoliageAndRocks();
-            spawnDinosaurs();
-
-            window.addEventListener('resize', onWindowResize);
-        }
-
-        /* Multi-octave Procedural Rugged Terrain Generator */
         function getTerrainHeight(x, z) {
-            const distFromCenter = Math.hypot(x, z);
-            const maxRadius = 190;
-
-            // Multi-layered noise calculations
-            let h = Math.sin(x * 0.03) * Math.cos(z * 0.03) * 9.0;
-            h += Math.sin(x * 0.075 + 1.2) * Math.sin(z * 0.065 + 0.8) * 5.5;
-
-            // Jagged mountain ranges in North & North-East
-            const mountainFactor = Math.max(0, (x * 0.6 + z * 0.8) / 90);
-            if (mountainFactor > 0) {
-                const ridge = Math.abs(Math.sin(x * 0.055) * Math.cos(z * 0.055));
-                h += Math.pow(ridge, 0.65) * 38.0 * mountainFactor;
-                // Sharp rocky peaks
-                h += (Math.sin(x * 0.14) * Math.cos(z * 0.14)) * 7.5 * mountainFactor;
-            }
-
-            // Steep Canyon cut in the South-West
-            const canyonDist = Math.abs(x - z + 25) * 0.035;
-            if (canyonDist < 1.6 && distFromCenter < 130) {
-                h -= (1.6 - canyonDist) * 11.0;
-            }
-
-            // Steep Island Dropoff near ocean limits
-            if (distFromCenter > maxRadius - 55) {
-                const factor = (distFromCenter - (maxRadius - 55)) / 55;
-                h -= factor * factor * 42.0;
-            }
-
-            return Math.max(-10, h);
-        }
-
-        function createIslandTerrain() {
-            // High-density Terrain Grid
-            const terrainGeo = new THREE.PlaneGeometry(420, 420, 140, 140);
-            terrainGeo.rotateX(-Math.PI / 2);
-
-            const pos = terrainGeo.attributes.position;
-            const colors = new Float32Array(pos.count * 3);
-
-            // Biome Colors
-            const cSand = new THREE.Color(0xd2b48c);
-            const cGrass = new THREE.Color(0x2e6f40);
-            const cDarkGrass = new THREE.Color(0x1e4620);
-            const cRock = new THREE.Color(0x525866);
-            const cSnow = new THREE.Color(0xf0f4f8);
-
-            for (let i = 0; i < pos.count; i++) {
-                const x = pos.getX(i);
-                const z = pos.getZ(i);
-                const h = getTerrainHeight(x, z);
-                pos.setY(i, h);
-
-                // Multi-altitude slope & height color blending
-                let vertexColor = new THREE.Color();
-                if (h < 1.0) {
-                    vertexColor.copy(cSand);
-                } else if (h < 12.0) {
-                    const t = (h - 1.0) / 11.0;
-                    vertexColor.lerpColors(cSand, cGrass, t);
-                } else if (h < 24.0) {
-                    const t = (h - 12.0) / 12.0;
-                    vertexColor.lerpColors(cGrass, cRock, t);
-                } else if (h < 34.0) {
-                    vertexColor.copy(cRock);
-                } else {
-                    const t = Math.min(1.0, (h - 34.0) / 10.0);
-                    vertexColor.lerpColors(cRock, cSnow, t);
-                }
-
-                colors[i * 3] = vertexColor.r;
-                colors[i * 3 + 1] = vertexColor.g;
-                colors[i * 3 + 2] = vertexColor.b;
-            }
-
-            terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-            terrainGeo.computeVertexNormals();
-
-            const terrainMat = new THREE.MeshStandardMaterial({
-                vertexColors: true,
-                roughness: 0.88,
-                metalness: 0.08,
-                flatShading: true
-            });
-            terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
-            terrainMesh.receiveShadow = true;
-            terrainMesh.castShadow = true;
-            scene.add(terrainMesh);
-
-            const waterGeo = new THREE.PlaneGeometry(650, 650, 120, 120);
-            waterGeo.rotateX(-Math.PI / 2);
-            waterGeo.userData = { originalPos: waterGeo.attributes.position.clone() };
-
-            const waterMat = new THREE.MeshStandardMaterial({
-                color: 0x0077aa,
-                emissive: 0x002d4a,
-                roughness: 0.08,
-                metalness: 0.85,
-                transparent: true,
-                opacity: 0.72,
-                flatShading: true
-            });
-            waterMesh = new THREE.Mesh(waterGeo, waterMat);
-            waterMesh.position.y = WATER_LEVEL;
-            waterMesh.receiveShadow = true;
-            scene.add(waterMesh);
-
-            // Enhanced Water Surface Foam/Glint Mesh
-            const foamGeo = new THREE.PlaneGeometry(650, 650, 60, 60);
-            foamGeo.rotateX(-Math.PI / 2);
-            foamGeo.userData = { originalPos: foamGeo.attributes.position.clone() };
-            const foamMat = new THREE.MeshStandardMaterial({
-                color: 0xccf0ff,
-                emissive: 0x114466,
-                transparent: true,
-                opacity: 0.35,
-                wireframe: true
-            });
-            foamMesh = new THREE.Mesh(foamGeo, foamMat);
-            foamMesh.position.y = WATER_LEVEL + 0.06;
-            scene.add(foamMesh);
-        }
-
-        function createArkObelisk() {
-            obeliskGroup = new THREE.Group();
-            obeliskGroup.position.set(0, getTerrainHeight(0, 0) + 14, -40);
-
-            const crystalGeo = new THREE.OctahedronGeometry(6.5, 2);
-            const crystalMat = new THREE.MeshStandardMaterial({
-                color: 0x00f0ff,
-                emissive: 0x00aacc,
-                emissiveIntensity: 0.85,
-                roughness: 0.15
-            });
-            const crystal = new THREE.Mesh(crystalGeo, crystalMat);
-            obeliskGroup.add(crystal);
-
-            for (let i = 0; i < 3; i++) {
-                const angle = (i * Math.PI * 2) / 3;
-                const pillarGeo = new THREE.CylinderGeometry(0.6, 2.0, 30, 6);
-                const pillarMat = new THREE.MeshStandardMaterial({ color: 0x112233, metalness: 0.9, roughness: 0.2 });
-                const pillar = new THREE.Mesh(pillarGeo, pillarMat);
-                pillar.position.set(Math.cos(angle) * 14, 0, Math.sin(angle) * 14);
-                pillar.rotation.z = Math.cos(angle) * 0.22;
-                obeliskGroup.add(pillar);
-            }
-            scene.add(obeliskGroup);
-        }
-
-        function spawnFoliageAndRocks() {
-            for (let i = 0; i < 240; i++) {
-                const x = (Math.random() - 0.5) * 280;
-                const z = (Math.random() - 0.5) * 280;
-                const y = getTerrainHeight(x, z);
-
-                if (y < 1.2 || y > 32.0) continue;
-
-                const rand = Math.random();
-                if (rand < 0.48) {
-                    createTree(x, y, z);
-                } else if (rand < 0.78) {
-                    createRock(x, y, z);
-                } else {
-                    createBush(x, y, z);
-                }
-            }
-        }
-
-        function createTree(x, y, z) {
-            const group = new THREE.Group();
-            group.position.set(x, y, z);
-
-            const trunkGeo = new THREE.CylinderGeometry(0.35, 0.6, 6.0, 6);
-            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3d28, roughness: 0.9 });
-            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-            trunk.position.y = 3.0;
-            trunk.castShadow = true;
-            group.add(trunk);
-
-            const leafMat = new THREE.MeshStandardMaterial({ color: 0x1e5628, roughness: 0.8, flatShading: true });
-            for (let i = 0; i < 3; i++) {
-                const leafGeo = new THREE.ConeGeometry(3.0 - i * 0.65, 3.5, 6);
-                const leaf = new THREE.Mesh(leafGeo, leafMat);
-                leaf.position.y = 5.2 + i * 2.2;
-                leaf.castShadow = true;
-                group.add(leaf);
-            }
-
-            group.userData = { type: 'tree', hp: 100, maxHp: 100 };
-            scene.add(group);
-            resourceObjects.push(group);
-        }
-
-        function createRock(x, y, z) {
-            const geo = new THREE.DodecahedronGeometry(1.4 + Math.random() * 0.8, 1);
-            const mat = new THREE.MeshStandardMaterial({ color: 0x666666, roughness: 0.85, flatShading: true });
-            const rock = new THREE.Mesh(geo, mat);
-            rock.position.set(x, y + 0.9, z);
-            rock.rotation.set(Math.random(), Math.random(), Math.random());
-            rock.castShadow = true;
-            rock.userData = { type: 'rock', hp: 120, maxHp: 120 };
-            scene.add(rock);
-            resourceObjects.push(rock);
-        }
-
-        function createBush(x, y, z) {
-            const group = new THREE.Group();
-            group.position.set(x, y, z);
-
-            const leafGeo = new THREE.SphereGeometry(1.4, 6, 6);
-            const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e8b46, roughness: 0.9, flatShading: true });
-            const bush = new THREE.Mesh(leafGeo, leafMat);
-            bush.position.y = 0.9;
-            group.add(bush);
-
-            const berryGeo = new THREE.DodecahedronGeometry(0.18);
-            const berryMat = new THREE.MeshStandardMaterial({ color: 0x8a2be2 });
-            for (let i = 0; i < 8; i++) {
-                const b = new THREE.Mesh(berryGeo, berryMat);
-                b.position.set((Math.random() - 0.5) * 1.7, 0.6 + Math.random() * 0.9, (Math.random() - 0.5) * 1.7);
-                group.add(b);
-            }
-
-            group.userData = { type: 'bush', hp: 50, maxHp: 50 };
-            scene.add(group);
-            resourceObjects.push(group);
+            const distFromCenter = Math.sqrt(x * x + z * z);
+            if (distFromCenter > 200) return -10; // Ocean drop
+            let h = Math.sin(x * 0.02) * Math.cos(z * 0.02) * 15;
+            h += Math.sin(x * 0.05 + z * 0.03) * 6;
+            h += (200 - distFromCenter) * 0.12;
+            return Math.max(-8, h);
         }
 
         class Dinosaur {
             constructor(type, x, z) {
-                this.type = type;
-                this.group = new THREE.Group();
-                this.x = x;
-                this.z = z;
-                this.y = getTerrainHeight(x, z);
-                this.group.position.set(this.x, this.y, this.z);
-
-                this.level = Math.floor(Math.random() * 30) + 5;
-                this.state = 'idle';
-                this.tameProgress = 0;
+                this.type = type; // raptor, trike, pteranodon, rex, stego, bronto, spinosaurus, ankylosaurus, dilophosaurus
+                this.mesh = new THREE.Group();
+                this.mesh.position.set(x, getTerrainHeight(x, z), z);
+                
                 this.isTamed = false;
-                this.knockback = new THREE.Vector3();
+                this.isKnockedOut = false;
+                this.torpor = 0;
+                this.maxTorpor = 100;
+                this.targetPos = new THREE.Vector3(x, 0, z);
 
-                this.initStats();
+                this.setupStats();
                 this.buildModel();
-
-                scene.add(this.group);
+                scene.add(this.mesh);
             }
 
-            initStats() {
-                if (this.type === 'dodo') {
-                    this.name = '도도 (Dodo)';
-                    this.hp = 90 + this.level * 10;
-                    this.maxHp = this.hp;
-                    this.torpor = 0;
-                    this.maxTorpor = 60;
-                    this.speed = 0.04;
-                    this.aggro = '온순함';
-                    this.damage = 5;
-                } else if (this.type === 'raptor') {
-                    this.name = '랩터 (Raptor)';
-                    this.hp = 250 + this.level * 24;
-                    this.maxHp = this.hp;
-                    this.torpor = 0;
-                    this.maxTorpor = 170;
-                    this.speed = 0.125;
-                    this.aggro = '선공형 (위험)';
-                    this.damage = 19;
-                } else if (this.type === 'trike') {
-                    this.name = '트리케라톱스 (Trike)';
-                    this.hp = 580 + this.level * 48;
-                    this.maxHp = this.hp;
-                    this.torpor = 0;
-                    this.maxTorpor = 320;
-                    this.speed = 0.065;
-                    this.aggro = '반격형';
-                    this.damage = 29;
-                } else if (this.type === 'rex') {
-                    this.name = '티라노사우루스 (Rex)';
-                    this.hp = 1350 + this.level * 95;
-                    this.maxHp = this.hp;
-                    this.torpor = 0;
-                    this.maxTorpor = 700;
-                    this.speed = 0.10;
-                    this.aggro = '최상위 포식자';
-                    this.damage = 60;
+            setupStats() {
+                switch(this.type) {
+                    case 'raptor': this.maxHp = 120; this.speed = 10; this.maxTorpor = 80; break;
+                    case 'trike': this.maxHp = 250; this.speed = 5; this.maxTorpor = 150; break;
+                    case 'pteranodon': this.maxHp = 90; this.speed = 12; this.maxTorpor = 60; break;
+                    case 'rex': this.maxHp = 500; this.speed = 8; this.maxTorpor = 300; break;
+                    case 'stego': this.maxHp = 300; this.speed = 4; this.maxTorpor = 180; break;
+                    case 'bronto': this.maxHp = 600; this.speed = 3; this.maxTorpor = 400; break;
+                    case 'spinosaurus': this.maxHp = 450; this.speed = 9; this.maxTorpor = 250; break;
+                    case 'ankylosaurus': this.maxHp = 350; this.speed = 3.5; this.maxTorpor = 200; break;
+                    case 'dilophosaurus': this.maxHp = 80; this.speed = 11; this.maxTorpor = 50; break;
+                    default: this.maxHp = 100; this.speed = 5; this.maxTorpor = 100;
                 }
+                this.hp = this.maxHp;
+            }
+
+            getName() {
+                const names = {
+                    raptor: '랩터', trike: '트리케라톱스', pteranodon: '프테라노돈',
+                    rex: '티라노사우루스 (Rex)', stego: '스테고사우루스', bronto: '브론토사우루스',
+                    spinosaurus: '스피노사우루스', ankylosaurus: '안킬로사우루스', dilophosaurus: '딜로포사우루스'
+                };
+                return names[this.type] || '공룡';
             }
 
             buildModel() {
-                const matBody = new THREE.MeshStandardMaterial({
-                    color: this.type === 'dodo' ? 0x8b5a2b : (this.type === 'raptor' ? 0x2e8b57 : (this.type === 'trike' ? 0x8b4513 : 0x800000)),
-                    flatShading: true,
-                    roughness: 0.8
-                });
+                const matColor = this.getColor();
+                const bodyMat = new THREE.MeshStandardMaterial({ color: matColor, roughness: 0.7 });
 
-                if (this.type === 'dodo') {
-                    const body = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 8), matBody);
-                    body.position.y = 0.65;
-                    body.castShadow = true;
-                    this.group.add(body);
+                if (this.type === 'raptor' || this.type === 'rex' || this.type === 'spinosaurus' || this.type === 'dilophosaurus') {
+                    // Bipedal Predators
+                    const scale = this.type === 'rex' ? 2.2 : (this.type === 'spinosaurus' ? 2.0 : (this.type === 'dilophosaurus' ? 0.8 : 1.0));
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(1 * scale, 1.2 * scale, 2 * scale), bodyMat);
+                    body.position.y = 1.2 * scale;
+                    this.mesh.add(body);
 
-                    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 4), new THREE.MeshStandardMaterial({ color: 0xd2b48c }));
-                    beak.rotateX(Math.PI / 2);
-                    beak.position.set(0, 0.8, 0.6);
-                    this.group.add(beak);
+                    const head = new THREE.Mesh(new THREE.BoxGeometry(0.8 * scale, 0.8 * scale, 1.4 * scale), bodyMat);
+                    head.position.set(0, 1.8 * scale, 1.2 * scale);
+                    this.mesh.add(head);
 
-                } else if (this.type === 'raptor') {
-                    const body = new THREE.Mesh(new THREE.ConeGeometry(0.7, 2.2, 6), matBody);
-                    body.rotation.x = Math.PI / 3;
-                    body.position.y = 1.3;
-                    body.castShadow = true;
-                    this.group.add(body);
-
-                    const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 1.0), matBody);
-                    head.position.set(0, 2.0, 0.9);
-                    this.group.add(head);
-
-                    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.3, 2.4, 5), matBody);
-                    tail.rotation.x = -Math.PI / 3;
-                    tail.position.set(0, 1.3, -1.3);
-                    this.group.add(tail);
-
-                } else if (this.type === 'trike') {
-                    const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.6, 3.2), matBody);
-                    body.position.y = 1.3;
-                    body.castShadow = true;
-                    this.group.add(body);
-
-                    const head = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 0.7, 0.5, 6), matBody);
-                    head.position.set(0, 1.9, 1.8);
-                    head.rotation.x = Math.PI / 4;
-                    this.group.add(head);
-
-                    const hornMat = new THREE.MeshStandardMaterial({ color: 0xfffffa });
-                    for (let i of [-0.55, 0.55]) {
-                        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.14, 1.4, 4), hornMat);
-                        horn.position.set(i, 2.3, 2.2);
-                        horn.rotation.x = Math.PI / 3;
-                        this.group.add(horn);
+                    if (this.type === 'spinosaurus') {
+                        const sailMat = new THREE.MeshStandardMaterial({ color: 0xcc3333, roughness: 0.5 });
+                        const sail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.0, 2.2), sailMat);
+                        sail.position.set(0, 2.5, 0);
+                        this.mesh.add(sail);
                     }
 
-                } else if (this.type === 'rex') {
-                    const body = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.2, 4.2), matBody);
-                    body.position.y = 3.2;
-                    body.castShadow = true;
-                    this.group.add(body);
+                    if (this.type === 'dilophosaurus') {
+                        const frillMat = new THREE.MeshStandardMaterial({ color: 0xffaa00, side: THREE.DoubleSide });
+                        const frill = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.2), frillMat);
+                        frill.position.set(0, 1.8, 0.8);
+                        this.mesh.add(frill);
+                    }
+                } else if (this.type === 'trike' || this.type === 'stego' || this.type === 'bronto' || this.type === 'ankylosaurus') {
+                    // Quadruped Herbivores
+                    const scale = this.type === 'bronto' ? 2.8 : (this.type === 'stego' ? 1.4 : 1.2);
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(1.6 * scale, 1.4 * scale, 3 * scale), bodyMat);
+                    body.position.y = 1.2 * scale;
+                    this.mesh.add(body);
 
-                    const head = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.6, 2.8), matBody);
-                    head.position.set(0, 4.5, 2.0);
-                    this.group.add(head);
+                    if (this.type === 'bronto') {
+                        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 6), bodyMat);
+                        neck.position.set(0, 4.5, 2);
+                        neck.rotation.x = 0.3;
+                        this.mesh.add(neck);
+                    } else {
+                        const head = new THREE.Mesh(new THREE.BoxGeometry(1 * scale, 1 * scale, 1.2 * scale), bodyMat);
+                        head.position.set(0, 1.2 * scale, 1.8 * scale);
+                        this.mesh.add(head);
+                    }
+                } else {
+                    // Flying Pteranodon
+                    const body = new THREE.Mesh(new THREE.ConeGeometry(0.5, 2, 4), bodyMat);
+                    body.rotation.x = Math.PI / 2;
+                    body.position.y = 4;
+                    this.mesh.add(body);
 
-                    const tail = new THREE.Mesh(new THREE.ConeGeometry(1.1, 4.8, 6), matBody);
-                    tail.rotation.x = -Math.PI / 4;
-                    tail.position.set(0, 2.7, -3.2);
-                    this.group.add(tail);
+                    const wingMat = new THREE.MeshStandardMaterial({ color: 0x886644, side: THREE.DoubleSide });
+                    const leftWing = new THREE.Mesh(new THREE.PlaneGeometry(3, 1), wingMat);
+                    leftWing.position.set(-1.8, 4, 0);
+                    this.mesh.add(leftWing);
+                    const rightWing = new THREE.Mesh(new THREE.PlaneGeometry(3, 1), wingMat);
+                    rightWing.position.set(1.8, 4, 0);
+                    this.mesh.add(rightWing);
                 }
+            }
+
+            getColor() {
+                const colors = {
+                    raptor: 0x33aa55, trike: 0xaa7733, pteranodon: 0x995533,
+                    rex: 0x882222, stego: 0x4477aa, bronto: 0x668866,
+                    spinosaurus: 0x228888, ankylosaurus: 0x776655, dilophosaurus: 0xbbcc22
+                };
+                return colors[this.type] || 0x777777;
+            }
+
+            knockout() {
+                this.isKnockedOut = true;
+                this.mesh.rotation.z = Math.PI / 2;
+                createToast(`${this.getName()} 기절함! (E키로 고기를 급여하여 길들이기)`, 'text-amber-400');
+            }
+
+            tame() {
+                this.isTamed = true;
+                this.isKnockedOut = false;
+                this.mesh.rotation.z = 0;
+                createToast(`🎉 ${this.getName()} 길들이기 성공!`, 'text-emerald-400');
             }
 
             update(delta) {
-                if (this.knockback.lengthSq() > 0.001) {
-                    this.group.position.addScaledVector(this.knockback, delta * 12);
-                    this.knockback.lerp(new THREE.Vector3(0, 0, 0), delta * 7);
-                }
+                if (this.isKnockedOut) return;
 
-                if (this.state === 'unconscious') {
-                    this.group.rotation.z = Math.PI / 2;
-                    this.group.position.y = getTerrainHeight(this.group.position.x, this.group.position.z) + 0.3;
-                    
-                    this.torpor -= delta * 2.0;
-                    if (this.torpor <= 0) {
-                        this.torpor = 0;
-                        this.state = 'wander';
-                        this.group.rotation.z = 0;
-                        showNotification(`${this.name}가 기절에서 깨어났습니다!`);
-                    }
+                // Ride movement if mounted
+                if (gameState.mountedDino === this) {
+                    this.mesh.position.copy(player.position);
+                    this.mesh.position.y -= player.height;
+                    this.mesh.rotation.y = player.rotation.y;
                     return;
                 }
 
-                const distToPlayer = this.group.position.distanceTo(yawObject.position);
-
-                if (this.isTamed) {
-                    if (distToPlayer > 4.5 && !playerState.isRiding) {
-                        this.group.lookAt(yawObject.position.x, this.group.position.y, yawObject.position.z);
-                        this.group.translateZ(this.speed * 1.5);
-                    }
-                    return;
+                // AI Wandering logic
+                if (Math.random() < 0.01) {
+                    this.targetPos.set(
+                        this.mesh.position.x + (Math.random() - 0.5) * 30,
+                        0,
+                        this.mesh.position.z + (Math.random() - 0.5) * 30
+                    );
                 }
 
-                if ((this.type === 'raptor' || this.type === 'rex') && distToPlayer < 20 && this.state !== 'unconscious') {
-                    this.state = 'chase';
+                const dir = new THREE.Vector3().subVectors(this.targetPos, this.mesh.position);
+                dir.y = 0;
+                if (dir.length() > 1) {
+                    dir.normalize();
+                    this.mesh.position.addScaledVector(dir, this.speed * delta);
+                    this.mesh.position.y = getTerrainHeight(this.mesh.position.x, this.mesh.position.z);
+                    this.mesh.rotation.y = Math.atan2(dir.x, dir.z);
                 }
-
-                if (this.state === 'chase') {
-                    this.group.lookAt(yawObject.position.x, this.group.position.y, yawObject.position.z);
-                    this.group.translateZ(this.speed * 1.25);
-
-                    if (distToPlayer < 2.8) {
-                        this.attackPlayer();
-                    }
-                } else if (this.state === 'wander' || this.state === 'idle') {
-                    if (Math.random() < 0.01) {
-                        this.group.rotation.y += (Math.random() - 0.5) * 2;
-                        this.state = Math.random() < 0.5 ? 'wander' : 'idle';
-                    }
-                    if (this.state === 'wander') {
-                        this.group.translateZ(this.speed * 0.5);
-                    }
-                }
-
-                const terY = getTerrainHeight(this.group.position.x, this.group.position.z);
-                this.group.position.y = Math.max(WATER_LEVEL - 0.3, terY);
-            }
-
-            takeDamage(amount, isTorpor = false) {
-                sfx.playRoar(140);
-                if (isTorpor) {
-                    this.torpor += amount;
-                    createFloatingText(`+${amount} 마비도`, this.group.position, 'text-purple-400');
-                    if (this.torpor >= this.maxTorpor) {
-                        this.torpor = this.maxTorpor;
-                        this.state = 'unconscious';
-                        showNotification(`${this.name}를 기절시켰습니다! 열매나 고기를 제공하세요.`);
-                    }
-                } else {
-                    this.hp -= amount;
-                    createFloatingText(`-${amount}`, this.group.position, 'text-red-500');
-                    if (this.type === 'trike' || this.type === 'dodo') this.state = 'chase';
-                    
-                    if (this.hp <= 0) {
-                        this.die();
-                    }
-                }
-            }
-
-            applyKnockback(fromPos, force = 4.0) {
-                const dir = new THREE.Vector3().subVectors(this.group.position, fromPos);
-                dir.y = 0.25; // Slight vertical lift on hit
-                dir.normalize();
-                
-                // Mass resistance scaling: lighter dinos get pushed back much further
-                const mass = this.type === 'dodo' ? 0.6 : (this.type === 'raptor' ? 1.1 : (this.type === 'trike' ? 2.2 : 3.5));
-                this.knockback.copy(dir.multiplyScalar(force / mass));
-            }
-
-            attackPlayer() {
-                if (Math.random() < 0.05) {
-                    playerState.hp = Math.max(0, playerState.hp - this.damage);
-                    updateVitalsUI();
-                    sfx.playRoar(80);
-                    createFloatingText(`-${this.damage} HP`, yawObject.position, 'text-red-600');
-
-                    if (playerState.hp <= 0) {
-                        onPlayerDeath("야생 공룡의 공격으로 사망하였습니다.");
-                    }
-                }
-            }
-
-            die() {
-                const meatAmount = Math.floor(Math.random() * 8) + 5;
-                addInventoryItem('meat_raw', meatAmount);
-                showNotification(`${this.name} 처치! 날고기 +${meatAmount} 획득`);
-                
-                addPlayerXP(40 + this.level * 6);
-
-                const deadType = this.type;
-                scene.remove(this.group);
-                dinosaurs = dinosaurs.filter(d => d !== this);
-
-                setTimeout(() => {
-                    const x = (Math.random() - 0.5) * 220;
-                    const z = (Math.random() - 0.5) * 220;
-                    dinosaurs.push(new Dinosaur(deadType, x, z));
-                }, 25000);
             }
         }
 
-        function spawnDinosaurs() {
-            const getSafeSpawnPos = (minDist = 25, range = 240) => {
-                let x, z, dist;
-                do {
-                    x = (Math.random() - 0.5) * range;
-                    z = (Math.random() - 0.5) * range;
-                    dist = Math.hypot(x, z);
-                } while (dist < minDist);
-                return { x, z };
+        function initScene() {
+            const container = document.getElementById('canvas-container');
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb);
+            scene.fog = new THREE.FogExp2(0xa0c0e0, 0.005);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            // Lighting
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            sunLight = new THREE.DirectionalLight(0xfffaed, 1.2);
+            sunLight.position.set(100, 150, 50);
+            sunLight.castShadow = true;
+            scene.add(sunLight);
+
+            // Terrain Plane
+            const terrainGeo = new THREE.PlaneGeometry(500, 500, 120, 120);
+            terrainGeo.rotateX(-Math.PI / 2);
+
+            const posAttr = terrainGeo.attributes.position;
+            const colors = [];
+            for (let i = 0; i < posAttr.count; i++) {
+                const x = posAttr.getX(i);
+                const z = posAttr.getZ(i);
+                const y = getTerrainHeight(x, z);
+                posAttr.setY(i, y);
+
+                if (y < 2) colors.push(0.8, 0.75, 0.5); // Beach Sand
+                else if (y < 15) colors.push(0.2, 0.6, 0.2); // Grass
+                else colors.push(0.4, 0.4, 0.45); // Mountain Rock
+            }
+            terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            terrainGeo.computeVertexNormals();
+
+            const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+            terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+            scene.add(terrainMesh);
+
+            // Ocean Shader Water
+            waterUniforms = {
+                uTime: { value: 0 },
+                uSunDirection: { value: new THREE.Vector3(1, 1, 1).normalize() }
             };
+            const waterMat = new THREE.ShaderMaterial({
+                uniforms: waterUniforms,
+                vertexShader: `
+                    uniform float uTime;
+                    varying vec3 vWorldPosition;
+                    void main() {
+                        vec3 pos = position;
+                        pos.z += sin(pos.x * 0.1 + uTime * 2.0) * 0.4;
+                        vec4 worldPosition = modelMatrix * vec4(pos, 1.0);
+                        vWorldPosition = worldPosition.xyz;
+                        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+                    }
+                `,
+                fragmentShader: `
+                    uniform vec3 uSunDirection;
+                    varying vec3 vWorldPosition;
+                    void main() {
+                        vec3 shallow = vec3(0.0, 0.8, 0.9);
+                        vec3 deep = vec3(0.02, 0.1, 0.3);
+                        float depth = clamp(-vWorldPosition.y * 0.1, 0.0, 1.0);
+                        vec3 col = mix(shallow, deep, depth);
+                        gl_FragColor = vec4(col, 0.85);
+                    }
+                `,
+                transparent: true
+            });
+            const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), waterMat);
+            waterMesh.rotation.x = -Math.PI / 2;
+            waterMesh.position.y = 0;
+            scene.add(waterMesh);
 
-            for (let i = 0; i < 15; i++) {
-                const pos = getSafeSpawnPos(15, 240);
-                dinosaurs.push(new Dinosaur('dodo', pos.x, pos.z));
-            }
-            for (let i = 0; i < 7; i++) {
-                const pos = getSafeSpawnPos(30, 240);
-                dinosaurs.push(new Dinosaur('raptor', pos.x, pos.z));
-            }
-            for (let i = 0; i < 6; i++) {
-                const pos = getSafeSpawnPos(20, 220);
-                dinosaurs.push(new Dinosaur('trike', pos.x, pos.z));
-            }
-            for (let i = 0; i < 3; i++) {
-                const pos = getSafeSpawnPos(45, 200);
-                dinosaurs.push(new Dinosaur('rex', pos.x, pos.z));
-            }
+            // ARK Floating Obelisk
+            const obeliskGroup = new THREE.Group();
+            const cryMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x00aaff, roughness: 0.1 });
+            const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(6, 0), cryMat);
+            crystal.name = 'arkCrystal';
+            obeliskGroup.add(crystal);
+            obeliskGroup.position.set(0, 35, 0);
+            scene.add(obeliskGroup);
+
+            populateWorld();
         }
 
-        function createHandTool() {
-            if (handToolMesh) camera.remove(handToolMesh);
-
-            const activeItemId = playerState.hotbar[playerState.activeHotbarIdx];
-            if (!activeItemId) return;
-
-            const toolGroup = new THREE.Group();
-
-            if (activeItemId === 'pick_stone') {
-                const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.8), new THREE.MeshStandardMaterial({ color: 0x5c4033 }));
-                handle.rotation.z = -Math.PI / 4;
-                toolGroup.add(handle);
-
-                const head = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.45, 4), new THREE.MeshStandardMaterial({ color: 0x777777 }));
-                head.rotation.z = Math.PI / 2;
-                head.position.set(0.25, 0.25, 0);
-                toolGroup.add(head);
-
-            } else if (activeItemId === 'axe_stone') {
-                const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.8), new THREE.MeshStandardMaterial({ color: 0x5c4033 }));
-                handle.rotation.z = -Math.PI / 4;
-                toolGroup.add(handle);
-
-                const blade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.06), new THREE.MeshStandardMaterial({ color: 0x888888 }));
-                blade.position.set(0.22, 0.22, 0);
-                toolGroup.add(blade);
-
-            } else if (activeItemId === 'spear') {
-                const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.9), new THREE.MeshStandardMaterial({ color: 0x5c4033 }));
-                shaft.rotation.x = Math.PI / 2;
-                shaft.position.set(0.2, -0.2, -0.6);
-                toolGroup.add(shaft);
-
-            } else if (activeItemId === 'club') {
-                const clubMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.03, 0.9), new THREE.MeshStandardMaterial({ color: 0x3d2314 }));
-                clubMesh.rotation.z = -Math.PI / 4;
-                toolGroup.add(clubMesh);
-            }
-
-            toolGroup.position.set(0.4, -0.35, -0.6);
-            camera.add(toolGroup);
-            handToolMesh = toolGroup;
-        }
-
-        function performPrimaryAction() {
-            if (isSwinging) return;
-            isSwinging = true;
-
-            if (handToolMesh) {
-                const origRotX = handToolMesh.rotation.x;
-                const origRotZ = handToolMesh.rotation.z;
-                
-                handToolMesh.rotation.x -= 0.6;
-                handToolMesh.rotation.z += 0.4;
-
-                setTimeout(() => {
-                    if (handToolMesh) {
-                        handToolMesh.rotation.x = origRotX;
-                        handToolMesh.rotation.z = origRotZ;
-                    }
-                    isSwinging = false;
-                }, 200);
-            } else {
-                setTimeout(() => { isSwinging = false; }, 200);
-            }
-
-            sfx.playSwing();
-
-            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-
-            const activeItemId = playerState.hotbar[playerState.activeHotbarIdx];
-            const activeItem = ITEMS[activeItemId] || { damage: 12, name: '맨손' };
-            const baseDamage = activeItem.damage || 12;
-            const isTorporAttack = activeItem.torporDamage && activeItem.torporDamage > 0;
-
-            const dinoMeshes = dinosaurs.map(d => d.group);
-            const dinoHits = raycaster.intersectObjects(dinoMeshes, true);
-
-            if (dinoHits.length > 0 && dinoHits[0].distance < 4.5) {
-                let hitGroup = dinoHits[0].object;
-                while (hitGroup.parent && hitGroup.parent !== scene) hitGroup = hitGroup.parent;
-                const dino = dinosaurs.find(d => d.group === hitGroup);
-
-                if (dino && dino.state !== 'unconscious') {
-                    // Apply physical knockback impulse away from the player
-                    dino.applyKnockback(yawObject.position, isTorporAttack ? 3.0 : 5.0);
-
-                    if (isTorporAttack) {
-                        sfx.playHitWood();
-                        dino.takeDamage(activeItem.torporDamage, true);
-                    } else {
-                        sfx.playHitStone();
-                        dino.takeDamage(baseDamage, false);
-                    }
-                    return;
+        function populateWorld() {
+            // Trees
+            const treeMat = new THREE.MeshStandardMaterial({ color: 0x2d5a27 });
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3d28 });
+            for (let i = 0; i < 80; i++) {
+                const x = (Math.random() - 0.5) * 350;
+                const z = (Math.random() - 0.5) * 350;
+                const h = getTerrainHeight(x, z);
+                if (h > 1 && h < 25) {
+                    const tree = new THREE.Group();
+                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 5), trunkMat);
+                    trunk.position.y = 2.5;
+                    const leaves = new THREE.Mesh(new THREE.ConeGeometry(3, 7, 5), treeMat);
+                    leaves.position.y = 6;
+                    tree.add(trunk, leaves);
+                    tree.position.set(x, h, z);
+                    scene.add(tree);
+                    trees.push({ mesh: tree });
                 }
             }
 
-            const resourceHits = raycaster.intersectObjects(resourceObjects, true);
-            if (resourceHits.length > 0 && resourceHits[0].distance < 4.5) {
-                let hitObj = resourceHits[0].object;
-                while (hitObj.parent && hitObj.parent !== scene) hitObj = hitObj.parent;
-
-                const resData = hitObj.userData;
-                if (!resData || !resData.type) return;
-
-                resData.hp -= baseDamage;
-
-                if (resData.type === 'tree') {
-                    sfx.playHitWood();
-                    if (activeItem.harvestType === 'axe') {
-                        addInventoryItem('wood', 4);
-                        addInventoryItem('thatch', 1);
-                        createFloatingText('+4 목재, +1 짚', hitObj.position, 'text-amber-500');
-                    } else if (activeItem.harvestType === 'pick') {
-                        addInventoryItem('wood', 1);
-                        addInventoryItem('thatch', 4);
-                        createFloatingText('+1 목재, +4 짚', hitObj.position, 'text-yellow-400');
-                    } else {
-                        addInventoryItem('wood', 2);
-                        addInventoryItem('thatch', 2);
-                        createFloatingText('+2 목재, +2 짚', hitObj.position, 'text-amber-400');
-                    }
-                } else if (resData.type === 'rock') {
-                    sfx.playHitStone();
-                    if (activeItem.harvestType === 'pick') {
-                        addInventoryItem('stone', 4);
-                        createFloatingText('+4 돌', hitObj.position, 'text-gray-300');
-                    } else {
-                        addInventoryItem('stone', 2);
-                        createFloatingText('+2 돌', hitObj.position, 'text-gray-400');
-                    }
-                } else if (resData.type === 'bush') {
-                    sfx.playHitWood();
-                    addInventoryItem('fiber', 4);
-                    addInventoryItem('berry', 2);
-                    if (Math.random() < 0.35) {
-                        addInventoryItem('narcoberry', 1);
-                        createFloatingText('+1 나르코베리', hitObj.position, 'text-indigo-400');
-                    } else {
-                        createFloatingText('+4 섬유, +2 매조베리', hitObj.position, 'text-emerald-400');
-                    }
+            // Rocks & Crystals
+            const rockMat = new THREE.MeshStandardMaterial({ color: 0x666666, roughness: 0.8 });
+            const crystalMat = new THREE.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x0088aa, roughness: 0.2 });
+            for (let i = 0; i < 50; i++) {
+                const x = (Math.random() - 0.5) * 350;
+                const z = (Math.random() - 0.5) * 350;
+                const h = getTerrainHeight(x, z);
+                if (h > 0) {
+                    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(Math.random() * 1.5 + 1), rockMat);
+                    rock.position.set(x, h + 0.5, z);
+                    scene.add(rock);
+                    rocks.push({ mesh: rock });
                 }
+            }
+            for (let i = 0; i < 20; i++) {
+                const x = (Math.random() - 0.5) * 300;
+                const z = (Math.random() - 0.5) * 300;
+                const h = getTerrainHeight(x, z);
+                if (h > 5) {
+                    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.2), crystalMat);
+                    crystal.position.set(x, h + 1, z);
+                    scene.add(crystal);
+                    crystals.push({ mesh: crystal });
+                }
+            }
 
-                addPlayerXP(3);
-
-                if (resData.hp <= 0) {
-                    const resType = resData.type;
-                    scene.remove(hitObj);
-                    resourceObjects = resourceObjects.filter(r => r !== hitObj);
-
-                    setTimeout(() => {
-                        const x = (Math.random() - 0.5) * 240;
-                        const z = (Math.random() - 0.5) * 240;
-                        const y = getTerrainHeight(x, z);
-                        if (y >= 1.0) {
-                            if (resType === 'tree') createTree(x, y, z);
-                            else if (resType === 'rock') createRock(x, y, z);
-                            else if (resType === 'bush') createBush(x, y, z);
-                        }
-                    }, 30000);
+            // Dinosaurs (9 Species)
+            const speciesList = ['raptor', 'trike', 'pteranodon', 'rex', 'stego', 'bronto', 'spinosaurus', 'ankylosaurus', 'dilophosaurus'];
+            for (let i = 0; i < 25; i++) {
+                const type = speciesList[i % speciesList.length];
+                const x = (Math.random() - 0.5) * 300;
+                const z = (Math.random() - 0.5) * 300;
+                if (getTerrainHeight(x, z) > 0) {
+                    dinos.push(new Dinosaur(type, x, z));
                 }
             }
         }
 
-        function initEventListeners() {
-            const canvas = document.getElementById('game-canvas');
-            canvas.addEventListener('click', () => {
-                sfx.init();
-                if (playerState.buildingToPlace) {
-                    placeBuildingStructure();
-                    return;
-                }
-                if (!isPointerLocked) {
-                    canvas.requestPointerLock();
-                } else {
-                    performPrimaryAction();
-                }
+        function setupControls() {
+            const startBtn = document.getElementById('start-btn');
+            const startScreen = document.getElementById('start-screen');
+
+            startBtn.addEventListener('click', () => {
+                sounds.init();
+                startScreen.classList.add('hidden');
+                document.body.requestPointerLock();
             });
 
             document.addEventListener('pointerlockchange', () => {
-                isPointerLocked = (document.pointerLockElement === canvas);
+                isPointerLocked = (document.pointerLockElement === document.body);
             });
 
             document.addEventListener('mousemove', (e) => {
                 if (!isPointerLocked) return;
-
-                const movementX = e.movementX || 0;
-                const movementY = e.movementY || 0;
-
-                yawObject.rotation.y -= movementX * 0.0025;
-                pitchObject.rotation.x -= movementY * 0.0025;
-
-                pitchObject.rotation.x = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitchObject.rotation.x));
+                const sensitivity = 0.0022;
+                player.rotation.y -= e.movementX * sensitivity;
+                player.rotation.x -= e.movementY * sensitivity;
+                player.rotation.x = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, player.rotation.x));
             });
 
-            document.addEventListener('keydown', (e) => {
-                switch (e.code) {
-                    case 'KeyW': moveForward = true; break;
-                    case 'KeyS': moveBackward = true; break;
-                    case 'KeyA': moveLeft = true; break;
-                    case 'KeyD': moveRight = true; break;
-                    case 'ShiftLeft': isSprinting = true; break;
-                    case 'Space': 
-                        isJumping = true;
-                        if (!isSubmerged && yawObject.position.y <= getTerrainHeight(yawObject.position.x, yawObject.position.z) + 1.85) {
-                            velocity.y = 8.8;
-                        }
-                        break;
-                    case 'KeyE': performInteractAction(); break;
-                    case 'KeyL': toggleDayTimeMode(); break;
-                    case 'KeyI': toggleModal('inv'); break;
-                    case 'KeyV': toggleModal('craft'); break;
-                    case 'KeyB': cancelBuildingMode(); break;
-                    case 'Digit1': selectHotbarSlot(0); break;
-                    case 'Digit2': selectHotbarSlot(1); break;
-                    case 'Digit3': selectHotbarSlot(2); break;
-                    case 'Digit4': selectHotbarSlot(3); break;
-                    case 'Digit5': selectHotbarSlot(4); break;
-                    case 'Digit6': selectHotbarSlot(5); break;
+            window.addEventListener('keydown', (e) => {
+                keys[e.code] = true;
+                if (e.code === 'KeyC') toggleCraftingMenu();
+                if (e.code === 'KeyE') handleInteraction();
+                if (e.code.startsWith('Digit')) {
+                    const digit = parseInt(e.code.replace('Digit', '')) - 1;
+                    if (digit >= 0 && digit < 8) selectHotbar(digit);
                 }
             });
 
-            document.addEventListener('keyup', (e) => {
-                switch (e.code) {
-                    case 'KeyW': moveForward = false; break;
-                    case 'KeyS': moveBackward = false; break;
-                    case 'KeyA': moveLeft = false; break;
-                    case 'KeyD': moveRight = false; break;
-                    case 'ShiftLeft': isSprinting = false; break;
-                    case 'Space': isJumping = false; break;
-                }
+            window.addEventListener('keyup', (e) => {
+                keys[e.code] = false;
             });
 
-            if ('ontouchstart' in window) {
-                document.getElementById('touch-controls').classList.remove('hidden');
-                document.getElementById('touch-btn-attack').onclick = performPrimaryAction;
-                document.getElementById('touch-btn-interact').onclick = performInteractAction;
-                
-                const jumpBtn = document.getElementById('touch-btn-jump');
-                jumpBtn.ontouchstart = () => { isJumping = true; };
-                jumpBtn.ontouchend = () => { isJumping = false; };
-            }
+            window.addEventListener('mousedown', (e) => {
+                if (isPointerLocked && e.button === 0) useCurrentItem();
+            });
 
-            document.getElementById('btn-toggle-time').onclick = toggleDayTimeMode;
-            document.getElementById('modal-close-btn').onclick = () => hideModal();
-            document.getElementById('tab-inv-btn').onclick = () => renderModalContent('inv');
-            document.getElementById('tab-craft-btn').onclick = () => renderModalContent('craft');
-            document.getElementById('btn-toggle-inv').onclick = () => toggleModal('inv');
-            document.getElementById('btn-toggle-craft').onclick = () => toggleModal('craft');
-            document.getElementById('respawn-btn').onclick = respawnPlayer;
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
         }
 
-        function toggleDayTimeMode() {
-            isDayAlways = !isDayAlways;
-            const btn = document.getElementById('btn-toggle-time');
-
-            if (isDayAlways) {
-                timeOfDay = 0.35;
-                showNotification("시간 설정: [항상 낮 모드]가 활성화되었습니다.");
-                if (btn) btn.innerHTML = `<i class="fa-solid fa-moon text-indigo-300"></i> 주야 순환 [L]`;
-            } else {
-                showNotification("시간 설정: [자연스러운 주야 순환]으로 전환되었습니다.");
-                if (btn) btn.innerHTML = `<i class="fa-solid fa-sun text-amber-300"></i> 항상 낮 [L]`;
-            }
-        }
-
-        function performInteractAction() {
+        function useCurrentItem() {
+            sounds.playHit();
+            const raycaster = new THREE.Raycaster();
             raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-            
-            const dinoMeshes = dinosaurs.map(d => d.group);
-            const dinoHits = raycaster.intersectObjects(dinoMeshes, true);
 
-            if (dinoHits.length > 0 && dinoHits[0].distance < 4.2) {
-                let hitGroup = dinoHits[0].object;
-                while (hitGroup.parent && hitGroup.parent !== scene) hitGroup = hitGroup.parent;
-                const dino = dinosaurs.find(d => d.group === hitGroup);
+            // Trees
+            const treeHits = raycaster.intersectObjects(trees.map(t => t.mesh), true);
+            if (treeHits.length > 0 && treeHits[0].distance < 7) {
+                sounds.playGather();
+                const amount = gameState.selectedSlot === 1 ? (gameState.equippedAxe === 'metal' ? 15 : 8) : 3;
+                gameState.inventory.wood += amount;
+                addXp(2);
+                createToast(`나무 +${amount}`, 'text-amber-600');
+                updateUI();
+                return;
+            }
 
-                if (dino) {
-                    if (dino.state === 'unconscious' && !dino.isTamed) {
-                        if (playerState.inventory.narcoberry && playerState.inventory.narcoberry > 0) {
-                            playerState.inventory.narcoberry--;
-                            dino.torpor = Math.min(dino.maxTorpor, dino.torpor + 30);
-                            createFloatingText('나르코베리 투여! (+30 마비도)', dino.group.position, 'text-indigo-400');
-                        } else if (dino.type === 'dodo' || dino.type === 'trike') {
-                            if (playerState.inventory.berry && playerState.inventory.berry > 0) {
-                                playerState.inventory.berry--;
-                                dino.tameProgress += 35;
-                                createFloatingText('먹이 주기! (매조베리)', dino.group.position, 'text-purple-300');
-                            } else {
-                                showNotification('테이밍에 필요한 매조베리가 없습니다.');
-                            }
-                        } else {
-                            if (playerState.inventory.meat_raw && playerState.inventory.meat_raw > 0) {
-                                playerState.inventory.meat_raw--;
-                                dino.tameProgress += 35;
-                                createFloatingText('먹이 주기! (날고기)', dino.group.position, 'text-red-400');
-                            } else {
-                                showNotification('테이밍에 필요한 날고기가 없습니다.');
-                            }
-                        }
+            // Rocks
+            const rockHits = raycaster.intersectObjects(rocks.map(r => r.mesh));
+            if (rockHits.length > 0 && rockHits[0].distance < 7) {
+                sounds.playGather();
+                let amount = 3;
+                let metalAmount = 0;
+                if (gameState.selectedSlot === 2) {
+                    amount = gameState.equippedPick === 'metal' ? 8 : 5;
+                    if (gameState.equippedPick === 'metal') metalAmount = Math.floor(Math.random() * 3) + 2;
+                }
+                gameState.inventory.stone += amount;
+                if (metalAmount > 0) {
+                    gameState.inventory.metal += metalAmount;
+                    createToast(`돌 +${amount}, 철광석 +${metalAmount}`, 'text-slate-300');
+                } else {
+                    createToast(`돌 +${amount}`, 'text-gray-400');
+                }
+                addXp(3);
+                updateUI();
+                return;
+            }
 
-                        if (dino.tameProgress >= 100) {
-                            dino.isTamed = true;
-                            dino.state = 'tamed';
-                            dino.group.rotation.z = 0;
-                            showNotification(`축하합니다! ${dino.name}를 길이들였습니다!`);
-                            sfx.playLevelUp();
-                        }
-                        updateInventoryUI();
+            // Dinosaurs Combat / Narcotic
+            for (let dino of dinos) {
+                const dist = dino.mesh.position.distanceTo(player.position);
+                const maxRange = (gameState.selectedSlot === 3 || gameState.selectedSlot === 4) ? 45 : 7;
+
+                if (dist < maxRange) {
+                    if (gameState.selectedSlot === 3) {
+                        dino.hp -= 35;
+                        createToast(`🏹 활 발사! ${dino.getName()}에게 35 피해`, 'text-emerald-400');
+                    } else if (gameState.selectedSlot === 4) {
+                        dino.hp -= 60;
+                        dino.torpor += 30;
+                        sounds.playRoar();
+                        createToast(`💥 장총 발사! ${dino.getName()}에게 60 피해 (마취: ${dino.torpor}/${dino.maxTorpor})`, 'text-rose-400');
+                        if (dino.torpor >= dino.maxTorpor && !dino.isKnockedOut) dino.knockout();
+                    } else if (gameState.selectedSlot === 5 && dino.isKnockedOut && gameState.inventory.narcotic > 0) {
+                        gameState.inventory.narcotic--;
+                        dino.torpor = Math.min(dino.maxTorpor, dino.torpor + 50);
+                        createToast(`🧪 ${dino.getName()}에게 마취약 투여! (마취: ${dino.torpor}/${dino.maxTorpor})`, 'text-purple-400');
+                        updateUI();
                         return;
-                    } else if (dino.isTamed) {
-                        toggleRideDino(dino);
+                    } else {
+                        const dmg = gameState.selectedSlot === 1 ? (gameState.equippedAxe === 'metal' ? 25 : 15) : 10;
+                        dino.hp -= dmg;
+                        createToast(`${dino.getName()}에게 ${dmg} 피해!`, 'text-red-400');
+                    }
+
+                    if (dino.hp <= 0) {
+                        scene.remove(dino.mesh);
+                        dinos.splice(dinos.indexOf(dino), 1);
+                        gameState.inventory.meat += 6;
+                        addXp(35);
+                        createToast(`생고기 +6 획득!`, 'text-rose-400');
+                        updateUI();
+                    }
+                    return;
+                }
+            }
+
+            // Place Building Foundation
+            if (gameState.selectedSlot === 6) {
+                if (gameState.inventory.wood >= 10) {
+                    gameState.inventory.wood -= 10;
+                    buildFoundation();
+                    updateUI();
+                } else {
+                    createToast(`건축 자원이 부족합니다! (나무 10개 필요)`, 'text-red-400');
+                }
+            }
+        }
+
+        function buildFoundation() {
+            const fGeo = new THREE.BoxGeometry(6, 0.4, 6);
+            const fMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.8 });
+            const foundation = new THREE.Mesh(fGeo, fMat);
+            
+            const forward = new THREE.Vector3(0, 0, -5).applyEuler(new THREE.Euler(0, player.rotation.y, 0));
+            foundation.position.copy(player.position).add(forward);
+            foundation.position.y = getTerrainHeight(foundation.position.x, foundation.position.z) + 0.2;
+            
+            scene.add(foundation);
+            gameState.structures.push(foundation);
+            sounds.playCraft();
+            createToast(`목재 토대 설치 완료!`, 'text-amber-400');
+        }
+
+        function handleInteraction() {
+            for (let dino of dinos) {
+                const dist = dino.mesh.position.distanceTo(player.position);
+                if (dist < 6) {
+                    if (dino.isKnockedOut) {
+                        if (gameState.inventory.meat >= 2) {
+                            gameState.inventory.meat -= 2;
+                            dino.tame();
+                            updateUI();
+                        } else {
+                            createToast(`길들이기 위한 고기가 부족합니다! (고기 2개 필요)`, 'text-amber-400');
+                        }
+                        return;
+                    }
+
+                    if (dino.isTamed) {
+                        if (gameState.mountedDino === dino) {
+                            gameState.mountedDino = null;
+                            document.getElementById('dino-hud').classList.add('hidden');
+                            createToast(`공룡에서 내렸습니다.`, 'text-gray-300');
+                        } else {
+                            gameState.mountedDino = dino;
+                            document.getElementById('dino-hud').classList.remove('hidden');
+                            document.getElementById('dino-name').innerText = `${dino.getName()} [길들임]`;
+                            createToast(`${dino.getName()}에 탑승했습니다!`, 'text-emerald-400');
+                        }
                         return;
                     }
                 }
             }
 
-            const bushHits = raycaster.intersectObjects(resourceObjects, true);
-            if (bushHits.length > 0 && bushHits[0].distance < 3.5) {
-                let hitObj = bushHits[0].object;
-                while (hitObj.parent && hitObj.parent !== scene) hitObj = hitObj.parent;
-                if (hitObj.userData.type === 'bush') {
-                    addInventoryItem('fiber', 5);
-                    addInventoryItem('berry', 3);
-                    createFloatingText('+5 섬유, +3 매조베리', hitObj.position, 'text-emerald-400');
-                    scene.remove(hitObj);
-                    resourceObjects = resourceObjects.filter(r => r !== hitObj);
-                }
-            }
+            sounds.playGather();
+            gameState.inventory.fiber += 3;
+            addXp(1);
+            createToast(`섬유 +3`, 'text-emerald-400');
+            updateUI();
         }
 
-        function startBuildingMode(buildType) {
-            cancelBuildingMode();
-            playerState.buildingToPlace = buildType;
-            document.getElementById('build-mode-indicator').classList.remove('hidden');
-
-            const mat = new THREE.MeshStandardMaterial({
-                color: 0x00f0ff,
-                transparent: true,
-                opacity: 0.5,
-                wireframe: true
+        function selectHotbar(index) {
+            gameState.selectedSlot = index;
+            document.querySelectorAll('.hotbar-slot').forEach((slot, i) => {
+                if (i === index) {
+                    slot.classList.add('border-cyan-400', 'bg-cyan-950/60', 'shadow-[0_0_12px_rgba(0,240,255,0.4)]');
+                } else {
+                    slot.classList.remove('border-cyan-400', 'bg-cyan-950/60', 'shadow-[0_0_12px_rgba(0,240,255,0.4)]');
+                }
             });
-
-            if (buildType === 'foundation') {
-                buildPreviewMesh = new THREE.Mesh(new THREE.BoxGeometry(4, 0.4, 4), mat);
-            } else if (buildType === 'wall') {
-                buildPreviewMesh = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 0.3), mat);
-            } else if (buildType === 'campfire') {
-                buildPreviewMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.4, 8), mat);
-            }
-            scene.add(buildPreviewMesh);
-            hideModal();
         }
 
-        function cancelBuildingMode() {
-            playerState.buildingToPlace = null;
-            document.getElementById('build-mode-indicator').classList.add('hidden');
-            if (buildPreviewMesh) {
-                scene.remove(buildPreviewMesh);
-                buildPreviewMesh = null;
-            }
-        }
-
-        function placeBuildingStructure() {
-            if (!playerState.buildingToPlace || !buildPreviewMesh) return;
-
-            const buildType = playerState.buildingToPlace;
-            const mat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.8 });
-            let realMesh;
-
-            if (buildType === 'foundation') {
-                realMesh = new THREE.Mesh(new THREE.BoxGeometry(4, 0.4, 4), mat);
-            } else if (buildType === 'wall') {
-                realMesh = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 0.3), mat);
-            } else if (buildType === 'campfire') {
-                realMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.4, 8), new THREE.MeshStandardMaterial({ color: 0x555555 }));
-            }
-
-            realMesh.position.copy(buildPreviewMesh.position);
-            realMesh.rotation.copy(buildPreviewMesh.rotation);
-            realMesh.castShadow = true;
-            realMesh.receiveShadow = true;
-            scene.add(realMesh);
-
-            sfx.playBuild();
-            showNotification('건축물이 성공적으로 설치되었습니다.');
-
-            const itemId = buildType === 'foundation' ? 'found_wood' : (buildType === 'wall' ? 'wall_wood' : 'campfire');
-            playerState.inventory[itemId]--;
-            if (playerState.inventory[itemId] <= 0) delete playerState.inventory[itemId];
-
-            cancelBuildingMode();
-            calculateWeight();
-            updateInventoryUI();
-        }
-
-        function toggleRideDino(dino) {
-            if (!playerState.isRiding) {
-                playerState.isRiding = true;
-                playerState.ridingDino = dino;
-                showNotification(`${dino.name}에 탑승했습니다!`);
-            } else {
-                playerState.isRiding = false;
-                playerState.ridingDino = null;
-                showNotification(`공룡에서 하차했습니다.`);
-            }
-        }
-
-        function addInventoryItem(id, count = 1) {
-            playerState.inventory[id] = (playerState.inventory[id] || 0) + count;
-            calculateWeight();
-            updateVitalsUI();
-            updateInventoryUI();
-        }
-
-        function calculateWeight() {
-            let total = 0;
-            for (let [id, qty] of Object.entries(playerState.inventory)) {
-                if (ITEMS[id]) {
-                    total += (ITEMS[id].weight || 0.1) * qty;
-                }
-            }
-            playerState.weight = parseFloat(total.toFixed(1));
-        }
-
-        function addPlayerXP(amount) {
-            playerState.xp += amount;
-            if (playerState.xp >= playerState.lvl * 50) {
-                playerState.lvl++;
-                playerState.xp = 0;
-                playerState.maxHp += 20;
-                playerState.hp = playerState.maxHp;
-                playerState.maxWeight += 15;
-                playerState.maxOxygen += 15;
-                playerState.oxygen = playerState.maxOxygen;
-                sfx.playLevelUp();
-                showNotification(`레벨 업! Lv.${playerState.lvl} 달성 (체력, 산소, 무게 증가)`);
-                document.getElementById('player-lvl-display').innerText = `Lv.${playerState.lvl} 아일랜드 탐험가`;
-            }
-        }
-
-        function craftItem(recipeId) {
-            const recipe = RECIPES.find(r => r.id === recipeId);
-            if (!recipe) return;
-
-            for (let [res, qty] of Object.entries(recipe.req)) {
-                if (!playerState.inventory[res] || playerState.inventory[res] < qty) {
-                    showNotification(`재료 부족: ${ITEMS[res].name} x${qty}`);
-                    return;
-                }
-            }
-
-            for (let [res, qty] of Object.entries(recipe.req)) {
-                playerState.inventory[res] -= qty;
-                if (playerState.inventory[res] <= 0) delete playerState.inventory[res];
-            }
-
-            addInventoryItem(recipeId, 1);
-            addPlayerXP(15);
-            showNotification(`${ITEMS[recipeId].name} 제작 완료!`);
-            renderModalContent('craft');
-        }
-
-        function initHotbarUI() {
-            const container = document.getElementById('hotbar-container');
-            container.innerHTML = '';
-
-            for (let i = 0; i < 6; i++) {
-                const itemId = playerState.hotbar[i];
-                const item = ITEMS[itemId];
-                
-                const slot = document.createElement('div');
-                slot.className = `inv-slot rounded-xl flex items-center justify-center cursor-pointer ${i === playerState.activeHotbarIdx ? 'active' : ''}`;
-                
-                if (item) {
-                    slot.innerHTML = `
-                        <i class="fa-solid ${item.icon} text-2xl ${item.color}"></i>
-                        <span class="absolute bottom-1 right-1 text-[10px] font-bold text-cyan-300">${playerState.inventory[itemId] || 1}</span>
-                    `;
-                }
-                
-                slot.onclick = () => selectHotbarSlot(i);
-                container.appendChild(slot);
-            }
-        }
-
-        function selectHotbarSlot(idx) {
-            playerState.activeHotbarIdx = idx;
-            initHotbarUI();
-            createHandTool();
-        }
-
-        function updateVitalsUI() {
-            document.getElementById('hp-text').innerText = `${Math.ceil(playerState.hp)} / ${playerState.maxHp}`;
-            document.getElementById('hp-bar').style.width = `${(playerState.hp / playerState.maxHp) * 100}%`;
-
-            document.getElementById('oxygen-text').innerText = `${Math.ceil(playerState.oxygen)} / ${playerState.maxOxygen}`;
-            document.getElementById('oxygen-bar').style.width = `${Math.max(0, (playerState.oxygen / playerState.maxOxygen) * 100)}%`;
-
-            document.getElementById('stam-text').innerText = `${Math.ceil(playerState.stam)} / ${playerState.maxStam}`;
-            document.getElementById('stam-bar').style.width = `${(playerState.stam / playerState.maxStam) * 100}%`;
-
-            document.getElementById('food-text').innerText = `${Math.ceil(playerState.food)} / ${playerState.maxFood}`;
-            document.getElementById('food-bar').style.width = `${(playerState.food / playerState.maxFood) * 100}%`;
-
-            document.getElementById('water-text').innerText = `${Math.ceil(playerState.water)} / ${playerState.maxWater}`;
-            document.getElementById('water-bar').style.width = `${(playerState.water / playerState.maxWater) * 100}%`;
-
-            document.getElementById('weight-text').innerText = `${playerState.weight} / ${playerState.maxWeight} kg`;
-            document.getElementById('weight-bar').style.width = `${Math.min(100, (playerState.weight / playerState.maxWeight) * 100)}%`;
-        }
-
-        function updateInventoryUI() {
-            initHotbarUI();
-            if (!document.getElementById('modal-container').classList.contains('hidden')) {
-                renderModalContent('inv');
-            }
-        }
-
-        function showNotification(msg) {
-            const container = document.getElementById('notifications');
-            const toast = document.createElement('div');
-            toast.className = 'ark-glass px-4 py-2.5 rounded-xl border border-cyan-400/50 text-cyan-300 font-bold text-xs shadow-lg';
-            toast.innerHTML = `<i class="fa-solid fa-circle-info mr-2 text-cyan-400"></i>${msg}`;
-            container.appendChild(toast);
-            setTimeout(() => toast.remove(), 3500);
-        }
-
-        function createFloatingText(text, pos3D, colorClass = 'text-cyan-300') {
-            const elem = document.createElement('div');
-            elem.className = `float-text text-sm ${colorClass}`;
-            elem.innerText = text;
-
-            const vector = pos3D.clone().project(camera);
-            const x = (vector.x * .5 + .5) * window.innerWidth;
-            const y = (-(vector.y * .5) + .5) * window.innerHeight;
-
-            elem.style.left = `${x}px`;
-            elem.style.top = `${y}px`;
-            document.body.appendChild(elem);
-
-            setTimeout(() => elem.remove(), 1200);
-        }
-
-        function toggleModal(tab = 'inv') {
-            const modal = document.getElementById('modal-container');
+        function toggleCraftingMenu() {
+            const modal = document.getElementById('crafting-modal');
             if (modal.classList.contains('hidden')) {
                 modal.classList.remove('hidden');
                 document.exitPointerLock();
-                renderModalContent(tab);
+                renderCraftingUI();
             } else {
-                hideModal();
+                modal.classList.add('hidden');
+                document.body.requestPointerLock();
             }
         }
 
-        function hideModal() {
-            document.getElementById('modal-container').classList.add('hidden');
-        }
+        function renderCraftingUI() {
+            const invContainer = document.getElementById('inventory-list');
+            invContainer.innerHTML = '';
+            const labels = { wood: '나무', stone: '돌', metal: '철광석', fiber: '섬유', crystal: '크리스탈', meat: '생고기', narcotic: '마취약' };
 
-        function renderModalContent(tab) {
-            const grid = document.getElementById('inventory-grid');
-            const craftList = document.getElementById('crafting-list');
-            
-            document.getElementById('inv-weight-summary').innerText = `소지 무게: ${playerState.weight} / ${playerState.maxWeight} kg`;
-
-            if (tab === 'inv') {
-                grid.innerHTML = '';
-                for (let [id, qty] of Object.entries(playerState.inventory)) {
-                    if (qty <= 0) continue;
-                    const item = ITEMS[id] || { name: id, icon: 'fa-box', color: 'text-white' };
-                    
-                    const slot = document.createElement('div');
-                    slot.className = 'inv-slot rounded-2xl p-2 flex flex-col items-center justify-between cursor-pointer hover:border-cyan-400';
-                    slot.innerHTML = `
-                        <i class="fa-solid ${item.icon} text-2xl ${item.color}"></i>
-                        <div class="text-[10px] text-center font-bold text-gray-200 leading-tight">${item.name}</div>
-                        <span class="text-xs text-cyan-400 font-bold">${qty}</span>
-                    `;
-
-                    slot.onclick = () => {
-                        if (item.food || item.water) {
-                            playerState.food = Math.min(playerState.maxFood, playerState.food + (item.food || 0));
-                            playerState.water = Math.min(playerState.maxWater, playerState.water + (item.water || 0));
-                            playerState.hp = Math.min(playerState.maxHp, playerState.hp + (item.hp || 0));
-                            playerState.inventory[id]--;
-                            if (playerState.inventory[id] <= 0) delete playerState.inventory[id];
-                            showNotification(`${item.name}을(를) 섭취했습니다.`);
-                            calculateWeight();
-                            updateVitalsUI();
-                            renderModalContent('inv');
-                        } else if (item.type === 'tool') {
-                            playerState.hotbar[playerState.activeHotbarIdx] = id;
-                            initHotbarUI();
-                            createHandTool();
-                            showNotification(`${item.name}을(를) 핫바에 등록했습니다.`);
-                        } else if (item.type === 'structure') {
-                            startBuildingMode(item.buildType);
-                        }
-                    };
-                    grid.appendChild(slot);
-                }
+            for (let [k, v] of Object.entries(gameState.inventory)) {
+                invContainer.innerHTML += `
+                    <div class="flex justify-between items-center bg-white/5 px-3 py-2 rounded-lg text-xs">
+                        <span class="text-gray-300">${labels[k] || k}</span>
+                        <span class="font-tech text-cyan-400 font-bold">${v}</span>
+                    </div>`;
             }
 
-            craftList.innerHTML = '';
-            RECIPES.forEach(rec => {
-                const item = ITEMS[rec.id];
-                const card = document.createElement('div');
-                card.className = 'ark-glass p-3 rounded-2xl flex items-center justify-between border border-cyan-500/20';
-
-                let reqHtml = '';
-                for (let [rId, qty] of Object.entries(rec.req)) {
-                    const has = playerState.inventory[rId] || 0;
-                    const color = has >= qty ? 'text-emerald-400' : 'text-red-400';
-                    reqHtml += `<span class="${color} text-[11px] mr-2">${ITEMS[rId].name}: ${has}/${qty}</span>`;
+            const recipeContainer = document.getElementById('recipe-list');
+            recipeContainer.innerHTML = '';
+            gameState.recipes.forEach(recipe => {
+                let canCraft = true;
+                let costs = [];
+                for (let [res, req] of Object.entries(recipe.cost)) {
+                    costs.push(`${labels[res] || res} ${req}`);
+                    if ((gameState.inventory[res] || 0) < req) canCraft = false;
                 }
 
-                card.innerHTML = `
-                    <div class="flex items-center gap-3">
-                        <i class="fa-solid ${item.icon} text-xl ${item.color}"></i>
+                recipeContainer.innerHTML += `
+                    <div class="p-3 rounded-xl border flex flex-col justify-between ${canCraft ? 'bg-cyan-950/20 border-cyan-500/40 hover:border-cyan-400' : 'bg-black/40 border-gray-800 opacity-60'}">
                         <div>
-                            <div class="font-bold text-xs text-white">${item.name}</div>
-                            <div class="text-[10px]">${reqHtml}</div>
+                            <div class="flex items-center space-x-2 mb-1">
+                                <i class="fa-solid ${recipe.icon} text-cyan-400"></i>
+                                <span class="font-bold text-sm text-gray-200">${recipe.name}</span>
+                            </div>
+                            <p class="text-[11px] text-gray-400 mb-2">${recipe.text}</p>
+                            <div class="text-[10px] text-amber-400 font-mono">재료: ${costs.join(', ')}</div>
                         </div>
-                    </div>
-                    <button class="ark-btn px-3 py-1 rounded-lg text-xs font-bold text-cyan-300">제작</button>
-                `;
-                card.querySelector('button').onclick = () => craftItem(rec.id);
-                craftList.appendChild(card);
+                        <button onclick="craftItem('${recipe.id}')" ${!canCraft ? 'disabled' : ''} class="mt-3 w-full py-1.5 rounded-lg text-xs font-tech font-bold ${canCraft ? 'glass-btn text-cyan-200' : 'bg-gray-800 text-gray-500 cursor-not-allowed'}">
+                            제작하기
+                        </button>
+                    </div>`;
             });
         }
 
-        function initGameLoop() {
-            function animate() {
-                requestAnimationFrame(animate);
+        function craftItem(recipeId) {
+            const recipe = gameState.recipes.find(r => r.id === recipeId);
+            if (!recipe) return;
 
-                const delta = clock.getDelta();
-                const elapsedTime = clock.getElapsedTime();
-
-                // 1. Time & Sky Cycle
-                if (!isDayAlways) {
-                    timeOfDay += delta * 0.005;
-                    if (timeOfDay > 1) timeOfDay = 0;
-                } else {
-                    timeOfDay = 0.35;
-                }
-
-                const sunAngle = timeOfDay * Math.PI * 2;
-                dirLight.position.x = Math.cos(sunAngle) * 160;
-                dirLight.position.y = Math.sin(sunAngle) * 160;
-
-                const isNight = dirLight.position.y < 0;
-
-                dirLight.intensity = isNight ? 0.4 : 1.35;
-                dirLight.color.setHex(isNight ? 0x5577ff : 0xfff5ea);
-                ambientLight.intensity = isNight ? 0.45 : 0.6;
-                ambientLight.color.setHex(isNight ? 0x223355 : 0xffffff);
-
-                scene.background.setHex(isNight ? 0x070d18 : 0x87ceeb);
-                scene.fog.color.setHex(isNight ? 0x070d18 : 0x87ceeb);
-
-                if (playerTorch) {
-                    playerTorch.intensity = isNight ? 4.5 : 0;
-                }
-
-                if (obeliskGroup) obeliskGroup.rotation.y += delta * 0.2;
-
-                const hours = Math.floor(timeOfDay * 24);
-                document.getElementById('time-display').innerText = `${hours.toString().padStart(2, '0')}:00 (${isNight ? '야간' : '주간'})`;
-
-                /* Real-time Dynamic Ocean Wave Animation */
-                if (waterMesh && waterMesh.geometry) {
-                    const pos = waterMesh.geometry.attributes.position;
-                    const orig = waterMesh.geometry.userData.originalPos;
-
-                    for (let i = 0; i < pos.count; i++) {
-                        const u = orig.getX(i);
-                        const v = orig.getZ(i);
-                        
-                        // Realistic multi-wave superposition for dynamic water surface texture
-                        const wave1 = Math.sin(u * 0.08 + elapsedTime * 2.4) * 0.42;
-                        const wave2 = Math.cos(v * 0.09 + elapsedTime * 1.9) * 0.32;
-                        const wave3 = Math.sin((u + v) * 0.05 + elapsedTime * 1.5) * 0.25;
-                        const ripple = Math.sin(u * 0.25 - elapsedTime * 3.0) * Math.cos(v * 0.25 - elapsedTime * 3.0) * 0.08;
-                        
-                        pos.setY(i, wave1 + wave2 + wave3 + ripple);
-                    }
-                    pos.needsUpdate = true;
-                    waterMesh.geometry.computeVertexNormals();
-                }
-
-                if (foamMesh && foamMesh.geometry) {
-                    const pos = foamMesh.geometry.attributes.position;
-                    const orig = foamMesh.geometry.userData.originalPos;
-
-                    for (let i = 0; i < pos.count; i++) {
-                        const u = orig.getX(i);
-                        const v = orig.getZ(i);
-                        const wave = Math.sin(u * 0.08 + elapsedTime * 2.4 + 0.4) * 0.42;
-                        pos.setY(i, wave);
-                    }
-                    pos.needsUpdate = true;
-                }
-
-                // 2. Vitals Decay & Swimming/Submerged System
-                const playerHeadY = yawObject.position.y;
-                const waterOverlay = document.getElementById('water-overlay');
-                
-                if (playerHeadY <= WATER_LEVEL + 0.3) {
-                    if (!isSubmerged) {
-                        isSubmerged = true;
-                        showNotification("파도치는 바다 속으로 들어갔습니다. [Space]를 눌러 수면 위로 헤엄치세요.");
-                    }
-                    waterOverlay.style.display = 'block';
-
-                    playerState.oxygen = Math.max(0, playerState.oxygen - delta * 7.5);
-                    
-                    if (playerState.oxygen <= 0) {
-                        playerState.hp = Math.max(0, playerState.hp - delta * 18);
-                        if (Math.random() < 0.1) {
-                            createFloatingText('익사 중! -18 HP', yawObject.position, 'text-teal-300');
-                        }
-                        if (playerState.hp <= 0) {
-                            onPlayerDeath("산소가 부족하여 익사했습니다.");
-                        }
-                    }
-                } else {
-                    if (isSubmerged) {
-                        isSubmerged = false;
-                    }
-                    waterOverlay.style.display = 'none';
-
-                    if (playerState.oxygen < playerState.maxOxygen) {
-                        playerState.oxygen = Math.min(playerState.maxOxygen, playerState.oxygen + delta * 35.0);
-                    }
-                }
-
-                playerState.food = Math.max(0, playerState.food - delta * 0.2);
-                playerState.water = Math.max(0, playerState.water - delta * 0.3);
-
-                if (playerState.food <= 0 || playerState.water <= 0) {
-                    playerState.hp = Math.max(0, playerState.hp - delta * 2);
-                    if (playerState.hp <= 0) onPlayerDeath("굶주림/탈수로 사망하였습니다.");
-                }
-
-                if (!isSprinting && playerState.stam < playerState.maxStam) {
-                    playerState.stam = Math.min(playerState.maxStam, playerState.stam + delta * 15);
-                }
-
-                updateVitalsUI();
-
-                // 3. Movement Physics (Water Buoyancy & Terrain Collision)
-                if (isPointerLocked || playerState.isRiding) {
-                    const moveSpeed = (isSprinting && playerState.stam > 0) ? (isSubmerged ? 8 : 12) : (isSubmerged ? 4.5 : 6);
-                    if (isSprinting) playerState.stam = Math.max(0, playerState.stam - delta * 20);
-
-                    direction.z = Number(moveForward) - Number(moveBackward);
-                    direction.x = Number(moveRight) - Number(moveLeft);
-                    direction.normalize();
-
-                    if (moveForward || moveBackward) velocity.z -= direction.z * moveSpeed * delta * 8;
-                    if (moveLeft || moveRight) velocity.x -= direction.x * moveSpeed * delta * 8;
-
-                    velocity.x -= velocity.x * 10.0 * delta;
-                    velocity.z -= velocity.z * 10.0 * delta;
-
-                    if (isSubmerged) {
-                        if (isJumping) {
-                            velocity.y = Math.min(6.5, velocity.y + delta * 22.0);
-                        } else {
-                            velocity.y -= 2.0 * delta;
-                            velocity.y = Math.max(-2.5, velocity.y);
-                        }
-                    } else {
-                        velocity.y -= 26.0 * delta;
-                    }
-
-                    yawObject.translateX(-velocity.x * delta);
-                    yawObject.translateZ(velocity.z * delta);
-                    yawObject.position.y += velocity.y * delta;
-
-                    const terrainY = getTerrainHeight(yawObject.position.x, yawObject.position.z) + 1.85;
-                    if (yawObject.position.y < terrainY) {
-                        velocity.y = 0;
-                        yawObject.position.y = terrainY;
-                    }
-
-                    if (playerState.isRiding && playerState.ridingDino) {
-                        playerState.ridingDino.group.position.copy(yawObject.position);
-                        playerState.ridingDino.group.position.y -= 1.5;
-                        playerState.ridingDino.group.rotation.y = yawObject.rotation.y;
-                    }
-                }
-
-                // 4. Update Building Preview Raycast
-                if (playerState.buildingToPlace && buildPreviewMesh) {
-                    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-                    const intersects = raycaster.intersectObject(terrainMesh);
-                    if (intersects.length > 0) {
-                        buildPreviewMesh.position.copy(intersects[0].point);
-                        buildPreviewMesh.position.y += 0.2;
-                        buildPreviewMesh.rotation.y = yawObject.rotation.y;
-                    }
-                }
-
-                // 5. Update Dinosaurs
-                dinosaurs.forEach(dino => dino.update(delta));
-
-                // 6. Target HUD
-                updateTargetHUD();
-
-                renderer.render(scene, camera);
+            for (let [res, req] of Object.entries(recipe.cost)) {
+                gameState.inventory[res] -= req;
             }
 
+            sounds.playCraft();
+            addXp(15);
+
+            if (recipeId === 'metal_axe') {
+                gameState.equippedAxe = 'metal';
+                document.getElementById('slot-2-label').innerText = '철도끼';
+            } else if (recipeId === 'metal_pick') {
+                gameState.equippedPick = 'metal';
+                document.getElementById('slot-3-label').innerText = '철곡괭이';
+            } else if (recipeId === 'narcotic') {
+                gameState.inventory.narcotic = (gameState.inventory.narcotic || 0) + 1;
+            } else if (recipeId === 'cooked_meat') {
+                gameState.hp = Math.min(gameState.maxHp, gameState.hp + 30);
+                gameState.hunger = Math.min(gameState.maxHunger, gameState.hunger + 40);
+            }
+
+            createToast(`${recipe.name} 제작 완료!`, 'text-cyan-400');
+            updateUI();
+            renderCraftingUI();
+        }
+
+        function addXp(amount) {
+            gameState.xp += amount;
+            if (gameState.xp >= gameState.maxXp) {
+                gameState.level++;
+                gameState.xp -= gameState.maxXp;
+                gameState.maxXp = Math.floor(gameState.maxXp * 1.5);
+                gameState.maxHp += 20;
+                gameState.hp = gameState.maxHp;
+                createToast(`🎉 LEVEL UP! 레벨 ${gameState.level} 달성!`, 'text-yellow-300');
+            }
+            updateUI();
+        }
+
+        function damagePlayer(amount) {
+            gameState.hp -= amount;
+            if (gameState.hp <= 0) {
+                gameState.hp = 0;
+                createToast('💀 사망했습니다! 맵과 자원이 초기화되어 시작 위치에서 재태어납니다.', 'text-red-500');
+                resetGameAndWorld();
+            } else {
+                updateUI();
+            }
+        }
+
+        function resetGameAndWorld() {
+            gameState.mountedDino = null;
+            document.getElementById('dino-hud').classList.add('hidden');
+
+            trees.forEach(t => scene.remove(t.mesh)); trees.length = 0;
+            rocks.forEach(r => scene.remove(r.mesh)); rocks.length = 0;
+            crystals.forEach(c => scene.remove(c.mesh)); crystals.length = 0;
+            dinos.forEach(d => scene.remove(d.mesh)); dinos.length = 0;
+            gameState.structures.forEach(s => scene.remove(s)); gameState.structures.length = 0;
+
+            gameState.level = 1; gameState.xp = 0; gameState.maxXp = 100;
+            gameState.hp = 100; gameState.maxHp = 100;
+            gameState.hunger = 100; gameState.maxHunger = 100;
+            gameState.stamina = 100; gameState.maxStamina = 100;
+            gameState.time = 12.0; gameState.day = 1;
+            gameState.inventory = { wood: 15, stone: 10, fiber: 20, crystal: 5, meat: 3, narcotic: 0, metal: 0 };
+
+            player.position.set(0, getTerrainHeight(0, 30) + player.height, 30);
+            player.velocity.set(0, 0, 0);
+
+            populateWorld();
+            selectHotbar(0);
+            updateUI();
+        }
+
+        function createToast(message, colorClass = 'text-cyan-300') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast glass-panel px-4 py-2 rounded-xl text-xs font-bold border border-cyan-500/30 shadow-lg ${colorClass}`;
+            toast.innerHTML = `<i class="fa-solid fa-bell mr-2"></i> ${message}`;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        function updateUI() {
+            document.getElementById('player-level').innerText = gameState.level;
+            document.getElementById('xp-text').innerText = `EXP ${gameState.xp} / ${gameState.maxXp}`;
+            document.getElementById('hp-val').innerText = `${Math.round(gameState.hp)}/${gameState.maxHp}`;
+            document.getElementById('hp-bar').style.width = `${(gameState.hp / gameState.maxHp) * 100}%`;
+            document.getElementById('hunger-val').innerText = `${Math.round(gameState.hunger)}/${gameState.maxHunger}`;
+            document.getElementById('hunger-bar').style.width = `${(gameState.hunger / gameState.maxHunger) * 100}%`;
+            document.getElementById('stamina-val').innerText = `${Math.round(gameState.stamina)}/${gameState.maxStamina}`;
+            document.getElementById('stamina-bar').style.width = `${(gameState.stamina / gameState.maxStamina) * 100}%`;
+        }
+
+        let lastTime = performance.now();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const now = performance.now();
+            const delta = Math.min((now - lastTime) / 1000, 0.1);
+            lastTime = now;
+
+            // Day / Night Cycle
+            gameState.time += delta * 0.05;
+            if (gameState.time >= 24) { gameState.time = 0; gameState.day++; }
+
+            const hours = Math.floor(gameState.time);
+            const minutes = Math.floor((gameState.time - hours) * 60);
+            document.getElementById('time-display').innerText = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+            document.getElementById('day-count').innerText = gameState.day;
+
+            const sunAngle = (gameState.time / 24) * Math.PI * 2 - Math.PI / 2;
+            sunLight.position.x = Math.cos(sunAngle) * 200;
+            sunLight.position.y = Math.sin(sunAngle) * 200;
+            if (waterUniforms) waterUniforms.uTime.value = now * 0.001;
+
+            // Player Physics
+            if (isPointerLocked) {
+                let speed = keys['ShiftLeft'] ? player.sprintSpeed : player.speed;
+
+                if (keys['ShiftLeft'] && (keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD'])) {
+                    gameState.stamina = Math.max(0, gameState.stamina - delta * 12);
+                    if (gameState.stamina <= 0) speed = player.speed;
+                } else {
+                    gameState.stamina = Math.min(gameState.maxStamina, gameState.stamina + delta * 8);
+                }
+
+                gameState.hunger = Math.max(0, gameState.hunger - delta * 0.4);
+                if (gameState.hunger <= 0) damagePlayer(delta * 2);
+
+                const moveVector = new THREE.Vector3();
+                if (keys['KeyW']) moveVector.z -= 1;
+                if (keys['KeyS']) moveVector.z += 1;
+                if (keys['KeyA']) moveVector.x -= 1;
+                if (keys['KeyD']) moveVector.x += 1;
+
+                moveVector.normalize();
+                moveVector.applyEuler(new THREE.Euler(0, player.rotation.y, 0));
+
+                player.position.x += moveVector.x * speed * delta;
+                player.position.z += moveVector.z * speed * delta;
+
+                const terrainY = getTerrainHeight(player.position.x, player.position.z);
+                const targetY = terrainY + player.height;
+
+                if (keys['Space'] && player.isGrounded) {
+                    player.velocity.y = 10;
+                    player.isGrounded = false;
+                }
+
+                player.velocity.y -= 25 * delta;
+                player.position.y += player.velocity.y * delta;
+
+                if (player.position.y <= targetY) {
+                    player.position.y = targetY;
+                    player.velocity.y = 0;
+                    player.isGrounded = true;
+                }
+
+                camera.position.copy(player.position);
+                camera.rotation.copy(player.rotation);
+                updateUI();
+            }
+
+            // Dinosaurs AI Update
+            dinos.forEach(dino => dino.update(delta));
+
+            // Aimed Dino Floating Tag Overlay Raycast
+            if (isPointerLocked) {
+                const raycaster = new THREE.Raycaster();
+                raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+
+                let aimedDino = null;
+                let minDistance = Infinity;
+
+                for (let dino of dinos) {
+                    const hits = raycaster.intersectObject(dino.mesh, true);
+                    if (hits.length > 0 && hits[0].distance < 75) {
+                        if (hits[0].distance < minDistance) {
+                            minDistance = hits[0].distance;
+                            aimedDino = dino;
+                        }
+                    }
+                }
+
+                const hoverTag = document.getElementById('dino-hover-tag');
+                if (aimedDino) {
+                    const targetWorldPos = aimedDino.mesh.position.clone();
+                    targetWorldPos.y += 3.5;
+                    const screenPos = targetWorldPos.project(camera);
+
+                    if (screenPos.z < 1) {
+                        const x = (screenPos.x * 0.5 + 0.5) * window.innerWidth;
+                        const y = (-screenPos.y * 0.5 + 0.5) * window.innerHeight;
+
+                        hoverTag.style.left = `${x}px`;
+                        hoverTag.style.top = `${y}px`;
+
+                        let statusBadge = aimedDino.isTamed ? '<span class="text-emerald-400">[길들임]</span>' : aimedDino.isKnockedOut ? '<span class="text-amber-400">[기절함]</span>' : '<span class="text-rose-400">[야생]</span>';
+                        let hpPercent = Math.max(0, Math.min(100, (aimedDino.hp / aimedDino.maxHp) * 100));
+
+                        document.getElementById('dino-tag-name').innerHTML = `${aimedDino.getName()} ${statusBadge}`;
+                        document.getElementById('dino-tag-hp').style.width = `${hpPercent}%`;
+                        document.getElementById('dino-tag-hp-val').innerText = `HP ${Math.max(0, Math.round(aimedDino.hp))} / ${aimedDino.maxHp}`;
+                        hoverTag.classList.remove('hidden');
+                    } else {
+                        hoverTag.classList.add('hidden');
+                    }
+                } else {
+                    hoverTag.classList.add('hidden');
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Window Load Bootstrapper
+        window.onload = function() {
+            initScene();
+            setupControls();
+            selectHotbar(0);
+            updateUI();
             animate();
-        }
-
-        function updateTargetHUD() {
-            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-            const dinoMeshes = dinosaurs.map(d => d.group);
-            const hits = raycaster.intersectObjects(dinoMeshes, true);
-
-            const hud = document.getElementById('dino-target-hud');
-
-            if (hits.length > 0 && hits[0].distance < 12) {
-                let hitGroup = hits[0].object;
-                while (hitGroup.parent && hitGroup.parent !== scene) hitGroup = hitGroup.parent;
-                const dino = dinosaurs.find(d => d.group === hitGroup);
-
-                if (dino) {
-                    hud.classList.remove('hidden');
-                    document.getElementById('dino-target-name').innerText = `${dino.name} (Lv. ${dino.level})`;
-                    document.getElementById('dino-target-state').innerText = dino.isTamed ? '길들여짐 (나의 공룡)' : (dino.state === 'unconscious' ? '기절함' : dino.aggro);
-
-                    document.getElementById('dino-target-hp').innerText = `${Math.ceil(dino.hp)} / ${dino.maxHp}`;
-                    document.getElementById('dino-target-hp-bar').style.width = `${(dino.hp / dino.maxHp) * 100}%`;
-
-                    const torporBox = document.getElementById('dino-torpor-container');
-                    const torporBarBox = document.getElementById('dino-torpor-bar-box');
-                    const tameBox = document.getElementById('dino-tame-container');
-                    const tameBarBox = document.getElementById('dino-tame-bar-box');
-                    const hintBox = document.getElementById('dino-action-hint');
-
-                    if (dino.state === 'unconscious') {
-                        torporBox.classList.remove('hidden');
-                        torporBarBox.classList.remove('hidden');
-                        document.getElementById('dino-target-torpor').innerText = `${Math.ceil(dino.torpor)} / ${dino.maxTorpor}`;
-                        document.getElementById('dino-target-torpor-bar').style.width = `${(dino.torpor / dino.maxTorpor) * 100}%`;
-
-                        tameBox.classList.remove('hidden');
-                        tameBarBox.classList.remove('hidden');
-                        document.getElementById('dino-target-tame').innerText = `${Math.floor(dino.tameProgress)}%`;
-                        document.getElementById('dino-target-tame-bar').style.width = `${dino.tameProgress}%`;
-
-                        hintBox.classList.remove('hidden');
-                    } else {
-                        torporBox.classList.add('hidden');
-                        torporBarBox.classList.add('hidden');
-                        tameBox.classList.add('hidden');
-                        tameBarBox.classList.add('hidden');
-                        hintBox.classList.add('hidden');
-                    }
-                    return;
-                }
-            }
-
-            hud.classList.add('hidden');
-        }
-
-        function onPlayerDeath(reason = "아일랜드의 위험천만한 생태계에서 목숨을 잃었습니다.") {
-            document.exitPointerLock();
-            document.getElementById('death-reason-text').innerText = reason;
-            document.getElementById('death-screen').classList.remove('hidden');
-        }
-
-        function respawnPlayer() {
-            playerState.hp = playerState.maxHp;
-            playerState.oxygen = playerState.maxOxygen;
-            playerState.food = playerState.maxFood;
-            playerState.water = playerState.maxWater;
-            playerState.stam = playerState.maxStam;
-            playerState.isRiding = false;
-            playerState.ridingDino = null;
-
-            yawObject.position.set(0, 12, 40);
-            document.getElementById('death-screen').classList.add('hidden');
-            updateVitalsUI();
-            showNotification('해변에서 다시 부활하였습니다.');
-        }
-
-        function onWindowResize() {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        }
+        };
     </script>
 </body>
 </html>
