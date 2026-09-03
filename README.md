@@ -38,6 +38,7 @@
 | `inyonghee` | 인용희 | 반짝반짝 숲의 비밀 대전 | 웹 |
 | `jeondojun` | 전도준 | PROJECT: ESCAPE - 파이썬 코딩 탈출 게임 | 웹 |
 | `jeoningyu` | 전인규 | 2D Spaceflight Simulator | 웹 |
+| `parkjihoon` | 박지훈 | 프런트오피스: 리드 더 리그 | 웹 |
 | `team-rhythm` | 정세윤·송태하·박지훈·이정훈 | Cyber Beat Rhythm Game | 웹 |
 | `chess` | 공용 | 체스 완전판 - Ultimate Chess Engine | 웹 |
 | `hongseongho` | 홍성호 | 수박게임 (Watermelon Game) | 웹 |

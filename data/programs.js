@@ -158,6 +158,15 @@ window.PROGRAMS = [
     desc: "로켓을 발사하고 궤도에 올리는 2D 우주 비행 시뮬레이터."
   },
   {
+    slug: "parkjihoon",
+    student: "박지훈",
+    title: "프런트오피스: 리드 더 리그",
+    type: "web",
+    path: "web/parkjihoon.html",
+    tags: ["시뮬레이터", "경영", "야구"],
+    desc: "세이버메트릭스·FA·마케팅으로 프로야구단을 운영하는 단장 경영 시뮬레이션."
+  },
+  {
     slug: "team-rhythm",
     student: "정세윤·송태하·박지훈·이정훈",
     title: "Cyber Beat Rhythm Game",

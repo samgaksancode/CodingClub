@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>프런트오피스: 리드 더 리그 (Front Office: Lead the League)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#0f172a',
+                            800: '#0b0f19',
+                            900: '#030712'
+                        },
+                        baseball: {
+                            gold: '#fbbf24',
+                            green: '#10b981',
+                            red: '#ef4444',
+                            navy: '#1e293b'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans KR', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Tone.js for Sound Effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body { font-family: 'Noto Sans KR', 'Inter', sans-serif; background-color: #0b0f19; color: #f3f4f6; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #111827; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+        .tab-btn.active { border-bottom: 3px solid #38bdf8; color: #38bdf8; font-weight: 700; background: rgba(56, 189, 248, 0.05); }
+        .stat-card { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.08); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between custom-scrollbar selection:bg-sky-500 selection:text-white">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-slate-900/90 border-b border-slate-800 sticky top-0 z-40 backdrop-blur-md px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="bg-gradient-to-tr from-sky-600 to-blue-400 p-2.5 rounded-xl text-white shadow-lg shadow-sky-500/20">
+                    <i class="fa-solid font-bold fa-baseball-bat-ball text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-sky-400 via-indigo-300 to-white bg-clip-text text-transparent">
+                        FRONT OFFICE
+                    </h1>
+                    <p class="text-xs text-slate-400">스포츠경영 단장 시뮬레이션 v2.5</p>
+                </div>
+            </div>
+
+            <!-- Quick Game Status Banner -->
+            <div class="flex flex-wrap items-center gap-3 sm:gap-6 bg-slate-950/70 px-4 py-2 rounded-xl border border-slate-800 text-sm">
+                <div>
+                    <span class="text-slate-400 text-xs block">시즌 / 월</span>
+                    <span id="header-season" class="font-bold text-sky-400">Year 1 (4월)</span>
+                </div>
+                <div class="h-8 w-px bg-slate-800 hidden sm:block"></div>
+                <div>
+                    <span class="text-slate-400 text-xs block">보유 예산</span>
+                    <span id="header-budget" class="font-bold text-emerald-400">₩150 억</span>
+                </div>
+                <div class="h-8 w-px bg-slate-800 hidden sm:block"></div>
+                <div>
+                    <span class="text-slate-400 text-xs block">팬 충성도</span>
+                    <span id="header-fans" class="font-bold text-amber-400">65%</span>
+                </div>
+                <div class="h-8 w-px bg-slate-800 hidden sm:block"></div>
+                <div>
+                    <span class="text-slate-400 text-xs block">팀 성적 (승률)</span>
+                    <span id="header-record" class="font-bold text-indigo-400">0승 0패 (.000)</span>
+                </div>
+            </div>
+
+            <!-- Action Controls -->
+            <div class="flex items-center gap-2">
+                <button id="btn-next-month" onclick="advanceMonth()" class="px-4 py-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold rounded-xl shadow-lg shadow-sky-500/25 transition-all flex items-center gap-2 text-sm active:scale-95">
+                    <span>1달 진행하기</span>
+                    <i class="fa-solid fa-circle-play"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main App Container -->
+    <main class="max-w-7xl w-full mx-auto p-4 sm:p-6 flex-grow">
+        
+        <!-- Tab Navigation Bar -->
+        <div class="flex border-b border-slate-800 mb-6 space-x-1 sm:space-x-4 overflow-x-auto custom-scrollbar">
+            <button class="tab-btn active px-4 py-3 text-sm font-medium text-slate-300 hover:text-white transition flex items-center gap-2 whitespace-nowrap" onclick="switchTab('dashboard')">
+                <i class="fa-solid fa-chart-line"></i> 구단 대시보드
+            </button>
+            <button class="tab-btn px-4 py-3 text-sm font-medium text-slate-300 hover:text-white transition flex items-center gap-2 whitespace-nowrap" onclick="switchTab('roster')">
+                <i class="fa-solid fa-users"></i> 로스터 & 세이버메트릭스
+            </button>
+            <button class="tab-btn px-4 py-3 text-sm font-medium text-slate-300 hover:text-white transition flex items-center gap-2 whitespace-nowrap" onclick="switchTab('fa-trade')">
+                <i class="fa-solid fa-handshake"></i> FA & 트레이드 시장
+            </button>
+            <button class="tab-btn px-4 py-3 text-sm font-medium text-slate-300 hover:text-white transition flex items-center gap-2 whitespace-nowrap" onclick="switchTab('marketing')">
+                <i class="fa-solid fa-bullhorn"></i> 마케팅 & 티켓팅 (CRM)
+            </button>
+            <button class="tab-btn px-4 py-3 text-sm font-medium text-slate-300 hover:text-white transition flex items-center gap-2 whitespace-nowrap" onclick="switchTab('facilities')">
+                <i class="fa-solid fa-building-user"></i> 구장 & 육성 시설
+            </button>
+        </div>
+
+        <!-- TAB 1: DASHBOARD -->
+        <div id="tab-dashboard" class="tab-content space-y-6">
+            <!-- Summary KPI Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="stat-card p-5 rounded-2xl relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">시즌 총 WAR 합계</p>
+                            <h3 id="kpi-war" class="text-3xl font-extrabold mt-1 text-sky-400">32.4</h3>
+                        </div>
+                        <div class="p-3 bg-sky-500/10 rounded-xl text-sky-400"><i class="fa-solid fa-chart-bar text-xl"></i></div>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-3"><span id="war-desc" class="text-emerald-400 font-semibold">리그 상위 20%</span> 전력 구성</p>
+                </div>
+
+                <div class="stat-card p-5 rounded-2xl relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">연간 예상 관중 매출</p>
+                            <h3 id="kpi-rev" class="text-3xl font-extrabold mt-1 text-emerald-400">₩84 억</h3>
+                        </div>
+                        <div class="p-3 bg-emerald-500/10 rounded-xl text-emerald-400"><i class="fa-solid fa-ticket text-xl"></i></div>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-3">평균 좌석 점유율: <span id="kpi-occupancy" class="text-slate-200 font-semibold">78%</span></p>
+                </div>
+
+                <div class="stat-card p-5 rounded-2xl relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">선수단 연봉 총액</p>
+                            <h3 id="kpi-payroll" class="text-3xl font-extrabold mt-1 text-amber-400">₩92 억</h3>
+                        </div>
+                        <div class="p-3 bg-amber-500/10 rounded-xl text-amber-400"><i class="fa-solid fa-sack-dollar text-xl"></i></div>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-3">샐러리캡 소진율: <span id="kpi-cap" class="text-slate-200 font-semibold">61.3%</span></p>
+                </div>
+
+                <div class="stat-card p-5 rounded-2xl relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">구단 이사회 신임도</p>
+                            <h3 id="kpi-rep" class="text-3xl font-extrabold mt-1 text-indigo-400">82점</h3>
+                        </div>
+                        <div class="p-3 bg-indigo-500/10 rounded-xl text-indigo-400"><i class="fa-solid fa-award text-xl"></i></div>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-3"><span class="text-indigo-300">재계약 유력</span> (50점 미만 시 해임 위험)</p>
+                </div>
+            </div>
+
+            <!-- Middle Main Dashboard Layout -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- League Standings Table -->
+                <div class="lg:col-span-2 stat-card p-5 rounded-2xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="font-bold text-lg text-slate-100 flex items-center gap-2">
+                            <i class="fa-solid fa-trophy text-amber-400"></i> KBO 리그 실시간 순위표
+                        </h3>
+                        <span class="text-xs text-slate-400" id="standings-season-info">144경기 중 0경기 진행</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs uppercase bg-slate-800/80 text-slate-400 border-b border-slate-700">
+                                <tr>
+                                    <th class="px-3 py-2.5">순위</th>
+                                    <th class="px-3 py-2.5">구단명</th>
+                                    <th class="px-3 py-2.5 text-center">경기</th>
+                                    <th class="px-3 py-2.5 text-center">승</th>
+                                    <th class="px-3 py-2.5 text-center">패</th>
+                                    <th class="px-3 py-2.5 text-center">승률</th>
+                                    <th class="px-3 py-2.5 text-center">게임차</th>
+                                    <th class="px-3 py-2.5 text-center">최근 10경기</th>
+                                </tr>
+                            </thead>
+                            <tbody id="standings-tbody" class="divide-y divide-slate-800/60 font-medium">
+                                <!-- Dynamic dynamic standing rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Strategic Objectives & Owner Directives -->
+                <div class="space-y-6">
+                    <div class="stat-card p-5 rounded-2xl border-l-4 border-l-sky-500">
+                        <h3 class="font-bold text-lg text-slate-100 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-bullseye text-sky-400"></i> 구단주 이번 시즌 핵심 요구사항
+                        </h3>
+                        <ul id="owner-goals-list" class="space-y-3 text-sm text-slate-300">
+                            <!-- Dynamic Objectives -->
+                        </ul>
+                    </div>
+
+                    <!-- Operations Log -->
+                    <div class="stat-card p-5 rounded-2xl">
+                        <h3 class="font-bold text-lg text-slate-100 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-indigo-400"></i> 단장 프런트 브리핑
+                        </h3>
+                        <div id="activity-log" class="space-y-2.5 max-h-56 overflow-y-auto custom-scrollbar text-xs">
+                            <!-- Dynamic Activity Logs -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: ROSTER & SABERMETRICS -->
+        <div id="tab-roster" class="tab-content hidden space-y-6">
+            <div class="flex flex-wrap justify-between items-center gap-4 bg-slate-900 p-4 rounded-2xl border border-slate-800">
+                <div>
+                    <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-chart-pie text-emerald-400"></i> 1군 선수단 데이터 관리 센터
+                    </h2>
+                    <p class="text-xs text-slate-400">세이버메트릭스 지표(WAR, OPS, ERA+, WRC+) 기반으로 효율적인 라인업 및 샐러리를 구축하세요.</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="renderRoster('all')" class="px-3 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">전체</button>
+                    <button onclick="renderRoster('batter')" class="px-3 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">야수진</button>
+                    <button onclick="renderRoster('pitcher')" class="px-3 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">투수진</button>
+                </div>
+            </div>
+
+            <!-- Player List Table -->
+            <div class="stat-card rounded-2xl overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="text-xs uppercase bg-slate-800/90 text-slate-400 border-b border-slate-700">
+                            <tr>
+                                <th class="px-4 py-3">선수명</th>
+                                <th class="px-3 py-3">포지션</th>
+                                <th class="px-3 py-3">나이</th>
+                                <th class="px-3 py-3 text-right">WAR (승리기여)</th>
+                                <th class="px-3 py-3 text-right">OPS / ERA</th>
+                                <th class="px-3 py-3 text-right">연봉</th>
+                                <th class="px-3 py-3 text-center">컨디션</th>
+                                <th class="px-4 py-3 text-center">관리</th>
+                            </tr>
+                        </thead>
+                        <tbody id="roster-tbody" class="divide-y divide-slate-800/60 font-medium">
+                            <!-- Dynamic Roster Rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: FA & TRADE MARKET -->
+        <div id="tab-fa-trade" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- FA Market -->
+                <div class="stat-card p-5 rounded-2xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="font-bold text-lg text-slate-100 flex items-center gap-2">
+                            <i class="fa-solid fa-signature text-amber-400"></i> FA 시장 & 자유계약 영입
+                        </h3>
+                        <span class="text-xs text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-full border border-amber-400/20">보유예산 고려필수</span>
+                    </div>
+                    <div id="fa-market-list" class="space-y-3 max-h-[500px] overflow-y-auto custom-scrollbar pr-1">
+                        <!-- Dynamic FA Players -->
+                    </div>
+                </div>
+
+                <!-- Trade Engine -->
+                <div class="stat-card p-5 rounded-2xl space-y-4">
+                    <h3 class="font-bold text-lg text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-arrows-rotate text-sky-400"></i> 타 구단 단장 트레이드 제안
+                    </h3>
+                    <p class="text-xs text-slate-400">내 선수 1명과 상대 구단 카운터파트 선수를 상호 교환합니다.</p>
+                    
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-xs text-slate-400 block mb-1">내 보낼 선수</label>
+                            <select id="trade-my-player" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200">
+                                <!-- Dynamic Player Options -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs text-slate-400 block mb-1">대상 타구단 선택</label>
+                            <select id="trade-target-team" onchange="updateTargetTeamPlayers()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200">
+                                <!-- Dynamic Team List -->
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1">영입 희망 선수</label>
+                        <select id="trade-target-player" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200">
+                            <!-- Dynamic Target Players -->
+                        </select>
+                    </div>
+
+                    <button onclick="proposeTrade()" class="w-full py-2.5 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 font-bold rounded-xl text-white text-sm transition shadow-lg shadow-indigo-500/20">
+                        트레이드 안건 제출 & 협상하기
+                    </button>
+
+                    <div id="trade-feedback" class="p-3 bg-slate-900 rounded-xl border border-slate-800 text-xs text-slate-300 min-h-[60px] flex items-center justify-center text-center">
+                        트레이드 조건을 선택한 후 협상 버튼을 눌러주세요.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 4: MARKETING & TICKET CRM -->
+        <div id="tab-marketing" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Ticket Pricing & Dynamic Yield Control -->
+                <div class="stat-card p-5 rounded-2xl space-y-4">
+                    <h3 class="font-bold text-lg text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-tags text-emerald-400"></i> 입장권 가격 다변화 (Yield)
+                    </h3>
+                    <p class="text-xs text-slate-400">티켓 가격 정책에 따라 팬 만족도와 관중 매출 수입이 크게 변동합니다.</p>
+                    
+                    <div class="space-y-4 pt-2">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-300">내야 지정석 가격</span>
+                                <span id="ticket-price-val" class="font-bold text-emerald-400">₩15,000</span>
+                            </div>
+                            <input type="range" id="slider-ticket" min="8000" max="30000" step="1000" value="15000" oninput="updatePricingUI()" class="w-full accent-emerald-500">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-300">구단 공식 굿즈 단가</span>
+                                <span id="merch-price-val" class="font-bold text-sky-400">₩35,000</span>
+                            </div>
+                            <input type="range" id="slider-merch" min="15000" max="70000" step="2000" value="35000" oninput="updatePricingUI()" class="w-full accent-sky-500">
+                        </div>
+                    </div>
+
+                    <div class="p-3 bg-slate-900/80 rounded-xl text-xs space-y-1.5 text-slate-300 border border-slate-800">
+                        <p class="flex justify-between"><span>예상 관중 수:</span> <span id="est-attendance" class="font-bold text-white">14,200 명/경기</span></p>
+                        <p class="flex justify-between"><span>팬 로열티 변화율:</span> <span id="est-loyalty-impact" class="font-bold text-emerald-400">+0.2% /월</span></p>
+                    </div>
+                </div>
+
+                <!-- Marketing Campaigns -->
+                <div class="lg:col-span-2 stat-card p-5 rounded-2xl space-y-4">
+                    <h3 class="font-bold text-lg text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-bullhorn text-sky-400"></i> 스포츠 마케팅 프로모션 집행
+                    </h3>
+                    <p class="text-xs text-slate-400">예산을 투입하여 타겟 팬층을 유입하고 관중 수익 증대 및 구단 브랜딩을 강화합니다.</p>
+
+                    <div id="marketing-campaigns-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Dynamic Marketing Campaign Cards -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 5: FACILITIES & YOUTH ACADEMY -->
+        <div id="tab-facilities" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Facility Item 1 -->
+                <div class="stat-card p-5 rounded-2xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-start mb-3">
+                            <span class="p-3 bg-sky-500/10 text-sky-400 rounded-xl"><i class="fa-solid fa-hospital text-2xl"></i></span>
+                            <span id="fac-med-level" class="text-xs font-bold px-2.5 py-1 bg-sky-500/20 text-sky-300 rounded-full">Lv 1</span>
+                        </div>
+                        <h4 class="font-bold text-base text-slate-100">메디컬 & 트레이닝 센터</h4>
+                        <p class="text-xs text-slate-400 mt-2">최첨단 의료기기와 스포츠 과학 컨디셔닝 시스템. 주전 선수의 부상 발생 확률을 획기적으로 줄여줍니다.</p>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-slate-800">
+                        <div class="flex justify-between items-center mb-3 text-xs">
+                            <span class="text-slate-400">업그레이드 비용</span>
+                            <span class="font-bold text-emerald-400">₩20 억</span>
+                        </div>
+                        <button onclick="upgradeFacility('med')" class="w-full py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl transition">
+                            시설 강화하기
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Facility Item 2 -->
+                <div class="stat-card p-5 rounded-2xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-start mb-3">
+                            <span class="p-3 bg-amber-500/10 text-amber-400 rounded-xl"><i class="fa-solid fa-vihara text-2xl"></i></span>
+                            <span id="fac-youth-level" class="text-xs font-bold px-2.5 py-1 bg-amber-500/20 text-amber-300 rounded-full">Lv 1</span>
+                        </div>
+                        <h4 class="font-bold text-base text-slate-100">2군 육성 드림 파크</h4>
+                        <p class="text-xs text-slate-400 mt-2">유망주 육성 인프라 및 전력 분석 딥러닝 카메라 도입. 신인 선수들의 WAR 성장을 가속화합니다.</p>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-slate-800">
+                        <div class="flex justify-between items-center mb-3 text-xs">
+                            <span class="text-slate-400">업그레이드 비용</span>
+                            <span class="font-bold text-emerald-400">₩30 억</span>
+                        </div>
+                        <button onclick="upgradeFacility('youth')" class="w-full py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-xl transition">
+                            시설 강화하기
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Facility Item 3 -->
+                <div class="stat-card p-5 rounded-2xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-start mb-3">
+                            <span class="p-3 bg-indigo-500/10 text-indigo-400 rounded-xl"><i class="fa-solid fa-burger text-2xl"></i></span>
+                            <span id="fac-stadium-level" class="text-xs font-bold px-2.5 py-1 bg-indigo-500/20 text-indigo-300 rounded-full">Lv 1</span>
+                        </div>
+                        <h4 class="font-bold text-base text-slate-100">홈구장 프리미엄 식음/편의시설</h4>
+                        <p class="text-xs text-slate-400 mt-2">스카이박스 개보수, 팬 존 및 유명 스낵 브랜드 입점. 관중당 평균 객단가(ARPU)와 팬 충성도가 상승합니다.</p>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-slate-800">
+                        <div class="flex justify-between items-center mb-3 text-xs">
+                            <span class="text-slate-400">업그레이드 비용</span>
+                            <span class="font-bold text-emerald-400">₩25 억</span>
+                        </div>
+                        <button onclick="upgradeFacility('stadium')" class="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl transition">
+                            시설 강화하기
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Event Pop-up Modal -->
+    <div id="event-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 max-w-lg w-full rounded-2xl p-6 shadow-2xl relative animate-fade-in">
+            <div class="flex items-center space-x-3 text-amber-400 mb-3">
+                <i class="fa-solid fa-triangle-exclamation text-2xl"></i>
+                <h3 id="modal-title" class="text-lg font-bold text-white">단장 긴급 프런트 브리핑</h3>
+            </div>
+            <p id="modal-desc" class="text-sm text-slate-300 leading-relaxed mb-6">
+                이벤트 내용이 표시됩니다.
+            </p>
+            <div id="modal-choices" class="space-y-3">
+                <!-- Choice buttons injected dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Season Summary / Final Evaluation Modal -->
+    <div id="summary-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 max-w-2xl w-full rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto custom-scrollbar">
+            <div class="text-center">
+                <span class="px-3 py-1 bg-sky-500/20 text-sky-400 rounded-full text-xs font-bold uppercase tracking-wider">시즌 결산 보고서</span>
+                <h2 id="summary-season-title" class="text-2xl font-black text-white mt-2">Year 1 시즌 마감 평가</h2>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-950 p-4 rounded-xl border border-slate-800 text-center">
+                <div>
+                    <span class="text-xs text-slate-400 block">최종 순위</span>
+                    <span id="sum-rank" class="text-xl font-black text-amber-400">3위</span>
+                </div>
+                <div>
+                    <span class="text-xs text-slate-400 block">최종 승률</span>
+                    <span id="sum-pct" class="text-xl font-black text-sky-400">.542</span>
+                </div>
+                <div>
+                    <span class="text-xs text-slate-400 block">총 관중 수입</span>
+                    <span id="sum-rev" class="text-xl font-black text-emerald-400">₩98억</span>
+                </div>
+                <div>
+                    <span class="text-xs text-slate-400 block">이사회 신임도</span>
+                    <span id="sum-rep" class="text-xl font-black text-indigo-400">85점</span>
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <h4 class="text-sm font-bold text-slate-200">구단주 총평</h4>
+                <p id="sum-feedback" class="text-xs text-slate-300 leading-relaxed bg-slate-800/60 p-3.5 rounded-xl border border-slate-700/50">
+                    안정적인 마케팅 수입과 선수단 WAR 관리로 기대 이상의 성과를 거두었습니다.
+                </p>
+            </div>
+
+            <button id="btn-modal-continue" onclick="closeSummaryAndContinue()" class="w-full py-3 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 font-bold rounded-xl text-white transition shadow-lg shadow-sky-500/25">
+                다음 시즌 준비하기 (스토브리그)
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Game State Core Variables
+        const gameState = {
+            year: 1,
+            month: 4, // 4 = April (Season start) ~ 10 = Oct
+            budget: 150, // 억 원
+            fanLoyalty: 65, // %
+            reputation: 80, // Owner trust (0~100)
+            ticketPrice: 15000,
+            merchPrice: 35000,
+            wins: 0,
+            losses: 0,
+            draws: 0,
+            facilities: {
+                med: 1,
+                youth: 1,
+                stadium: 1
+            },
+            ownerGoals: [
+                { id: 1, text: "시즌 승률 5할(.500) 이상 달성", completed: false },
+                { id: 2, text: "연간 관중 매출 70억 원 돌파", completed: false },
+                { id: 3, text: "선수단 WAR 합계 30.0 이상 유지", completed: false }
+            ]
+        };
+
+        // Teams in KBO League Simulation
+        const teams = [
+            { name: "파이널 드래곤즈 (내 구단)", isPlayer: true, war: 32.4, wins: 0, losses: 0 },
+            { name: "SSG 랜더스", isPlayer: false, war: 35.1, wins: 0, losses: 0 },
+            { name: "LG 트윈스", isPlayer: false, war: 34.5, wins: 0, losses: 0 },
+            { name: "기아 타이거즈", isPlayer: false, war: 33.8, wins: 0, losses: 0 },
+            { name: "두산 베어스", isPlayer: false, war: 31.0, wins: 0, losses: 0 },
+            { name: "NC 다이노스", isPlayer: false, war: 29.5, wins: 0, losses: 0 },
+            { name: "롯데 자이언츠", isPlayer: false, war: 28.2, wins: 0, losses: 0 },
+            { name: "삼성 라이온즈", isPlayer: false, war: 27.9, wins: 0, losses: 0 },
+            { name: "한화 이글스", isPlayer: false, war: 26.5, wins: 0, losses: 0 },
+            { name: "키움 히어로즈", isPlayer: false, war: 25.0, wins: 0, losses: 0 }
+        ];
+
+        // Player Roster
+        let roster = [
+            { id: 1, name: "강현우", type: "batter", pos: "포수", age: 28, war: 4.2, metric: "OPS .845", salary: 12, morale: "최상" },
+            { id: 2, name: "박민재", type: "batter", pos: "1루수", age: 31, war: 3.8, metric: "OPS .890", salary: 15, morale: "좋음" },
+            { id: 3, name: "최성준", type: "batter", pos: "2루수", age: 25, war: 2.5, metric: "OPS .760", salary: 5, morale: "보통" },
+            { id: 4, name: "김도윤", type: "batter", pos: "유격수", age: 26, war: 3.9, metric: "OPS .810", salary: 8, morale: "좋음" },
+            { id: 5, name: "이승호", type: "batter", pos: "3루수", age: 33, war: 4.5, metric: "OPS .920", salary: 18, morale: "최상" },
+            { id: 6, name: "윤태진", type: "batter", pos: "외야수", age: 29, war: 3.1, metric: "OPS .805", salary: 9, morale: "보통" },
+            { id: 7, name: "정우성", type: "batter", pos: "외야수", age: 24, war: 2.1, metric: "OPS .740", salary: 4, morale: "좋음" },
+            { id: 8, name: "한지훈", type: "batter", pos: "지명타자", age: 35, war: 2.8, metric: "OPS .830", salary: 11, morale: "보통" },
+            { id: 9, name: "ACE 밴헤켄", type: "pitcher", pos: "선발투수", age: 30, war: 5.5, metric: "ERA 2.45", salary: 22, morale: "최상" },
+            { id: 10, name: "송창현", type: "pitcher", pos: "선발투수", age: 27, war: 3.2, metric: "ERA 3.50", salary: 9, morale: "좋음" },
+            { id: 11, name: "임재원", type: "pitcher", pos: "구원투수", age: 23, war: 1.8, metric: "ERA 3.10", salary: 3, morale: "보통" },
+            { id: 12, name: "장민수", type: "pitcher", pos: "마무리", age: 29, war: 2.9, metric: "ERA 1.85", salary: 10, morale: "좋음" }
+        ];
+
+        // FA Pool
+        let faPool = [
+            { id: 101, name: "류현성", pos: "선발투수", age: 32, war: 4.8, metric: "ERA 2.80", salary: 25 },
+            { id: 102, name: "손아섭", pos: "외야수", age: 34, war: 3.5, metric: "OPS .860", salary: 16 },
+            { id: 103, name: "양의지", pos: "포수", age: 35, war: 4.1, metric: "OPS .880", salary: 20 },
+            { id: 104, name: "고우석", pos: "구원투수", age: 26, war: 2.7, metric: "ERA 2.20", salary: 12 }
+        ];
+
+        // Marketing Campaign List
+        const marketingCampaigns = [
+            { id: 1, name: "클래식 렛츠고 굿즈 데이", cost: 5, fanBoost: 5, revBoost: 12, desc: "레트로 유니폼 패키지 및 시구 이벤트 진행" },
+            { id: 2, name: "지역시민 사랑 스페셜 티켓 할인", cost: 3, fanBoost: 8, revBoost: 5, desc: "지역 연계 관중 유치 및 가족 팬층 확대" },
+            { id: 3, name: "MZ 타깃 SNS 서포터즈 마케팅", cost: 4, fanBoost: 6, revBoost: 8, desc: "숏폼 릴스 챌린지 및 인플루언서 초청" }
+        ];
+
+        // Play simple retro audio tone
+        function playTone(freq = 440, duration = 0.1) {
+            try {
+                if (typeof Tone !== 'undefined') {
+                    const synth = new Tone.Synth().toDestination();
+                    synth.triggerAttackRelease(freq, duration);
+                }
+            } catch (e) {
+                // Audio fallback
+            }
+        }
+
+        // Tab Switcher
+        function switchTab(tabId) {
+            playTone(520, 0.05);
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            event.currentTarget.classList.add('active');
+
+            if (tabId === 'roster') renderRoster('all');
+            if (tabId === 'fa-trade') renderFATrade();
+            if (tabId === 'marketing') renderMarketing();
+        }
+
+        // Add Log
+        function addLog(text, type = "info") {
+            const logBox = document.getElementById('activity-log');
+            const item = document.createElement('div');
+            let colorClass = "border-l-2 border-slate-600 bg-slate-900/60 text-slate-300";
+            if (type === "success") colorClass = "border-l-2 border-emerald-500 bg-emerald-950/20 text-emerald-300";
+            if (type === "warning") colorClass = "border-l-2 border-amber-500 bg-amber-950/20 text-amber-300";
+            if (type === "error") colorClass = "border-l-2 border-red-500 bg-red-950/20 text-red-300";
+
+            item.className = `p-2 rounded text-xs ${colorClass}`;
+            item.innerHTML = `<span class="text-slate-500 font-mono">[Year ${gameState.year} ${gameState.month}월]</span> ${text}`;
+            logBox.prepend(item);
+        }
+
+        function updateDashboard() {
+            // Recalculate Team WAR
+            const totalWar = roster.reduce((acc, p) => acc + p.war, 0).toFixed(1);
+            teams[0].war = parseFloat(totalWar);
+
+            // Payroll Calculation
+            const payroll = roster.reduce((acc, p) => acc + p.salary, 0);
+
+            // Update Header
+            document.getElementById('header-season').innerText = `Year ${gameState.year} (${gameState.month}월)`;
+            document.getElementById('header-budget').innerText = `₩${gameState.budget} 억`;
+            document.getElementById('header-fans').innerText = `${gameState.fanLoyalty}%`;
+            
+            const totalGames = gameState.wins + gameState.losses;
+            const pct = totalGames > 0 ? (gameState.wins / totalGames).toFixed(3) : ".000";
+            document.getElementById('header-record').innerText = `${gameState.wins}승 ${gameState.losses}패 (${pct})`;
+
+            // KPI Grid
+            document.getElementById('kpi-war').innerText = totalWar;
+            document.getElementById('kpi-payroll').innerText = `₩${payroll} 억`;
+            document.getElementById('kpi-rep').innerText = `${gameState.reputation}점`;
+
+            // Standings Sorting
+            teams.sort((a, b) => {
+                const pctA = (a.wins + a.losses) > 0 ? a.wins / (a.wins + a.losses) : 0;
+                const pctB = (b.wins + b.losses) > 0 ? b.wins / (b.wins + b.losses) : 0;
+                return pctB - pctA;
+            });
+
+            // Render Standings
+            const tbody = document.getElementById('standings-tbody');
+            tbody.innerHTML = '';
+            
+            const topWins = teams[0].wins;
+            teams.forEach((t, index) => {
+                const games = t.wins + t.losses;
+                const winPct = games > 0 ? (t.wins / games).toFixed(3) : ".000";
+                const gb = index === 0 ? "-" : ((topWins - t.wins) * 0.5).toFixed(1);
+
+                const tr = document.createElement('tr');
+                tr.className = t.isPlayer ? "bg-sky-950/40 border-l-2 border-sky-400 font-bold" : "hover:bg-slate-800/40";
+                tr.innerHTML = `
+                    <td class="px-3 py-2.5">${index + 1}</td>
+                    <td class="px-3 py-2.5 ${t.isPlayer ? 'text-sky-300 font-bold' : 'text-slate-200'}">${t.name}</td>
+                    <td class="px-3 py-2.5 text-center text-slate-400">${games}</td>
+                    <td class="px-3 py-2.5 text-center text-emerald-400">${t.wins}</td>
+                    <td class="px-3 py-2.5 text-center text-red-400">${t.losses}</td>
+                    <td class="px-3 py-2.5 text-center font-mono">${winPct}</td>
+                    <td class="px-3 py-2.5 text-center text-slate-400">${gb}</td>
+                    <td class="px-3 py-2.5 text-center text-xs text-slate-400">WAR ${t.war}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Owner Objectives
+            const goalsList = document.getElementById('owner-goals-list');
+            goalsList.innerHTML = '';
+            gameState.ownerGoals[0].completed = (gameState.wins / (totalGames || 1)) >= 0.5;
+            gameState.ownerGoals[2].completed = totalWar >= 30.0;
+
+            gameState.ownerGoals.forEach(g => {
+                const li = document.createElement('li');
+                li.className = "flex items-center gap-2.5";
+                li.innerHTML = `
+                    <i class="fa-solid ${g.completed ? 'fa-circle-check text-emerald-400' : 'fa-circle text-slate-600'}"></i>
+                    <span class="${g.completed ? 'line-through text-slate-500' : 'text-slate-200'}">${g.text}</span>
+                `;
+                goalsList.appendChild(li);
+            });
+        }
+
+        function renderRoster(filter = 'all') {
+            const tbody = document.getElementById('roster-tbody');
+            tbody.innerHTML = '';
+
+            const filtered = roster.filter(p => filter === 'all' || p.type === filter);
+
+            filtered.forEach(p => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-800/50 transition border-b border-slate-800/50";
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-bold text-slate-100">${p.name}</td>
+                    <td class="px-3 py-3 text-slate-300 text-xs"><span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700">${p.pos}</span></td>
+                    <td class="px-3 py-3 text-slate-400">${p.age}세</td>
+                    <td class="px-3 py-3 text-right font-bold text-sky-400">${p.war}</td>
+                    <td class="px-3 py-3 text-right font-mono text-emerald-400">${p.metric}</td>
+                    <td class="px-3 py-3 text-right text-amber-400 font-semibold">₩${p.salary} 억</td>
+                    <td class="px-3 py-3 text-center"><span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">${p.morale}</span></td>
+                    <td class="px-4 py-3 text-center">
+                        <button onclick="releasePlayer(${p.id})" class="px-2 py-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded text-xs transition">방출</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function releasePlayer(id) {
+            const player = roster.find(p => p.id === id);
+            if (!player) return;
+            roster = roster.filter(p => p.id !== id);
+            addLog(`${player.name} 선수를 방출 처리하였습니다.`, "warning");
+            renderRoster('all');
+            updateDashboard();
+        }
+
+        function renderFATrade() {
+            const faList = document.getElementById('fa-market-list');
+            faList.innerHTML = '';
+
+            faPool.forEach(p => {
+                const div = document.createElement('div');
+                div.className = "p-3.5 bg-slate-950/80 rounded-xl border border-slate-800 flex justify-between items-center hover:border-slate-700 transition";
+                div.innerHTML = `
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-slate-100 text-sm">${p.name}</span>
+                            <span class="text-xs text-slate-400">(${p.pos}, ${p.age}세)</span>
+                        </div>
+                        <div class="text-xs text-slate-400 mt-1 space-x-3">
+                            <span>WAR <strong class="text-sky-400">${p.war}</strong></span>
+                            <span>${p.metric}</span>
+                            <span>요구 연봉 <strong class="text-amber-400">₩${p.salary}억</strong></span>
+                        </div>
+                    </div>
+                    <button onclick="signFA(${p.id})" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg transition shadow-md shadow-amber-500/20">
+                        영입하기
+                    </button>
+                `;
+                faList.appendChild(div);
+            });
+
+            // Trade Select Populate
+            const mySelect = document.getElementById('trade-my-player');
+            mySelect.innerHTML = roster.map(p => `<option value="${p.id}">${p.name} (${p.pos}, WAR ${p.war}, ₩${p.salary}억)</option>`).join('');
+
+            const targetTeamSelect = document.getElementById('trade-target-team');
+            targetTeamSelect.innerHTML = teams.filter(t => !t.isPlayer).map(t => `<option value="${t.name}">${t.name}</option>`).join('');
+
+            updateTargetTeamPlayers();
+        }
+
+        function signFA(faId) {
+            const player = faPool.find(p => p.id === faId);
+            if (!player) return;
+
+            if (gameState.budget < player.salary) {
+                addLog(`FA 영입 실패: 예산 부족 (요구액 ₩${player.salary}억)`, "error");
+                return;
+            }
+
+            gameState.budget -= player.salary;
+            faPool = faPool.filter(p => p.id !== faId);
+            
+            roster.push({
+                id: Date.now(),
+                name: player.name,
+                type: player.pos.includes("투수") ? "pitcher" : "batter",
+                pos: player.pos,
+                age: player.age,
+                war: player.war,
+                metric: player.metric,
+                salary: player.salary,
+                morale: "최상"
+            });
+
+            playTone(880, 0.2);
+            addLog(`FA ${player.name} 선수와 연봉 ₩${player.salary}억원에 계약 완료!`, "success");
+            renderFATrade();
+            updateDashboard();
+        }
+
+        function updateTargetTeamPlayers() {
+            const targetSelect = document.getElementById('trade-target-player');
+            const targetPlayers = [
+                { id: 201, name: "외국인 에이스 타자", pos: "외야수", war: 4.0, salary: 14 },
+                { id: 202, name: "베테랑 좌완 불펜", pos: "구원투수", war: 2.3, salary: 6 },
+                { id: 203, name: "유망주 유격수", pos: "유격수", war: 1.9, salary: 3 }
+            ];
+            targetSelect.innerHTML = targetPlayers.map(p => `<option value="${p.id}">${p.name} (${p.pos}, WAR ${p.war})</option>`).join('');
+        }
+
+        function proposeTrade() {
+            const myPlayerId = parseInt(document.getElementById('trade-my-player').value);
+            const myPlayer = roster.find(p => p.id === myPlayerId);
+            const feedback = document.getElementById('trade-feedback');
+
+            if (!myPlayer) return;
+
+            // Simplified Trade Evaluation logic
+            if (myPlayer.war >= 3.0) {
+                playTone(660, 0.2);
+                feedback.innerHTML = `<span class="text-emerald-400 font-bold">트레이드 성사!</span> 상대 구단이 ${myPlayer.name}의 세이버메트릭스 가치를 높게 평가하여 성사되었습니다.`;
+                addLog(`트레이드 성사: ${myPlayer.name} 교환 완료`, "success");
+            } else {
+                playTone(220, 0.2);
+                feedback.innerHTML = `<span class="text-red-400 font-bold">트레이드 거절.</span> 상대 구단 단장: "제안해주신 선수(WAR ${myPlayer.war}) 카드로는 부족합니다."`;
+            }
+        }
+
+        function updatePricingUI() {
+            gameState.ticketPrice = parseInt(document.getElementById('slider-ticket').value);
+            gameState.merchPrice = parseInt(document.getElementById('slider-merch').value);
+
+            document.getElementById('ticket-price-val').innerText = `₩${gameState.ticketPrice.toLocaleString()}`;
+            document.getElementById('merch-price-val').innerText = `₩${gameState.merchPrice.toLocaleString()}`;
+
+            // Calculate estimated attendance & fan sentiment
+            const priceFactor = 15000 / gameState.ticketPrice;
+            const estAttendance = Math.round(12000 * priceFactor * (gameState.fanLoyalty / 50));
+            document.getElementById('est-attendance').innerText = `${estAttendance.toLocaleString()} 명/경기`;
+        }
+
+        function renderMarketing() {
+            updatePricingUI();
+            const grid = document.getElementById('marketing-campaigns-grid');
+            grid.innerHTML = '';
+
+            marketingCampaigns.forEach(c => {
+                const div = document.createElement('div');
+                div.className = "p-4 bg-slate-950/80 rounded-xl border border-slate-800 flex flex-col justify-between";
+                div.innerHTML = `
+                    <div>
+                        <h4 class="font-bold text-sm text-slate-100 mb-1">${c.name}</h4>
+                        <p class="text-xs text-slate-400 mb-3">${c.desc}</p>
+                        <div class="flex gap-3 text-xs mb-3">
+                            <span class="text-amber-400 font-semibold">팬 충성도 +${c.fanBoost}%</span>
+                            <span class="text-emerald-400 font-semibold">예상 관중 +${c.revBoost}%</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center pt-3 border-t border-slate-800">
+                        <span class="text-xs text-slate-300 font-bold">비용 ₩${c.cost}억</span>
+                        <button onclick="launchCampaign(${c.id})" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 font-bold text-xs rounded-lg text-white transition">
+                            프로모션 집행
+                        </button>
+                    </div>
+                `;
+                grid.appendChild(div);
+            });
+        }
+
+        function launchCampaign(id) {
+            const camp = marketingCampaigns.find(c => c.id === id);
+            if (!camp) return;
+
+            if (gameState.budget < camp.cost) {
+                addLog(`마케팅 실패: 마케팅 예산 부족 (필요: ₩${camp.cost}억)`, "error");
+                return;
+            }
+
+            gameState.budget -= camp.cost;
+            gameState.fanLoyalty = Math.min(100, gameState.fanLoyalty + camp.fanBoost);
+            playTone(700, 0.15);
+            addLog(`마케팅 캠페인 [${camp.name}] 집행 완료! 팬 충성도 ${camp.fanBoost}% 증가`, "success");
+            updateDashboard();
+        }
+
+        function upgradeFacility(type) {
+            const costs = { med: 20, youth: 30, stadium: 25 };
+            const cost = costs[type];
+
+            if (gameState.budget < cost) {
+                addLog(`시설 투자 실패: 예산 부족 (필요: ₩${cost}억)`, "error");
+                return;
+            }
+
+            gameState.budget -= cost;
+            gameState.facilities[type] += 1;
+            document.getElementById(`fac-${type}-level`).innerText = `Lv ${gameState.facilities[type]}`;
+
+            playTone(800, 0.2);
+            addLog(`구단 인프라 투자 [${type} 센터] Lv ${gameState.facilities[type]} 업그레이드 완료!`, "success");
+            updateDashboard();
+        }
+
+        function advanceMonth() {
+            playTone(600, 0.1);
+
+            // Month progression logic (4월 ~ 10월)
+            gameState.month += 1;
+
+            // 1. Calculate Monthly Ticket Revenue & Merch Revenue
+            const baseAtt = 12000 * (15000 / gameState.ticketPrice) * (gameState.fanLoyalty / 60);
+            const monthlyRevenue = Math.round((baseAtt * 20 * gameState.ticketPrice * 0.00000001) + (baseAtt * 10 * gameState.merchPrice * 0.00000001));
+            gameState.budget += monthlyRevenue;
+
+            // 2. Simulate Monthly Games (approx 22 games per month)
+            teams.forEach(t => {
+                const games = 22;
+                // Win chances proportional to team WAR + facility bonuses
+                const facilityBonus = t.isPlayer ? (gameState.facilities.youth * 0.5) : 0;
+                const effectiveWar = t.war + facilityBonus;
+                const winProbability = effectiveWar / (effectiveWar + 28);
+                
+                let monthlyWins = 0;
+                for (let i = 0; i < games; i++) {
+                    if (Math.random() < winProbability) monthlyWins++;
+                }
+                t.wins += monthlyWins;
+                t.losses += (games - monthlyWins);
+
+                if (t.isPlayer) {
+                    gameState.wins += monthlyWins;
+                    gameState.losses += (games - monthlyWins);
+                }
+            });
+
+            addLog(`${gameState.month - 1}월 정기 경기 종료: 관중 수입 +₩${monthlyRevenue}억 유입`, "info");
+
+            // Random Crisis PR Event Check
+            if (Math.random() < 0.6) {
+                triggerRandomEvent();
+            }
+
+            // Check Season End (After Oct - Month 10)
+            if (gameState.month > 10) {
+                triggerSeasonEndSummary();
+            } else {
+                updateDashboard();
+            }
+        }
+
+        const eventDatabase = [
+            {
+                title: "주전 3루수 음주운전 및 불미스러운 논란",
+                desc: "주전 타자가 심야 음주운전에 적발되었습니다. 스포츠 뉴스 메인에 도배되어 구단 이미지에 심각한 타격이 예상됩니다.",
+                choices: [
+                    { text: "즉각 30경기 출장정지 및 구단 공식 사과문 발표 (팬 충성도 유지, 팀 전력 손실)", effect: () => { gameState.reputation += 5; roster[4].war -= 1.0; addLog("PR 대응: 엄정 대응 조치 완료", "warning"); } },
+                    { text: "KBO 징계 결과를 관망하며 경미한 단체 봉사활동으로 조용히 대응 (팬 반발 감수)", effect: () => { gameState.fanLoyalty -= 10; gameState.reputation -= 10; addLog("PR 대응 실패: 팬들의 거센 비판", "error"); } }
+                ]
+            },
+            {
+                title: "홈구장 전광판 및 음향 설비 고장",
+                desc: "시즌 중 홈구장 핵심 음향 및 LED 전광판 시스템이 뇌우로 인해 고장났습니다.",
+                choices: [
+                    { text: "예산 ₩10억 긴급 투입하여 최첨단 LED 전광판으로 교체 (팬 충성도 상승)", effect: () => { gameState.budget -= 10; gameState.fanLoyalty += 6; addLog("시설 긴급 복구 완료", "success"); } },
+                    { text: "최소한의 임시 복구만 진행하여 예산 절감", effect: () => { gameState.fanLoyalty -= 4; addLog("구장 임시 복구 처리", "warning"); } }
+                ]
+            }
+        ];
+
+        function triggerRandomEvent() {
+            const ev = eventDatabase[Math.floor(Math.random() * eventDatabase.length)];
+            document.getElementById('modal-title').innerText = ev.title;
+            document.getElementById('modal-desc').innerText = ev.desc;
+
+            const choicesBox = document.getElementById('modal-choices');
+            choicesBox.innerHTML = '';
+
+            ev.choices.forEach(c => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left p-3.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 rounded-xl border border-slate-700 transition flex items-center justify-between";
+                btn.innerHTML = `<span>${c.text}</span> <i class="fa-solid fa-chevron-right text-slate-400"></i>`;
+                btn.onclick = () => {
+                    c.effect();
+                    document.getElementById('event-modal').classList.add('hidden');
+                    updateDashboard();
+                };
+                choicesBox.appendChild(btn);
+            });
+
+            document.getElementById('event-modal').classList.remove('hidden');
+        }
+
+        function triggerSeasonEndSummary() {
+            const totalGames = gameState.wins + gameState.losses;
+            const pct = (gameState.wins / totalGames).toFixed(3);
+            
+            // Player Rank
+            const playerRank = teams.findIndex(t => t.isPlayer) + 1;
+
+            document.getElementById('summary-season-title').innerText = `Year ${gameState.year} 페넌트레이스 결산`;
+            document.getElementById('sum-rank').innerText = `${playerRank}위`;
+            document.getElementById('sum-pct').innerText = pct;
+            document.getElementById('sum-rep').innerText = `${gameState.reputation}점`;
+
+            let feedback = "";
+            if (playerRank <= 3) {
+                feedback = "위대한 성과입니다! 스포츠경영적 관점에서 우수한 샐러리 캡 관리와 마케팅 혁신으로 팀을 포스트시즌 진출에 성공시켰습니다.";
+                gameState.reputation += 15;
+            } else {
+                feedback = "아쉬운 시즌입니다. 선수단의 WAR 성과가 기대에 미치지 못했으며 마케팅 관중 유치 전략을 재점검할 필요가 있습니다.";
+                gameState.reputation -= 10;
+            }
+            document.getElementById('sum-feedback').innerText = feedback;
+
+            document.getElementById('summary-modal').classList.remove('hidden');
+        }
+
+        function closeSummaryAndContinue() {
+            document.getElementById('summary-modal').classList.add('hidden');
+            
+            // Advance Year
+            gameState.year += 1;
+            gameState.month = 4;
+            gameState.wins = 0;
+            gameState.losses = 0;
+            gameState.budget += 100; // New Season Budget Allocation
+
+            teams.forEach(t => { t.wins = 0; t.losses = 0; });
+
+            addLog(`===== Year ${gameState.year} 스토브리그 개막 및 신규 예산 배정 =====`, "success");
+            updateDashboard();
+        }
+
+        // Initialize App on Page Load
+        window.onload = function() {
+            updateDashboard();
+            addLog("프로야구 단장 시뮬레이션 [프런트오피스]에 오신 것을 환영합니다.", "success");
+        };
+    </script>
+</body>
+</html>
